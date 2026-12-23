@@ -28,6 +28,11 @@ static func off(cube: Transform3D, p: Vector3, n := Vector3.ZERO) -> float:
 	var a := d.max_axis_index(); var o := d.max(Vector3.ZERO).length() if d[a] > 0.0 else -d[a]
 	return o if n == Vector3.ZERO or absf(cube.basis[a].dot(n)) > 0.7 * s[a] else o + TURNED
 
+static func within(cube: Transform3D, p: Vector3) -> bool:
+	if absf(cube.basis.determinant()) < 1e-12: return false
+	var q := (cube.affine_inverse() * p).abs()
+	return maxf(q.x, maxf(q.y, q.z)) < 0.5
+
 ## what a shot at `p` hit, as weapon_feel names it; "" = no clear picture there
 static func at(col: Object, p: Vector3, n: Vector3) -> String:
 	const I657 := preload("res://scripts/level/i657/i657.gd")
@@ -35,6 +40,10 @@ static func at(col: Object, p: Vector3, n: Vector3) -> String:
 	var u: Dictionary = I657.inst.drawn.struck(p, n)
 	if u.is_empty(): return ""
 	var names: Dictionary = I657.inst.drawn.names
+	if u.surf >= 0:      # i879: a model of several materials, and the surface at the hit is known
+		var id: int = u.k * 32 + u.surf + (1 << 40)
+		if not names.has(id): names[id] = word(u.node, u.mesh, u.surf, u.box)
+		if names[id] != "": return names[id]
 	if not names.has(u.k): names[u.k] = name_of(u.node, u.mesh, u.kind, u.box)
 	var s: String = names[u.k]
 	if u.kind == "" and s != "glass":      # known by its colours only: the thing's own name knows better
@@ -45,6 +54,13 @@ static func at(col: Object, p: Vector3, n: Vector3) -> String:
 ## i657_kind's word -> weapon_feel's
 const SHOT := { concrete = "stone", tile = "stone", stone = "stone", sand = "stone", metal = "metal", wood = "wood", grass = "foliage", cloth = "cloth",
 	sack = "cloth", rubber = "rubber", scrap = "scrap", gravel = "gravel" }
+
+## i879: what weapon_feel calls surface `s` of a model; "" = no opinion
+static func word(gi: GeometryInstance3D, m: Mesh, s: int, box: AABB) -> String:
+	const KIND := preload("res://scripts/level/i657/i657_kind.gd")
+	var mt: Material = (gi as MeshInstance3D).get_active_material(s) if gi is MeshInstance3D else m.surface_get_material(s)
+	var k := KIND.of(gi, m, mt, box.size.y)
+	return "glass" if k == "glass" else String(SHOT.get(k, ""))
 
 static func name_of(n: Node, m: Mesh, kind: String, box: AABB) -> String:
 	const HS := preload("res://scripts/level/hitsurf381/hitsurf381.gd")
