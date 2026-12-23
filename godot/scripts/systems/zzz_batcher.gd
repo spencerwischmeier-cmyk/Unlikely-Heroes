@@ -417,6 +417,7 @@ func _fetch(job: Dictionary) -> void:
 			parts.append([aa, to_local * _part_xf(g, k), _part_col(g, k)])
 	job.keys = keys
 	job.parts = parts if ok else []
+	job.thin = ok and not job.want_k and preload("res://scripts/level/f1007/f1007.gd").takes(g.mat, get_viewport())
 
 ## once a job is built: drop the vertex data no later job needs (web: only the surfaces still to be
 ## merged stay in memory, instead of every surface of the level at once; wasm memory never shrinks)
@@ -518,6 +519,7 @@ func _build_job(i: int) -> void:
 	if want_c: arr[Mesh.ARRAY_COLOR] = C
 	if want_k: arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_CUSTOM0] = K0; arr[Mesh.ARRAY_CUSTOM1] = K1
 	arr[Mesh.ARRAY_INDEX] = I
+	if job.get("thin", false): job.thin = preload("res://scripts/level/f1007/f1007.gd").rods(arr)      # f1007: corners of thin bars
 	job.out = arr
 	job.lods = preload("res://scripts/level/lod556/lod556.gd").lods(arr)   # lod556: far versions (PC)
 
@@ -721,12 +723,14 @@ func _upload(job: Dictionary, root: Node3D, need: Dictionary, gone: Dictionary, 
 	# mem104 (phone heap): the batches are most of the level's vertex data, which the web build keeps in the wasm heap. Compressed
 	# attributes store positions as 16 bit within the batch's own box (~1 mm over a 64 m cell) and UVs as 16 bit: 20 instead of
 	# 28 bytes a vertex. (Kitbash batches carry CUSTOM data and stay as they are.)
+	if job.get("thin", false): fl = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	if unroll and not no_mem104 and not job.want_k: fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, job.out, [], job.get("lods", {}), fl)
 	am.surface_set_material(0, _batch_mat(g.mk, g.mat))
 	preload("res://scripts/level/draw498/draw498.gd").keep(am, job.out)   # draw505
 	job.out = null; job.parts = []
 	var out := MeshInstance3D.new(); out.mesh = am; out.name = "Batch%d" % st.made
+	if job.get("thin", false): out.set_meta(&"f1007", true)
 	out.cast_shadow = src.cast_shadow; out.layers = src.layers; out.gi_mode = src.gi_mode
 	out.visibility_range_end = src.visibility_range_end
 	out.visibility_range_end_margin = src.visibility_range_end_margin
