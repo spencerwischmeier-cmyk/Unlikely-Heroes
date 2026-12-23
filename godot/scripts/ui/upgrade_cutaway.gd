@@ -14,6 +14,7 @@ extends CanvasLayer
 
 signal done
 
+const G784 := preload("res://scripts/level/g784/g784.gd")
 const F569 := preload("res://scripts/level/forge569/forge569.gd")       # finer bolts, scrap, backdrop on PC
 
 const WEAPON_MODELS := { arc_lancer = "res://models/wpn_lancer.glb", scatter_bloom = "res://models/wpn_scatter.glb",
@@ -106,6 +107,7 @@ func _build_world() -> void:
 	if path != "" and ResourceLoader.exists(path):
 		gun = load(path).instantiate()
 		preload("res://scripts/level/gun506/gun506.gd").finish(gun)     # gun506: the same finish as in Vesk's hands
+		gun = G784.copy(gun, id)     # g840: the handle and the joined parts he holds in play
 		pivot.add_child(gun)
 		var ab := _aabb(gun)
 		_fit = 1.9 / maxf(0.01, maxf(ab.size.x, maxf(ab.size.y, ab.size.z)))
@@ -148,10 +150,12 @@ func _set_gun_look(level: int) -> void:
 	var c := col if level < 5 else GOLD
 	var m := StandardMaterial3D.new(); m.albedo_color = Color.BLACK; m.emission_enabled = true
 	m.emission = c; m.emission_energy_multiplier = 2.0 + level * 1.2
+	var held := gun.has_node("g784_hand")     # g840
 	for mi in gun.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
 		if n.contains("glow") or n.begins_with("petal") or n.begins_with("tip_") or n.begins_with("bomb_") or (level >= 5 and (n.begins_with("shell") or n == "drum_band" or n == "pod_ring")):
-			mi.material_override = m
+			mi.material_override = G784.glow(c, 2.0 + level * 1.2) if held else m
+	if held: G784.copy_look(gun, c, level, 1.1 if level >= 5 else 1.0)
 	gun.scale = Vector3.ONE * _fit * (1.0 + (0.1 if level >= 5 else 0.0))
 
 func _tone() -> Color:
