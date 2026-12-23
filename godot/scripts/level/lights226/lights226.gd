@@ -45,6 +45,11 @@ func _ready() -> void:
 	if preload("res://scripts/device.gd").tier() != "pc": return   # (phones / web: off)
 	rng.seed = 226
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 4.0 if fast else START): return
+	if O862:      # not while a story fight runs (after a Continue one is often on by now): the lamps can wait, at most 3 min
+		var left := 180
+		while left > 0 and preload("res://scripts/level/docks105/fight_clear.gd").fighting():
+			left -= 1
+			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return
 	if B299.ON:
 		if not await _scan_sliced(): return
 	else: _scan()
@@ -80,10 +85,56 @@ func _skip_m(n: Node) -> bool:
 	_skip_memo[k] = r
 	return r
 
+## o862 (`--no-o862` = off): this search runs once per load, 24 s in, so after a Continue it lands in the first fight. It read the
+## name and every material of 18,000 things. Now it asks for the glowing materials first, once per mesh and per material, and only
+## those few things have their names looked at. Slices of 2 ms, picking the lamps from the lists is spread out too, and a running
+## story fight is waited out.
+static var O862: bool = not OS.get_cmdline_user_args().has("--no-o862")
+static var SLICE_US := 2000 if O862 else 4000
+var _mat_warm := {}    # material id -> warm and glowing (emptied when the search ends)
+var _mesh_mats := {}   # mesh id -> its StandardMaterial3Ds, by surface
+
+func _is_warm(m: Material) -> bool:
+	var sm := m as StandardMaterial3D
+	if sm == null: return false
+	var id := sm.get_instance_id()
+	if not _mat_warm.has(id): _mat_warm[id] = sm.emission_enabled and sm.emission_energy_multiplier > 0.05 and sm.transparency == 0 and warm(sm.emission)
+	return _mat_warm[id]
+
+func _warm_of_mesh(mesh: Mesh) -> Array:
+	var id := mesh.get_instance_id()
+	if not _mesh_mats.has(id):
+		var a: Array = []
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s)
+			if _is_warm(m): a.append(m)
+		_mesh_mats[id] = a
+	return _mesh_mats[id]
+
+## the probe's emissive_mats(), warm and solid ones only, in the same order
+func _warm_mats(g: GeometryInstance3D) -> Array:
+	var over: Array = [g.material_override] if _is_warm(g.material_override) else []
+	var own: Array = []
+	if g is MeshInstance3D:
+		var mi: MeshInstance3D = g
+		if mi.mesh == null: return over
+		var n := mi.mesh.get_surface_count(); var swapped := false
+		for s in n: if mi.get_surface_override_material(s) != null: swapped = true; break
+		if not swapped: own = _warm_of_mesh(mi.mesh)
+		else:
+			for s in n:
+				var m := mi.get_surface_override_material(s)
+				if m == null: m = mi.mesh.surface_get_material(s)
+				if _is_warm(m): own.append(m)
+	elif g is MultiMeshInstance3D:
+		var mm: MultiMesh = (g as MultiMeshInstance3D).multimesh
+		if mm and mm.mesh: own = _warm_of_mesh(mm.mesh)
+	return own if over.is_empty() else over + own
+
 var _slice_us := 0
 ## boot299: true when the slice is used up; then waits a frame (false when this node left the tree)
 func _yield() -> bool:
-	if Time.get_ticks_usec() - _slice_us < 4000: return true
+	if Time.get_ticks_usec() - _slice_us < SLICE_US: return true
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return false
 	_slice_us = Time.get_ticks_usec()
 	return true
@@ -101,9 +152,18 @@ func _scan_sliced() -> bool:
 		_slice_us = Time.get_ticks_usec()
 	var geo: Array = got[0] if S504.ON else L.find_children("*", "GeometryInstance3D", true, false)
 	if not await _yield(): return false
+	var k := 0
 	for g in geo:
-		if not await _yield(): return false
+		k += 1
+		if (not O862 or k % 16 == 0) and not await _yield(): return false
 		if not is_instance_valid(g) or not g.is_inside_tree(): continue
+		if O862:
+			var w := _warm_mats(g)
+			if w.is_empty() or g is Label3D or _skip(g): continue
+			for m in w:
+				if not users.has(m): users[m] = []
+				users[m].append(g)
+			continue
 		if g is Label3D or _skip(g): continue
 		for m in P.emissive_mats(g):
 			var sm: StandardMaterial3D = m
@@ -118,11 +178,14 @@ func _scan_sliced() -> bool:
 	if not await _yield(): return false
 	for m in users: users[m] = users[m].filter(func(g): return is_instance_valid(g))
 	for m in users.keys(): if (users[m] as Array).is_empty(): users.erase(m)
-	_scan(users, lights.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()), labels.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()))
+	_mat_warm.clear(); _mesh_mats.clear()
+	if O862 and not await _yield(): return false
+	await _scan(users, lights.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()), labels.filter(func(l): return is_instance_valid(l) and l.is_inside_tree()))
 	_skip_memo.clear()
-	return true
+	return is_inside_tree()
 
 func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
+	var cut: bool = O862 and pre_users != null      # o862: a break wherever 2 ms are used up (the same draws of rng, in the same order)
 	var L: Node = get_parent()
 	var P = load("res://scripts/level/lights226/lights226_probe.gd")
 	# glowing materials: who uses them
@@ -143,6 +206,9 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 			if mi.get_aabb().size.length() < 1.2: bulbs.append([mi.global_position, m])
 	var taken := {}
 	for l in (pre_lights if pre_lights != null else L.find_children("*", "Light3D", true, false)):
+		if cut:
+			if not await _yield(): return
+			if not is_instance_valid(l) or not l.is_inside_tree(): continue
 		if l is DirectionalLight3D or _skip(l): continue
 		var li := l as Light3D
 		if not warm(li.light_color) or li.light_energy < 0.2: continue
@@ -157,12 +223,16 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 			if e.bulb: taken[e.bulb] = true; e.bulb_base = (e.bulb as StandardMaterial3D).emission_energy_multiplier
 		lamps.append(e)
 	for m in users:
-		if taken.has(m): continue
+		if cut and not await _yield(): return
+		if taken.has(m) or cut and not is_instance_valid(users[m][0]): continue
 		var sm: StandardMaterial3D = m
 		mats.append({ m = sm, base = sm.emission_energy_multiplier, k = 1.0, from = 1.0, to = 1.0, t0 = 0.0, dur = 1.0,
 			next = rng.randf_range(3.0, 15.0) if fast else rng.randf_range(10.0, 60.0), last = sm.emission_energy_multiplier,
 			node = users[m][0], users = users[m].size(), pos = (users[m][0] as Node3D).global_position, near = false, released = false })
 	for lb in (pre_labels if pre_labels != null else L.find_children("*", "Label3D", true, false)):
+		if cut:
+			if not await _yield(): return
+			if not is_instance_valid(lb) or not lb.is_inside_tree(): continue
 		var la := lb as Label3D
 		if _skip(la) or la.shaded or la.modulate.v < 0.8 or la.text.strip_edges().length() < 3: continue
 		if la.font_size * la.pixel_size < 0.3: continue   # (titles only: a stutter on a small sub-line doesn't read)
