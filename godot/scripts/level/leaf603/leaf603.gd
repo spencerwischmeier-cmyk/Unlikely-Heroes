@@ -6,6 +6,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-leaf603") and preload("res://scripts/device.gd").tier() == "pc"
 
 const G642 := preload("res://scripts/level/g642/g642.gd")
+const G1057 := preload("res://scripts/level/g1057/g1057.gd")
 
 static func _h(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
@@ -57,7 +58,7 @@ static func _core(st: SurfaceTool, r: float, seg: int, rings: int) -> void:
 			var q := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
 			for k: int in ([0, 2, 1, 0, 3, 2] if j > 0 and j < rings - 1 else ([0, 3, 2] if j == 0 else [0, 2, 1])):
 				var v: Vector3 = q[k]; var lump := 1.0 - 0.09 * _h(roundf(v.x * 40.0) + roundf(v.y * 40.0) * 3.0, roundf(v.z * 40.0))
-				var g := 0.42 + 0.1 * v.y
+				var g := 0.24 + 0.06 * v.y if G1057.ON else 0.42 + 0.1 * v.y      # g1057: as light as that, it read as a smooth ball between the leaves
 				st.set_color(Color(g, g, g)); st.set_normal(v); st.add_vertex(v * r * lump)
 
 ## One leaf on the ball at `o`: up out of the core, folded along the middle, the tip bent back down. Six corners round a
