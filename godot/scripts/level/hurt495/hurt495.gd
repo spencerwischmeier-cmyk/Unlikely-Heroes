@@ -39,6 +39,7 @@ static var _tier := 0
 static var _graze := false
 static var _ko_t := -1.0      # real s since the knockout began (-1: none)
 
+const EDGE_CODE := "shader_type canvas_item;\nuniform vec2 dir = vec2(0.0);\nvoid fragment() {\n\tvec2 d = (UV - 0.5) * 2.0;\n\tCOLOR.a = min(COLOR.a * clamp(1.0 + 0.45 * dot(d, dir), 0.35, 1.5), 0.72);\n}\n"
 var _taken := 0
 var _from = null
 var _pend := false
@@ -114,9 +115,7 @@ func _process(dt: float) -> void:
 ## the red edge leans to the side the hit came from, while it is up
 func _lean_edge(h) -> void:
 	if _mat == null:
-		var s := Shader.new()
-		s.code = "shader_type canvas_item;\nuniform vec2 dir = vec2(0.0);\nvoid fragment() {\n\tvec2 d = (UV - 0.5) * 2.0;\n\tCOLOR.a = min(COLOR.a * clamp(1.0 + 0.45 * dot(d, dir), 0.35, 1.5), 0.72);\n}\n"
-		_mat = ShaderMaterial.new(); _mat.shader = s
+		_mat = ShaderMaterial.new(); _mat.shader = preload("res://scripts/level/o618/once618.gd").of(EDGE_CODE)      # (o727 has drawn it behind the title)
 		h.vignette.material = _mat
 	var d := Vector2.ZERO
 	var cam := get_viewport().get_camera_3d()

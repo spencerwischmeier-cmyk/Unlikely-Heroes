@@ -50,7 +50,7 @@ func _process(_dt: float) -> void:
 	# a few requests at a time; collect what has finished
 	while _wait.size() < 4 and not _todo.is_empty():
 		var p: String = _todo.pop_front()
-		if ResourceLoader.load_threaded_request(p) == OK: _wait.append(p)
+		if preload("res://scripts/level/o838/o838.gd").ask(p) == OK: _wait.append(p)
 	for p in _wait.duplicate():
 		var st := ResourceLoader.load_threaded_get_status(p)
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue

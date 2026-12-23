@@ -133,7 +133,7 @@ static func ease_boom(rig: Node3D, len: float, dt: float) -> float:
 	if since <= HOLD:
 		out = maxf(len, prev - EASE_IN * dt)
 		# the pivot too: _safe_pivot drops it to his head in one frame when the lip comes between (0.65 m a frame seen)
-		py = maxf(py, float(rig.get_meta(&"s380_piv", py)) - PIV_EASE * dt)
+		py = maxf(py, float(rig.get_meta(&"s380_piv", py)) - preload("res://scripts/level/f852/f852.gd").rate(rig) * dt)     # f852: faster the further he is below (was PIV_EASE)
 		rig.global_position.y = py
 	rig.set_meta(&"s380_boom", out); rig.set_meta(&"s380_piv", py)
 	return out

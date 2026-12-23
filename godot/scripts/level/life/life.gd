@@ -25,6 +25,7 @@ const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the 
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 
 var groups: Array = []
+const L763 := preload("res://scripts/level/l763/l763.gd")   # l795
 var t := 0.0
 var _chk := 0.5
 var _scenes := {}
@@ -105,7 +106,7 @@ func _refresh() -> void:
 		var calm: bool = _calm_cache[z]
 		var want: bool = dist < r and (calm or not d.get("calm", false))
 		if g.root == null:
-			if want and ready and not g.failed:
+			if want and ready and not g.failed and preload("res://scripts/level/l949/l949.gd").scene_ok(g, dist, t):      # l949: not in view
 				if preload("res://scripts/level/hitch241/hitch241.gd").busy():   # hitch241: the rest next frame
 					# life513: another pass can start that clock first in every frame for up to a minute after a load, and then
 					# no spot was ever built: people, cart and flags beside Vesk stayed missing. One gets through every WAIT_S.
@@ -169,6 +170,7 @@ func _person(parent: Node3D, sp: String, s := 1.0) -> Dictionary:
 	var m: Node3D = sc.instantiate(); holder.add_child(m)
 	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false)
 	p.ap = ap
+	preload("res://scripts/level/o776/o776.gd").mine(ap, holder)      # o776: rests off screen
 	if ap:
 		for n in ap.get_animation_list():
 			var an := ap.get_animation(n)
@@ -269,9 +271,12 @@ func _b_chat(g: Dictionary, d: Dictionary) -> void:
 	g.p.who = [a, b]
 
 func _t_chat(p: Dictionary, calm: bool, dt: float) -> void:
-	if not calm: return
+	if not calm:
+		for a in p.who: _clip(a, L763.hiding(self, a, t))      # l795
+		return
 	for a in p.who:
 		a.t -= dt
+		preload("res://scripts/level/l796/l796.gd").short(self, a, dt)      # l796: a wave is a wave, not five seconds of it
 		if a.t <= 0.0:
 			a.t = randf_range(2.2, 4.6)
 			_clip(a, _pick(["idle", "look", "idle", "wave", "look"]), 1.0)
@@ -288,9 +293,10 @@ func _t_vendor(g: Dictionary, p: Dictionary, calm: bool, dt: float) -> void:
 	var aw: Node3D = p.awning
 	aw.rotation.z = sin(t * 2.1 + g.at.x) * 0.035 + sin(t * 5.3) * 0.01
 	aw.rotation.x = sin(t * 1.4 + g.at.z) * 0.03 + 0.2
-	if not calm: return
+	if not calm: _clip(p.who, L763.hiding(self, p.who, t)); return      # l795
 	var v: Dictionary = p.who
 	v.t -= dt
+	preload("res://scripts/level/l796/l796.gd").short(self, v, dt)      # l796
 	if v.t <= 0.0:
 		v.t = randf_range(2.5, 5.0)
 		_clip(v, _pick(["idle", "wave", "idle", "look"]))
@@ -329,7 +335,7 @@ func _b_ladder(g: Dictionary, d: Dictionary) -> void:
 	g.p.who = w; g.p.phase = 0.0; g.p.beat = 0.0; g.p.mode = 0
 
 func _t_ladder(g: Dictionary, p: Dictionary, calm: bool, dt: float) -> void:
-	if not calm: return
+	if not calm: _clip(p.who, L763.hiding(self, p.who, t)); return      # l795
 	var w: Dictionary = p.who
 	p.phase -= dt
 	if p.phase <= 0.0:

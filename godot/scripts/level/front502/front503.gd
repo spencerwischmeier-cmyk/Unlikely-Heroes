@@ -7,6 +7,7 @@ extends Node
 ##   kit()    routes_look.gd / market_look.gd kit(): one more surface on the kit's mesh, so every placed copy has it
 ##   build()  late area file: the shack (one painted Meshy mesh; its panes are found by place) and the node that follows the lamps
 const Device := preload("res://scripts/device.gd")
+const G936 := preload("res://scripts/level/g936/g936.gd")
 const LIFT := 0.008
 const BOOST := 4.0
 # kit -> pane material -> [kind (0 shop, 0.5 home), light, bars (1 = add a cross of glazing bars; the model has none)]
@@ -43,6 +44,7 @@ static func _mat_for(name_: String, src: Material) -> ShaderMaterial:
 	if _mats.has(name_): return _mats[name_]
 	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/front502/front502.gdshader")
 	m.set_shader_parameter("boost", BOOST)
+	if G936.ON and name_ == G936.DARK: m.set_shader_parameter("warm", G936.COOL); m.set_shader_parameter("glare", G936.GLARE)
 	_mats[name_] = m
 	var b := src as BaseMaterial3D
 	if b and b.emission_enabled and b.emission_energy_multiplier > 0.01: _follow.append([b, b.emission_energy_multiplier, m])
@@ -52,7 +54,7 @@ static func _mat_for(name_: String, src: Material) -> ShaderMaterial:
 static func kit(path: String, am: ArrayMesh, names: Array) -> void:
 	var k := path.get_file().get_basename()
 	if not KITS.has(k) or not _on(): return
-	var todo: Dictionary = KITS[k]
+	var todo: Dictionary = G936.kit(KITS[k], k)
 	for s in mini(names.size(), am.get_surface_count()):
 		var nm := String(names[s])
 		if not todo.has(nm): continue
@@ -71,7 +73,7 @@ static func build(L: Node) -> void:
 	var n := new(); n.name = "Front503"
 	L.add_child(n)
 	for h in L.find_children("J_shack*", "Node3D", true, false): shack(h)
-	print("[front503] %d pane materials" % _mats.size())
+	print("[front503] %d pane materials, %d greenhouses" % [_mats.size(), G936.greenhouse(L)])
 
 ## h = what junk_kit.place() made: a holder with the scaled model in it
 static func shack(h: Node3D) -> void:

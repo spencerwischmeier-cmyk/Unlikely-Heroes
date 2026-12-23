@@ -165,6 +165,7 @@ const CAST := ["vesk", "dodger", "grudd", "gizmart", "mabbet", "courier", "narra
 var _speaker := ""
 func _voice_busy() -> bool:
 	if not Snd.voice_queue.is_empty(): return true
+	if preload("res://scripts/level/l858/l858.gd").citizen_talks(): return true     # l858: nor a citizen near him, after the boss
 	return Snd.voice_player != null and Snd.voice_player.playing and _speaker in CAST
 
 static func zone_id() -> String:

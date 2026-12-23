@@ -207,6 +207,7 @@ static func _animate(n: Node3D, a: Array) -> void:
 	var phase := fmod(absf(n.global_position.x * 0.37 + n.global_position.z * 0.21), 1.0)
 	if a[3] == "spin":
 		n.set_indexed(a[0], phase * TAU)
+		n.set_meta("kit_spin", tw)      # f785 stops it on the dock turbines, whose speed the level sets
 		tw.tween_property(n, a[0], a[1], a[2]).as_relative()
 	else:
 		tw.tween_property(n, a[0], a[1], a[2] * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

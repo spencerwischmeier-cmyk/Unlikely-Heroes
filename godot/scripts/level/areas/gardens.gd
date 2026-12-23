@@ -17,6 +17,7 @@ const Life := preload("res://scripts/level/gardens/garden_life.gd")
 const M := preload("res://scripts/mats.gd")
 
 const Y := 8.8
+const G749 := preload("res://scripts/level/g749/g749.gd")   # the pond's shore (PC)
 const L582 := preload("res://scripts/level/lily582/lily582.gd")   # lily pads, pond and stump up close (PC)
 const CONS := Rect2(-50, -50, 19, 14)          # Conservatory Isle
 const DOME := Vector3(-41.5, 8.8, -43)
@@ -85,6 +86,7 @@ static func build(L: Node3D) -> void:
 	life.add_quip(Vector3(-41, GROVE_Y, -58.5), 3.0, ["gardens_hive_1"])
 	life.add_quip(Vector3(-41, Y, -37.3), 2.0, ["gardens_bot_1"])
 	preload("res://scripts/level/tree549/tree549.gd").run(K, load("res://scripts/level/areas/gardens.gd"))   # trees, bridge, dome and arch up close (PC)
+	preload("res://scripts/level/g874/g874.gd").canopies(K, Vector3(TREE.x, CROWN_Y, TREE.y), CROWN_R, LOOK, LOOK_R)   # g874: boughs that hold the leaf roofs (PC)
 	K.flush()
 	_debug_spots(L)
 
@@ -202,7 +204,7 @@ static func _conservatory(L: Node3D, K, life) -> void:
 	var rim: Node3D = K.cylm(pc + Vector3(0, 0.17, 0), 2.0, 2.05, 0.34, K.stone_mat, 24)
 	K.cyl_collider(rim, 2.05, 0.34)
 	L582.pond(rim)
-	K.water(pc.x, pc.z, 3.5, 3.5, Y + 0.3).mesh = _disc(1.8)
+	K.water(pc.x, pc.z, 3.5, 3.5, Y + 0.3).mesh = G749.disc(1.8, 1.73) if G749.ON else _disc(1.8)
 	var foot: Node3D = K.cylm(pc + Vector3(0, 0.6, 0), 0.25, 0.4, 0.6, K.stone_mat, 10)
 	var bowl: Node3D = K.cylm(pc + Vector3(0, 1.0, 0), 0.6, 0.1, 0.18, K.stone_mat, 14)
 	var spout: Node3D = K.cylm(pc + Vector3(0, 1.25, 0), 0.06, 0.12, 0.4, K.fall_mat, 8)

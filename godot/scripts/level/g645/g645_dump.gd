@@ -4,8 +4,8 @@ extends SceneTree
 func _initialize() -> void:
 	var dir := OS.get_cmdline_user_args()[0]
 	load("res://scripts/level/seam501/seam501.gd").warm()
-	for k: String in ["roller", "crew_roller", "hornet"]:
-		var n: Node = load("res://models/%s.glb" % k).instantiate(); var i := 0
+	for k: String in ["roller", "crew_roller", "hornet", "crane_base", "crane_cab", "crane_magnet"]:     # g753: the Crane Bot
+		var n: Node = load("res://models/%s%s.glb" % ["chars/" if k.begins_with("crane_") else "", k]).instantiate(); var i := 0
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 			var a := mi.mesh.surface_get_arrays(0)
 			var parts := {v = a[Mesh.ARRAY_VERTEX], n = a[Mesh.ARRAY_NORMAL], t = a[Mesh.ARRAY_TANGENT], uv = a[Mesh.ARRAY_TEX_UV], i = a[Mesh.ARRAY_INDEX]}

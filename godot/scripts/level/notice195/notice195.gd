@@ -16,6 +16,7 @@ extends Node3D
 ## PC-only already (life43 `lite = false`). Fight-time crowd panic is not touched (crowd.gd's threat/cower logic runs as before).
 ## Flags: --no-notice195 (all off; --no-notice195-swing|jump|hopeful|kids one by one), --notice195-test (headless check),
 ## --notice195-debug (prints counts every 5 s).
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 const LibS := preload("res://scripts/systems/liberation.gd")
@@ -74,7 +75,7 @@ func _ready() -> void:
 		Game.boss_started.connect(func(_n): boss = true)
 		Game.boss_defeated.connect(func(_n): boss = false)
 
-static func now() -> float: return Time.get_ticks_msec() * 0.001
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _nodes() -> bool:
 	var lv := get_parent()
@@ -182,7 +183,7 @@ func _physics_process(dt: float) -> void:
 	kid.ok = _kid_clear(kid.probe)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	var pl: Node3D = Game.player
@@ -258,7 +259,7 @@ func _jump_copy(pp: Vector3) -> void:
 		if not _ready_to(_key(r), 20.0, 3) or not _spend(): continue
 		# a beat later, as if they had just seen it
 		var rr: Dictionary = r
-		get_tree().create_timer(rng.randf_range(0.25, 0.5)).timeout.connect(func():
+		get_tree().create_timer(rng.randf_range(0.25, 0.5), not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 			if not is_instance_valid(_key(rr)) or fights: return
 			if rr.has("p") and not _crowd_ok(rr.p): return
 			if rr.has("e") and not _amb_ok(rr.e): return

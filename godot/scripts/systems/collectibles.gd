@@ -60,7 +60,7 @@ func _spawn(kind: String, id: String, pos: Vector3) -> void:
 			var tm := TorusMesh.new(); tm.inner_radius = 0.16; tm.outer_radius = 0.42; tm.rings = 32; tm.ring_segments = 12
 			var mi := MeshInstance3D.new(); mi.mesh = tm; mi.material_override = washer_mat; mi.rotation.x = PI / 2
 			mi.scale = Vector3(1, 0.45, 1)
-			if P505.ON: mi.mesh = P505.washer(); mi.rotation.x = 0.0; mi.scale = Vector3.ONE
+			if P505.ON: mi.mesh = P505.washer(); mi.rotation.x = 0.0; mi.scale = Vector3.ONE; mi.material_override = preload("res://scripts/level/g903/g903.gd").gold(washer_mat)      # g903: its shape up close
 			spin.add_child(mi)
 			light.light_color = Color(1, 0.8, 0.35)
 		"page":
@@ -118,12 +118,12 @@ func _pickup(it: Dictionary) -> void:
 	var chime := func():
 		Snd.play("washer_pickup" if it.kind == "washer" else "page_pickup", F290.chime_db(-2.0), 0.0, 0.0)
 		F290.buzz(it.kind)
-	if late > 0.0: get_tree().create_timer(late).timeout.connect(chime)
+	if late > 0.0: get_tree().create_timer(late, not preload("res://scripts/level/f973/f973.gd").ON).timeout.connect(chime)
 	else: chime.call()
 	if not preload("res://scripts/level/dodger496/dodger496.gd").first_find(it.kind, it.id):     # dodger496: the first find has its own line
 		Snd.bark("dodger", "washer" if it.kind == "washer" else "page", 1.0)
 	if it.id != "test": Game.collect(it.kind, it.id)
-	if late > 0.0: get_tree().create_timer(late).timeout.connect(_toast_for.bind(it.kind))
+	if late > 0.0: get_tree().create_timer(late, not preload("res://scripts/level/f973/f973.gd").ON).timeout.connect(_toast_for.bind(it.kind))
 	else: _toast_for(it.kind)
 
 ## Drops pickups that are already collected (after a save is loaded).

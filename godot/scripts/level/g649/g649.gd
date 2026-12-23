@@ -7,6 +7,7 @@ extends RefCounted
 ##  - jets: the flames were two flat-looking cones, 3 cm beside their nozzles; now a soft plume with tongues, and a hot ring in the nozzle
 const TEX := "res://textures/dodger649_%s.png"
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g649") and preload("res://scripts/device.gd").tier() == "pc"
+const G846 := preload("res://scripts/level/g846/g846.gd")      # his finish sharper still, its own lid set
 static var _shell: StandardMaterial3D
 static var _lid: ArrayMesh
 static var _plume: Array[ArrayMesh] = []
@@ -27,11 +28,12 @@ static func _body(a: Node3D) -> void:
 			var src := mi.get_active_material(0) as StandardMaterial3D
 			if src == null: return
 			_shell = src.duplicate()
-			_shell.albedo_texture = load(TEX % "albedo")
-			var orm: Texture2D = load(TEX % "orm")
+			var tex: String = G846.TEX if G846.ON else TEX
+			_shell.albedo_texture = load(tex % "albedo")
+			var orm: Texture2D = load(tex % "orm")
 			_shell.roughness_texture = orm; _shell.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN; _shell.roughness = 1.0
 			_shell.metallic_texture = orm; _shell.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE; _shell.metallic = 1.0
-			_shell.normal_texture = load(TEX % "normal")
+			_shell.normal_texture = load(tex % "normal")
 			_shell.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mi.set_surface_override_material(0, _shell)
 
@@ -43,11 +45,12 @@ static func _lids(a: Node3D) -> void:
 			var t := PI * 0.5 * i / 24.0
 			var q := r - (0.0016 if i == 7 or i == 13 else 0.0)
 			line.append(Vector2(q * cos(t), q * sin(t)) if t < 1.57 else Vector2(0, r))
-		_lid = _turn(line, 40)
+		_lid = G846.with_tangents(_turn(line, 40)) if G846.ON else _turn(line, 40)
 	for mi: MeshInstance3D in [a.lid_top, a.lid_bot]:
 		mi.mesh = _lid
 		var m := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		preload("res://scripts/level/metal507/metal507.gd").wear(m, 3.0)
+		if G846.ON: G846.lid(m)
+		else: preload("res://scripts/level/metal507/metal507.gd").wear(m, 3.0)
 		mi.material_override = m
 
 static func _jets(a: Node3D) -> void:

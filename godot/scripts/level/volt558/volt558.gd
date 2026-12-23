@@ -40,7 +40,7 @@ static func _transformer(b: T.Build) -> void:
 			b.bolt(BRASS, Vector3(x, 0.2, sz * 0.58), Vector3.UP, 0.035)
 			b.box(PAINT, Vector3(x * 0.98, 1.98, sz * 0.4), Vector3(0.1, 0.13, 0.035))        # lifting lugs
 	for x: float in [-0.5, 0.0, 0.5]:
-		b.lathe(BRASS, [Vector2(0.0, 2.985), Vector2(0.05, 2.97), Vector2(0.065, 2.93), Vector2(0.065, 2.89), Vector2(0.04, 2.87)], 16, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
+		b.lathe(BRASS, preload("res://scripts/level/g932/g932.gd").up([Vector2(0.0, 2.985), Vector2(0.05, 2.97), Vector2(0.065, 2.93), Vector2(0.065, 2.89), Vector2(0.04, 2.87)]), 16, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
 		b.lathe(DARK, [Vector2(0.15, 2.12), Vector2(0.15, 2.15), Vector2(0.11, 2.165)], 20, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
 	var out := Transform3D(Basis(Vector3.BACK, -PI / 2), Vector3(0, 1.5, 0))                       # y runs out along +x
 	b.lathe(TANK, [Vector2(0.23, 1.1), Vector2(0.23, 1.14), Vector2(0.2, 1.14)], 28, out)

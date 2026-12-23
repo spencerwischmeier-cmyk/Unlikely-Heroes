@@ -420,8 +420,20 @@ func _attempt(pl, c: Array, variant: String, jp: float, jy: float) -> Dictionary
 				print("   [sight] k=%.2f lens=%s %s fwd=%s near=%s" % [pl.swing_t / 1.05, lens, _what_ray(lens, pl.global_position + Vector3(0, 1.0, 0), pl), _what_ray(lens, lens + fw * 3.0, pl), str(near.slice(0, 12))])
 			# unseen: swing frames where his chest is outside the picture or behind something (swing471)
 			if pl.swing_hook != null:
-				var chest: Vector3 = pl.global_position + Vector3(0, 1.0, 0) + (pl.vis_off as Vector3)
-				if not cam.is_position_in_frustum(chest) or _ray(lens, chest, [pl.get_rid()]): r.unseen += 1
+				# f852: where he is drawn (swing613 lifts the model out of the deck), not where the arc has him; and out of sight
+				# only when head, chest and knees all are. --f852-arc = the arc's chest alone, as before
+				var body: Vector3 = pl.global_position + (pl.vis_off as Vector3)
+				var why := ""
+				if arc852: why = _hidden(cam, lens, body + Vector3(0, 1.0, 0), pl)
+				else:
+					body += preload("res://scripts/level/swing613/swing613.gd").drawn(pl)
+					for h: float in [1.0, 1.6, 0.4]:
+						var w := _hidden(cam, lens, body + Vector3(0, h, 0), pl)
+						if w == "": why = ""; break
+						if why == "": why = w
+				if why != "":
+					r.unseen += 1
+					if ticks: print("   [unseen] %s %s sw=%d k=%.2f f=%d %s lens=%s" % [cur_chain, variant, swings, pl.swing_t / 1.05, Engine.get_physics_frames(), why, lens.snapped(Vector3(.1, .1, .1))])
 			if ticks and watch > 0.0:
 				# (swing496) the body as drawn: animation, the vis_off ease, how far his facing is off his travel, the rope
 				var hvv := Vector2(pl.velocity.x, pl.velocity.z)
@@ -568,6 +580,12 @@ func _nm(co: Object) -> String:
 	var s := String(n.name)
 	if n.get_parent(): s = String(n.get_parent().name) + "/" + s
 	return s
+var arc852 := OS.get_cmdline_user_args().has("--f852-arc")
+func _hidden(cam: Camera3D, lens: Vector3, at: Vector3, pl) -> String:     # "" = in the picture with nothing in front
+	if not cam.is_position_in_frustum(at):
+		var l := cam.global_transform.affine_inverse() * at
+		return "behind" if l.z > 0.0 else ("low" if absf(l.y) > absf(l.x) and l.y < 0.0 else ("high" if absf(l.y) > absf(l.x) else "side"))
+	return _what_ray(lens, at, pl) if _ray(lens, at, [pl.get_rid()]) else ""
 func _what_ray(a: Vector3, b: Vector3, pl) -> String:
 	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1; q.exclude = [pl.get_rid()]
 	var h: Dictionary = L.get_world_3d().direct_space_state.intersect_ray(q)
