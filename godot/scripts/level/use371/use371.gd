@@ -418,6 +418,7 @@ static func arrive(c: Node, p: Dictionary) -> bool:
 static func face(p: Dictionary, dir: Vector3) -> Vector3:
 	if (p.get("u371_on", false) or p.has("sl")) and inst != null and p.state == "react" and p.has("u371"):
 		return p.get("sl_face", inst.spots[int(p.u371)].face)
+	if p.has("l949"): return preload("res://scripts/level/l949/l949.gd").face(p, dir)      # l949: who they wave to
 	return dir
 
 static func _release(p: Dictionary) -> void:
