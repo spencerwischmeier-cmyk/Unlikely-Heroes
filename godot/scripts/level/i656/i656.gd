@@ -255,6 +255,7 @@ func _moves(pl, pp: Vector3) -> void:
 			_round(pp + Vector3(0, 0.2, 0), 1.0 + 1.6 * k, k)
 	_was_ground = pl.grounded
 	if pl.dash_t > 0.0: _round(pp + Vector3(0, 0.7, 0), 0.9, 0.7, Vector3(pl.velocity.x, 0, pl.velocity.z))
+	preload("res://scripts/level/i948/i948.gd").run(self, pl, pp, get_process_delta_time(), B394.in_fight())     # i948: what he runs into
 	var mh: float = pl.melee_hit                    # the moment the wrench lands, as props211
 	if _swing_prev > 0.0 and mh <= 0.0:
 		var f := Vector3(sin(pl.face_yaw), 0, cos(pl.face_yaw))
