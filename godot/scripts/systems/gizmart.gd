@@ -185,7 +185,7 @@ func _close() -> void:
 	Game.input_locked = false
 	Input.mouse_mode = prev_mouse
 	Snd.play("ui_back", -4)
-	if not (Snd.voice_player and Snd.voice_player.playing): Snd.bark("gizmart", "bye")
+	if not (Snd.voice_player and Snd.voice_player.playing) and not preload("res://scripts/level/l858/l858.gd").citizen_talks(): Snd.bark("gizmart", "bye")     # l858
 
 ## A blurb with its "{fire}" button worded for the device in hand (hint_devices.gd's rule: touch, pad, keyboard),
 ## e.g. "Click again" / "Pull RT again" / "Tap FIRE again". The token may start a sentence or sit mid-sentence.
