@@ -546,6 +546,7 @@ func _physics_process(dt: float) -> void:
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
 	var at498 := global_position
+	preload("res://scripts/level/s1049/s1049.gd").before_move(self)   # s1049: stuck497's gap fillers only stop him on the ground
 	move_and_slide()
 	grounded = is_on_floor()
 	if not O637.ON or (was_grounded and not grounded): grounded = D387.step_down(self, grounded, was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs

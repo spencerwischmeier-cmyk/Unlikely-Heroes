@@ -20,6 +20,9 @@ static var CRATES_ON := not OS.get_cmdline_user_args().has("--no-stuck498")
 const O610 := preload("res://scripts/level/o610/o610.gd")
 static var arena_on := OS.get_cmdline_user_args().has("--stuck498-arena")
 const ARENA := Rect2(-20, -156, 40, 44)      # the Crane Bot's arena (world xz)
+## s1049: between the yard's hazard barrier and the wall beside it: with it filled he got onto the barrier 10 of 20 times, not 7
+const BARRIER := Vector2(-17.5, -107.6)
+static var S1049_OPEN: bool = not OS.get_cmdline_user_args().has("--no-s1049")
 const GAP0 := 0.04
 const GAP1 := 0.76           # his body's width
 const REACH := 0.45          # how far along the faces past the nearest points
@@ -239,6 +242,7 @@ func _pair(L: Node3D, a: Array, b: Array, log_on: bool) -> bool:
 	if y1 - y0 < 0.55: return false
 	var m: Vector2 = (near[1] + near[2]) * 0.5
 	if not arena_on and ARENA.has_point(m): return false
+	if S1049_OPEN and m.distance_to(BARRIER) < 0.6: return false
 	var at := Vector3(m.x, y0 + 0.4, m.y)
 	# already closed (another solid or one of snag320's fillers stands in it), no floor under it, or a roof close over it
 	var q := PhysicsPointQueryParameters3D.new(); q.position = at; q.collision_mask = 1 | S.SLOT_LAYER
