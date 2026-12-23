@@ -109,6 +109,7 @@ func gust_named(n: String) -> Dictionary:
 
 const P193 := preload("res://scripts/level/perf193/perf193.gd")
 var _p193_gust := -1.0
+static var W728 := not OS.get_cmdline_user_args().has("--no-w728")
 
 func _wind(dt: float) -> void:
 	var p: CharacterBody3D = Game.player
@@ -121,6 +122,7 @@ func _wind(dt: float) -> void:
 		if a > 0.05 and g.was <= 0.05: play_at("mast_wind_gust", g.snd, -2.0)
 		g.was = a
 		if traversing or p == null or a < 0.31: continue
+		if W728 and not p.can_process(): continue     # w728: a cutscene holds Vesk (switched off, his body is out of the physics space): a push only logged an engine error every tick
 		if p.get("riding") or p.get("swing_hook") != null: continue
 		var pp := to_local(p.global_position)
 		if pp.y < g.y0 or pp.y > g.y1 or not (g.rect as Rect2).has_point(Vector2(pp.x, pp.z)): continue
