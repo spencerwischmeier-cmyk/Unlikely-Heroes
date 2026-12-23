@@ -47,6 +47,8 @@ func _physics_process(dt: float) -> void:
 		# a Work Crew roller goes where its crew sends it (and stands / shuffles behind its barricade): only a goal it
 		# can't get to counts
 		var crew_idle: bool = b.get("has_goal") != null and (not b.has_goal or (Vector3(b.goal.x, p.y, b.goal.z) - p).length() < 1.5)
+		if _unaware(b): (tr.hist as Array).clear(); continue     # (f793: foes228 has it patrolling or at work till it notices Vesk)
+		if not flier: _held(b, tr, p, pl)
 		var busy: bool = float(b.get("stun") if b.get("stun") != null else 0.0) > 0.0
 		var d_pl := p.distance_to(pl.global_position)
 		seen[id] = [minf(float(seen.get(id, [INF])[0]), d_pl), tr.kind, p]
@@ -103,6 +105,51 @@ func _hit(b: Node3D, tr: Dictionary, kind: String, why: String) -> void:
 	var key := "%s %s" % [kind, tr.kind]
 	by_type[key] = int(by_type.get(key, 0)) + 1
 	print("[ai212] %s %s at %s  %s  state %s  (t %.1f)" % [kind, tr.kind, b.global_position.snapped(Vector3(0.1, 0.1, 0.1)), why, b.get("state"), t])
+	if b.get("has_goal") != null and b is CharacterBody3D: _crew_line(b)
+
+## f793: a held-up Work Crew bot: what its crew is doing, where it was sent and what is in the way
+func _crew_line(b: CharacterBody3D) -> void:
+	for c in get_tree().get_nodes_in_group("crews"):
+		if not (b in c.members): continue
+		var p := b.global_position
+		var g := Vector3(b.goal.x, p.y, b.goal.z)
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), g + Vector3(0, 0.5, 0)); q.collision_mask = b.collision_mask; q.exclude = [b.get_rid()]
+		var h := get_viewport().get_world_3d().direct_space_state.intersect_ray(q)
+		var tc: Array = []
+		for i in b.get_slide_collision_count():
+			var k := b.get_slide_collision(i)
+			if k.get_normal().y < 0.6: tc.append("%s n%s" % [_where(k.get_collider()), k.get_normal().snapped(Vector3(0.1, 0.1, 0.1))])
+		var mates: Array = c.members.map(func(m): return m.global_position.snapped(Vector3(0.1, 0.1, 0.1)))
+		print("[f793] member %d of %s crew %s f495 %s goal %s (%.1f m) in the way: %s | touching %s | crew at %s, slots %s, Vesk %s, speed %.1f" % [c.members.find(b), c.name, c.state, c.get_meta("f495", "") if c.has_meta("f495") else "-", g.snapped(Vector3(0.1, 0.1, 0.1)), g.distance_to(p),
+			"nothing" if h.is_empty() else "%s at %s" % [_where(h.collider), (h.position as Vector3).snapped(Vector3(0.1, 0.1, 0.1))], tc, mates, c.slots.map(func(x): return x.snapped(Vector3(0.1, 0.1, 0.1))), pl_pos(), Vector2(b.velocity.x, b.velocity.z).length()])
+
+## f793: a bot foes228 keeps on patrol or at its work (it hasn't noticed Vesk yet), or the crew it is in
+func _unaware(b: Node) -> bool:
+	var who: Array = [b]
+	if b.get("has_goal") != null: who = get_tree().get_nodes_in_group("crews").filter(func(c): return b in c.members)
+	for w in who:
+		if w.has_meta("f228") and int((w.get_meta("f228") as Dictionary).get("ph", 2)) != 2: return true
+	return false
+
+## f793: seconds each kind spends after Vesk, and how many of them held up: something solid between it and where it is
+## going (Vesk, or its crew's goal, more than 1.5 m off), and under 0.6 m gained in the last second
+var held := {}
+func _held(b: CharacterBody3D, tr: Dictionary, p: Vector3, pl: Node3D) -> void:
+	var crew: bool = b.get("has_goal") != null
+	var g: Vector3 = b.goal if crew else pl.global_position
+	g.y = p.y
+	var h: Array = tr.hist
+	if h.size() < 5 or float(b.stun) > 0.0 or g.distance_to(p) < 1.5 or (crew and (not b.has_goal or b.build_t > 0.0)) or (not crew and b.get("state") != "chase"): return
+	var a: Array = held.get_or_add(tr.kind, [0.0, 0.0])
+	a[0] += DT
+	if (h[h.size() - 5][1] as Vector3).distance_to(p) > 0.6: tr.held = 0.0; return
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.3, 0), g + Vector3(0, 0.3, 0)); q.collision_mask = 1; q.exclude = [b.get_rid(), pl.get_rid()]
+	if not get_viewport().get_world_3d().direct_space_state.intersect_ray(q).is_empty(): 
+		a[1] += DT; tr.held = float(tr.get("held", 0.0)) + DT
+		if crew and is_equal_approx(float(tr.held), 0.75): print("[f793] HELD at %s way %s" % [p.snapped(Vector3(0.1, 0.1, 0.1)), b.get_meta(&"f793_wp", Vector3.INF)]); _crew_line(b)
+
+func pl_pos() -> Vector3:
+	return Game.player.global_position.snapped(Vector3(0.1, 0.1, 0.1))
 
 func _kind(b: Node) -> String:
 	var s: Script = b.get_script()
@@ -116,6 +163,7 @@ func _deck_y() -> float:
 func _summary() -> void:
 	var zid := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--story-from="): zid = a.substr(13)
+	print("[f793] seconds after Vesk, held up: %s" % [held])
 	print("[ai212] summary zone %s t %.0f: %s  by type %s" % [zid, t, counts, by_type])
 
 func _where(c: Node) -> String:
