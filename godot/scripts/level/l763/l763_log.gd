@@ -25,6 +25,8 @@ var crowd: Node = null
 var by_node := {}      # node instance id -> crowd person
 var area := ""
 var settle := 0.0
+var spots: Array = []       # l827
+var spot_t := 0.0
 var watched := {}      # area -> person seconds
 var counts := {}       # area:kind -> [spells, seconds]
 var scan_t := 0.0
@@ -35,6 +37,9 @@ func _ready() -> void:
 		if a.begins_with("--l763-log="): out = a.substr(11)
 		if a.begins_with("--l763-areas="): areas = Array(a.substr(13).split(","))
 		if a.begins_with("--l763-secs="): secs = a.substr(12).to_float()
+		if a.begins_with("--l763-at="):      # l827: x,y,z,x,y,z ...: map of the walk grid round each point and everyone within 4.5 m, ten times a second, while Vesk is within 32 m
+			var v := a.substr(10).split_floats(",")
+			for k in range(0, v.size() - 2, 3): spots.append(Vector3(v[k], v[k + 1], v[k + 2]))
 	f = FileAccess.open(out, FileAccess.WRITE)
 	f.store_line("t\tarea\tkind\tsecs\twho\tpos\tdist\tseen\twhat")
 	_run.call_deferred()
@@ -92,6 +97,7 @@ func _process(dt: float) -> void:
 	scan_t -= dt
 	if scan_t <= 0.0: scan_t = 2.0; _scan()
 	settle -= dt
+	_spots(dt)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or settle > 0.0: return
 	var pp: Vector3 = Game.player.global_position
@@ -104,6 +110,29 @@ func _process(dt: float) -> void:
 			if not s.h.is_empty(): _close(s); s.h = []; s.acts = []; s.stops = []; s.still = 0.0; s.gest = 0.0; s.halt = 0.0
 			continue
 		_one(s, at, r.global_rotation.y, dt, cam, pp)
+
+## l827: --l763-at
+func _spots(dt: float) -> void:
+	if spots.is_empty() or crowd == null: return
+	spot_t -= dt
+	if spot_t > 0.0: return
+	if not has_meta("mapped"): set_meta("mapped", 1); for c in spots: _map(c)
+	spot_t = 0.1
+	for k in spots.size():
+		for p in crowd.people:
+			if p.state == "gone" or p.pos.distance_to(spots[k]) > 4.5 or p.pos.distance_to(Game.player.global_position) > 32.0: continue
+			print("[l763-at] %d t=%.1f #%d (%.2f, %.2f) y%.2f yaw%.1f st=%s react=%s t=%.1f pi=%d/%d want=%s home=%s end=%s d=%.0f" % [k, t, p.node.get_instance_id() % 100000, p.pos.x, p.pos.z, p.pos.y, p.yaw, p.state, p.react, p.t, p.pi, p.path.size(), p.get("want"), p.get("home"), str(p.path[p.path.size() - 1].snapped(Vector3.ONE * 0.1)) if p.path.size() else "-", p.pos.distance_to(Game.player.global_position)])
+
+func _map(c: Vector3) -> void:
+	for ly in crowd.layers:
+		if absf(float(ly.y) - c.y) > 2.0: continue
+		var o: Vector2i = crowd._cell(ly, c)
+		if not (ly.rect as Rect2).grow(-10.0).has_point(Vector2(c.x, c.z)): continue
+		print("[l763-at] grid %s y%.1f round %s; rows are z, columns x" % [ly.name, ly.y, c])
+		for z in range(-9, 10):
+			var row := ""
+			for x in range(-14, 15): row += "@" if x == 0 and z == 0 else ("." if crowd._walk_at(ly, o + Vector2i(x, z)) != 0 else "#")
+			print("[l763-at] ", row)
 
 func _one(s: Dictionary, at: Vector3, yaw: float, dt: float, cam: Camera3D, pp: Vector3) -> void:
 	watched[area] = float(watched.get(area, 0.0)) + dt
