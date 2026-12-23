@@ -1,0 +1,10 @@
+extends RefCounted
+## a829 dev tool hook (see scripts/level/a829/a829_log.gd).
+static func build(L) -> void:
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("--a829="):
+			var g: Node = load("res://scripts/level/a829/a829_log.gd").new(); g.name = "A829Log"; L.add_child(g)
+			return
+		if String(a).begins_with("--a829-all="):
+			var g2: Node = load("res://scripts/level/a829/a829_all.gd").new(); g2.name = "A829All"; L.add_child(g2)
+			return
