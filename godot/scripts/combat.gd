@@ -1083,6 +1083,7 @@ func hurt_player(n: int, from = null, force := false) -> void:
 		player.velocity += K318.push(player, k.normalized() * 6.0, "hit", from)   # knock318
 	if hull <= 0:
 		hull = 0
+		if preload("res://scripts/level/f885/f885.gd").patched(): return     # f885: knocked out under a cutscene
 		if Game.player_downed.get_connections().is_empty(): revive()
 		else: Game.player_downed.emit()
 

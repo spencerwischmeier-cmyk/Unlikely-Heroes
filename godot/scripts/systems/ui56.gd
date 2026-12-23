@@ -41,6 +41,7 @@ func _ready() -> void:
 	ko = Control.new(); ko.set_anchors_preset(Control.PRESET_FULL_RECT); ko.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ko.visible = false; ko.draw.connect(_draw_ko); kl.add_child(ko)
 	Game.player_downed.connect(_ko_start)
+	Game.cutscene_started.connect(func(_id): if ko.visible and preload("res://scripts/level/f885/f885.gd").ON: ko_t0 = minf(ko_t0, _rt() - 1.3))     # f885: the banner goes before the scene shows
 	if args.has("--ui56-ko") or ko_hold: get_tree().create_timer(1.0, true).timeout.connect(_ko_start)
 	get_viewport().size_changed.connect(func(): _laid = false)
 
