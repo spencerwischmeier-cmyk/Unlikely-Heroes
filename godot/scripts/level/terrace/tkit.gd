@@ -245,7 +245,7 @@ void fragment() {
 	ALBEDO = vec3(0.55, 0.95, 1.0) * (s * 0.9 + 0.12) * fade;
 }
 """
-	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85); sh.code = preload("res://scripts/level/g640/g640.gd").add(sh.code)
+	sh.code = preload("res://scripts/level/g906/g906.gd").sides(sh.code); sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85); sh.code = preload("res://scripts/level/g640/g640.gd").add(sh.code)
 	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code)      # o618: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
