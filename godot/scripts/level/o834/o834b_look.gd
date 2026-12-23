@@ -3,6 +3,7 @@ extends Node
 ## their versions (34 checkpoints, four directions), then the eight views that change most, each in full (a), as it is (b) and in full again (c).
 ## Shadows are off in the pictures. Printed after a view: pixels that differ by more than 8 of 255.
 const LK := preload("res://scripts/level/o834/o834_look.gd")
+var SHADE := OS.get_cmdline_user_args().has("--o894-shade")      # o894: only its shapes (the engine's own, and those that only cast shadows), with the sun's shadows on
 var dir := ""
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -18,12 +19,13 @@ func _run(late: Node) -> void:
 	var cam := Camera3D.new(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.fov = 75.0; cam.far = 4000.0
 	var info := {}
 	for w: WeakRef in late.given:
-		var m: ArrayMesh = w.get_ref()
+		var m: Mesh = w.get_ref()
 		if m: info[m] = range(m.get_surface_count()).map(func(i): return RenderingServer.mesh_get_surface(m.get_rid(), i))
 	var rows := []
 	for n: GeometryInstance3D in Game.level.find_children("*", "GeometryInstance3D", true, false):
 		var m: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null)
-		if m == null or not info.has(m) or not n.is_visible_in_tree() or n.cast_shadow == 3: continue
+		if m == null or not info.has(m) or not n.is_visible_in_tree() or n.cast_shadow == 3 and not SHADE: continue
+		if SHADE and not (m is PrimitiveMesh or n.cast_shadow == 3): continue
 		var k: int = 1 if n is MeshInstance3D else (n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count)
 		var gb := n.global_basis; rows.append([n, info[m], k, n.global_transform * n.get_aabb(), maxf(gb.x.length(), maxf(gb.y.length(), gb.z.length())), n.lod_bias])
 	var all := []; var sa := 0.0; var sb := 0.0
@@ -39,7 +41,7 @@ func _run(late: Node) -> void:
 	print("[o834b] %d meshes on %d nodes: %.0f k -> %.0f k a view, %d views" % [info.size(), rows.size(), sa / 1000.0 / all.size(), sb / 1000.0 / all.size(), all.size()])
 	get_viewport().mesh_lod_threshold = get_tree().root.size.x / 1920.0      # versions as at 1920 wide
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false): c.visible = false
-	for l in get_tree().root.find_children("*", "Light3D", true, false): l.shadow_enabled = false
+	for l in get_tree().root.find_children("*", "Light3D", true, false): l.shadow_enabled = SHADE and l is DirectionalLight3D and l.shadow_enabled
 	cam.make_current(); get_viewport().disable_3d = false
 	all.sort_custom(func(x, y): return x[0] > y[0]); var used := []
 	for e in all:
