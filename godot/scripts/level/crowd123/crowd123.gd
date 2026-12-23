@@ -22,6 +22,7 @@ const FC := preload("res://scripts/level/docks105/fight_clear.gd")
 const LensHide := preload("res://scripts/level/cam146/lens_hide.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 const L1044 := preload("res://scripts/level/l1044/l1044.gd")   # l1044: who waits out a fight ducks, not slides
+const L1065 := preload("res://scripts/level/l1065/l1065.gd")
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-crowd123")
@@ -311,7 +312,7 @@ func _escape(from: Vector3, pp: Vector3) -> Vector3:
 		for i in 12:
 			var ang: float = base + (i / 2 + (i % 2)) * 0.5 * (1.0 if i % 2 == 0 else -1.0)
 			var q: Vector3 = from + Vector3(sin(ang), 0, cos(ang)) * dist
-			if FC.blocked(crowd, q): continue
+			if FC.blocked(crowd, q) or not L1065.spot_free(leavers, q): continue
 			if _walkable(space, from, q): return q
 	return Vector3.INF
 
@@ -378,7 +379,8 @@ func _drive(e: Dictionary, dt: float, active: bool, pp: Vector3) -> bool:
 			e.wait -= dt
 			_hold(e, "cower", n.rotation.y)
 			_play(e, "cower")
-			if e.wait <= 0.0:
+			if e.wait <= 0.0 and not L1065.unseen(gp): e.wait = 0.4      # l1065: not in view
+			elif e.wait <= 0.0:
 				n.visible = false; n.set_meta("c123h", true); e.st = "hid"
 		"hid":
 			if not active and clear_t > 1.5 and preload("res://scripts/level/l949/l949.gd").back(e, gp, clear_t):      # l949: one by one, out of sight

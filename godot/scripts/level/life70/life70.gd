@@ -26,6 +26,7 @@ static func build70(L) -> void:
 	if _flag("--no-life70-sky"):
 		var ex := Node3D.new(); ex.set_script(Extras); ex.name = "Life70Sky"; L.add_child(ex)
 
+const L1065 := preload("res://scripts/level/l1065/l1065.gd")
 var gated: Array = []                  # items shown only once their zone is done
 
 func _ready() -> void:
@@ -212,3 +213,6 @@ func _process(dt: float) -> void:
 	for it in gated:
 		var n: Node3D = it.n
 		if n.visible and not Game.is_complete(it.zone): n.visible = false
+		elif n.visible and not it.has("l1065"):      # l1065: first seen there once nobody looks
+			if L1065.first(it, n.global_position): it.l1065 = true
+			else: n.visible = false

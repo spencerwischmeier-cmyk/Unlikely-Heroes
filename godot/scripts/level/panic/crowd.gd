@@ -65,6 +65,7 @@ var _sep_n := 0
 static var ACTIVE_D: float = ACTIVE_D_PC * _lite_k
 static var SHOW_D: float = SHOW_D_PC * _lite_k
 const L1006 := preload("res://scripts/level/l1006/l1006.gd")
+const L1065 := preload("res://scripts/level/l1065/l1065.gd")
 var l1006 := {}      # l1006: where the townsfolk outside the crowd stand
 const CELL := 1.0
 ## mem89 (phone memory): the layers are bounding boxes of far-apart islands, and most cells are void, yet an
@@ -285,7 +286,7 @@ func d105_leave(p: Dictionary) -> void:
 		if d < best: best = d; to = c
 	if to.x < 0:
 		p.d105_n = p.get("d105_n", 0) + 1
-		if wide and p.d105_n >= 2:        # no way out: they leave the scene (come back later as new arrivals out of sight, as boarders do)
+		if wide and p.d105_n >= 2 and L1065.unseen(p.pos):        # no way out: they leave the scene (come back later as new arrivals out of sight, as boarders do)
 			p.state = "gone"; p.t = rng.randf_range(8.0, 14.0); p.node.visible = false; p.flee_from = Vector3.ZERO
 			if p.luggage: p.luggage.visible = false
 			return
@@ -439,7 +440,7 @@ func _go(p: Dictionary, run := true) -> void:
 	var to := Vector2i(-1, -1)
 	if p.role == "evac" and p.state != "flee":
 		var free := _free_slot()
-		if free >= 0:
+		if free >= 0 and L1065.to_queue(self, ly, _nearest_walk(ly, p.pos), free):      # l1065: not from floor that doesn't lead there
 			queue[free] = p; p.slot = free
 			to = _nearest_walk(ly, queue_slots[free])
 		else:
@@ -671,6 +672,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 	if p.pi >= p.path.size():
 		if U371.arrive(self, p): return       # use371: onto the spot, then use the prop
 		if preload("res://scripts/level/life495/life495.gd").arrive(self, p): return       # life495: onto the spot, then chat
+		if p.role == "evac" and p.slot >= 0 and not L1065.at_slot(self, p): _leave_queue(p)      # l1065: the way there ended early
 		if p.role == "evac" and p.slot >= 0 and p.flee_from == Vector3.ZERO:
 			p.state = "queue"; p.t = rng.randf_range(0.5, 2.0)
 			if p.luggage: p.luggage.visible = false
@@ -886,6 +888,7 @@ func _respawn(p: Dictionary, pp: Vector3) -> void:
 		if c.x < 0: continue
 		var pos := _world(ly, c)
 		if pos.distance_to(pp) < 26.0: continue
+		if not L1065.to_queue(self, ly, c, 0) or pos.distance_to(pp) < 60.0 and not L1065.unseen(pos): continue
 		p.layer = s[0]; p.pos = pos; p.flee_from = Vector3.ZERO
 		p.node.position = p.pos; p.node.visible = true
 		p.home = s[1]

@@ -3,6 +3,7 @@
 ## try made a new one: 19 extra people (skeleton, animation, four pose layers each) in 50 minutes of free roam, without end.
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o742") and Device.tier() == "pc"
+const L1065 := preload("res://scripts/level/l1065/l1065.gd")
 const MOST := 2                # at most this many of one species wait at once; when neither fits (in sight, but not near), the tip waits too
 const NEAR := 26.0             # m: one this close, on Vesk's floor, simply comes over from where he is
 
@@ -21,6 +22,7 @@ static func again(crowd: Node, left: Array, species: String, layer: int, ring: R
 			if c.x < 0: return {}
 			var at: Vector3 = crowd._world(crowd.layers[layer], c)
 			if at.distance_to(pp) <= 6.0: continue
+			if L1065.ON and not L1065.L949.tip_ok(at): continue      # l1065: he stood there from one frame to the next, 7 m off in plain view
 			p.layer = layer; p.pos = at; p.home = ring; p.flee_from = Vector3.ZERO; p.want_path = false
 			p.path = PackedVector3Array(); p.pi = 0; p.skip = 0
 			p.node.position = at; p.node.visible = true
