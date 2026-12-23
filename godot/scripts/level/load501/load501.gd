@@ -17,7 +17,7 @@ static func all(root: Node, cls: String, node: Node, clock: Array = []) -> Varia
 			clock[0] = Time.get_ticks_usec()
 		if not is_instance_valid(c) or c.get_parent() != root: continue
 		if c.is_class(cls): out.append(c)
-		if c.get_child_count() > 100 or preload("res://scripts/level/o984/o984.gd").holds_level(c):      # (Main's child is the whole level)
+		if c.get_child_count() > 100:      # (Main's child is the whole level)
 			var sub: Variant = await all(c, cls, node, clock)
 			if sub == null: return null
 			out.append_array(sub)

@@ -336,7 +336,7 @@ static func _fmt_flags(f: int) -> int:
 func _mm_grid(L: Node3D, near: Dictionary, _memo: Dictionary) -> Dictionary:
 	var grid := {}
 	if near.is_empty(): return grid
-	for n in preload("res://scripts/level/o984/o984.gd").each(L, "MultiMeshInstance3D"):
+	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
 		if _over() and not await _next(): return {}
 		if not is_instance_valid(n): continue
 		var mmi := n as MultiMeshInstance3D

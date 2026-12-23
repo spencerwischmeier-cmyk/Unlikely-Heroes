@@ -80,7 +80,7 @@ static func _scan(L: Node, id: int) -> void:
 		for k in isl: if isl[k] is Rect2: walk.append((isl[k] as Rect2).grow(3.0))
 	var groups := {}
 	var flats: Array = []            # thin sheets: a face laid on a piece (a fallen sign's front), hidden with the piece it lies on
-	for n in preload("res://scripts/level/o984/o984.gd").each(L, "MeshInstance3D"):
+	for n in L.find_children("*", "MeshInstance3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L) or _level != id: return       # the level was left while this waited
@@ -111,7 +111,7 @@ static func _scan(L: Node, id: int) -> void:
 			groups[k].ms.append(e[0])
 			break
 	# pieces drawn as a small multimesh (the mast's sign-in kiosk): one unit per instance, as cam220 has them in the fight areas
-	for n in preload("res://scripts/level/o984/o984.gd").each(L, "MultiMeshInstance3D"):
+	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L) or _level != id: return

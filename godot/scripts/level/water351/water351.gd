@@ -259,8 +259,7 @@ func _breathe() -> bool:
 func _place() -> void:
 	if a("--no-water351-place"): return
 	var space := L.get_world_3d().direct_space_state
-	var row_marks: Variant = await _row_marks()
-	if row_marks == null: return      # o984: the level went meanwhile
+	var row_marks := _row_marks()
 	var taken: Array = []
 	for s in spots:
 		if s.kind != "pool": taken.append(s)
@@ -340,13 +339,9 @@ func _lift_of(s: Dictionary) -> float:
 	return 0.013
 
 ## Container Row's painted ring and chevrons (the puddles must stay over them, not under)
-func _row_marks() -> Variant:
+func _row_marks() -> Array:
 	var out: Array = []
-	const O984 := preload("res://scripts/level/o984/o984.gd")
-	var gs: Variant = L.find_children("L52_*", "MultiMeshInstance3D", true, false) if not O984.ON else await preload("res://scripts/level/load501/load501.gd").all(L, "MultiMeshInstance3D", self)
-	if gs == null: return null
-	for mi in gs:
-		if not is_instance_valid(mi): continue
+	for mi in L.find_children("L52_*", "MultiMeshInstance3D", true, false):
 		var nm := String(mi.name)
 		if not (nm.begins_with("L52_ring") or nm.begins_with("L52_chev")): continue
 		var g: Transform3D = (mi as Node3D).global_transform

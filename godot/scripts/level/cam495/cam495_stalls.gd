@@ -52,7 +52,7 @@ static func scan(L: Node) -> void:
 	if _rects.is_empty(): return
 	var found: Array = []
 	var groups: Array = []             # { par, box }: the bodies of one stall together
-	for b in preload("res://scripts/level/o984/o984.gd").each(L, "StaticBody3D"):
+	for b in L.find_children("*", "StaticBody3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L): return
@@ -79,7 +79,7 @@ static func scan(L: Node) -> void:
 		if not is_instance_valid(L): return
 	var listed := {}
 	for u in C220._units: for e in u.get("mm", []): if is_instance_valid(e.n): listed["%d:%d" % [(e.n as Object).get_instance_id(), e.i]] = true
-	for n in preload("res://scripts/level/o984/o984.gd").each(L, "MultiMeshInstance3D"):
+	for n in L.find_children("*", "MultiMeshInstance3D", true, false):
 		if H241.busy():
 			await H241.wait()
 			if not is_instance_valid(L): return
