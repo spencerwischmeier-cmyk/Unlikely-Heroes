@@ -12,6 +12,7 @@ extends Node
 ## instead), and shaders that use the instance number. The first node stays where it is with no instances shown, and
 ## the patches are its children, so its owner can still hide or remove it.
 const Device := preload("res://scripts/device.gd")
+const O732 := preload("res://scripts/level/o732/o732.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-lod500")
 var min_tris := 4000          # (min_tris, wait_s, _range_ok, _far and _added are zone585's hooks)
 const MAX_CELL := 200.0       # m
@@ -26,6 +27,7 @@ var _at := 0.0
 var _busy := false
 var done := false
 var _t0 := 0
+var _bufs: Array[PackedFloat32Array] = []      # what the new patches hold (reading it back would wait for the graphics card)
 var far := {}                 # mesh id -> [mesh, the mesh with far versions]
 var stats := { groups = 0, patches = 0, cam = 0, tris = 0, held = 0, moved = 0, versions = 0, worst_ms = 0.0 }
 var log_on := OS.get_cmdline_user_args().has("--lod500-log")
@@ -97,8 +99,8 @@ func _fits(g: MultiMeshInstance3D) -> bool:
 				m = m.next_pass
 	return true
 
-func _range_ok(g: MultiMeshInstance3D) -> bool: return g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0
-func _added(_g: MultiMeshInstance3D, _made: Array[MultiMeshInstance3D]) -> void: pass
+func _range_ok(g: MultiMeshInstance3D) -> bool: return g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0 and g.visibility_parent.is_empty()
+func _added(_g: MultiMeshInstance3D, made: Array[MultiMeshInstance3D]) -> void: O732.join(made, _bufs)      # far patches are drawn together
 
 ## its handles in cam254 (each holds the MultiMesh once), or [] when somebody else holds it too
 func _holders(mm: MultiMesh) -> Array:
@@ -142,6 +144,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 	var inst: Array = g.get_property_list().map(func(p): return String(p.name)).filter(func(p): return p.begins_with("instance_shader_parameters/"))
 	await _next()
 	var made: Array[MultiMeshInstance3D] = []
+	var bufs: Array[PackedFloat32Array] = []
 	var spot := {}            # instance -> [MultiMesh, its number there]
 	for k in cells:
 		if _over(): await _next()
@@ -155,7 +158,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		for j in ids.size():
 			b.append_array(buf.slice(ids[j] * st, (ids[j] + 1) * st))
 			spot[ids[j]] = [m2, j]
-		m2.buffer = b
+		m2.buffer = b; bufs.append(b)
 		var n := MultiMeshInstance3D.new(); n.name = "Patch%d_%d" % [k.x, k.y]
 		for p in ["layers", "cast_shadow", "material_override", "material_overlay", "transparency", "extra_cull_margin", "lod_bias", "gi_mode", "ignore_occlusion_culling", "sorting_offset", "sorting_use_aabb_center", "physics_interpolation_mode"]: n.set(p, g.get(p))
 		for p in inst: n.set(p, g.get(p))
@@ -170,7 +173,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		for n in made: n.free()
 		stats.held += 1; return
 	for n in made: g.add_child(n)
-	_added(g, made)
+	_bufs = bufs; _added(g, made); _bufs = []
 	for h in hs:
 		var s: Array = spot[h[1][1]]
 		stats.cam += 1

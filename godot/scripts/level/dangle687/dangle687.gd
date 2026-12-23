@@ -16,6 +16,7 @@ const L572 := preload("res://scripts/level/lod572/lod572.gd")
 const M507 := preload("res://scripts/level/metal507/metal507.gd")
 const Flake := preload("res://scripts/level/flake265/flake265.gd")
 const CELL := 32.0
+const O732 := preload("res://scripts/level/o732/o732.gd")      # far squares are drawn together
 static var _log := OS.get_cmdline_user_args().has("--dangle687-log")
 static var _spike: ArrayMesh      # kept over a reload
 
@@ -49,18 +50,22 @@ func _cut(mmi: MultiMeshInstance3D) -> void:
 		if not cells.has(c): cells[c] = []
 		cells[c].append([t, mm.get_instance_color(i)])
 	if n == 0: return
+	var parts: Array[MultiMeshInstance3D] = []
 	for c: Vector2i in cells:
 		var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true
 		m.mesh = mm.mesh; m.instance_count = cells[c].size()
 		for i in m.instance_count: m.set_instance_transform(i, cells[c][i][0]); m.set_instance_color(i, cells[c][i][1])
 		var part := MultiMeshInstance3D.new(); part.multimesh = m; part.material_override = mmi.material_override
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; part.name = "%s_%d_%d" % [mmi.name, c.x, c.y]
-		mmi.add_sibling(part)
+		mmi.add_sibling(part); parts.append(part)
 		if mmi.name == "UnderLamps":      # their wire guards, too thin to see from further off
 			var g := MultiMeshInstance3D.new(); var gm := m.duplicate() as MultiMesh; g.multimesh = gm; gm.mesh = _caged(mm.mesh)
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.name = "UnderGuards_%d_%d" % [c.x, c.y]
 			g.visibility_range_end = 70.0; mmi.add_sibling(g)
 	mmi.visible = false
+	var bufs: Array[PackedFloat32Array] = []
+	for p in parts: bufs.append(p.multimesh.buffer)      # (just written one by one, so the engine still has it at hand)
+	O732.join(parts, bufs)
 	if _log: print("[dangle687] ", mmi.name, " ", n, " of ", mm.instance_count, " in ", cells.size(), " squares")
 
 ## the old mesh's box, which chunka and vis190 pick by (a mesh's own get_aabb() does not answer with a custom one)

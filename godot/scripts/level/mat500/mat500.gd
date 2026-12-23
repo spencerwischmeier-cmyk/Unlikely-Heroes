@@ -11,6 +11,7 @@ extends RefCounted
 ##    turns off just this part.
 ##  - Reactive grass tufts: five flat-lime cones up to 1.6 m. Now 16 thin curved blades, lower, darker at the root.
 const Device := preload("res://scripts/device.gd")
+const O732 := preload("res://scripts/level/o732/o732.gd")      # fewer strand shapes
 const L603 := preload("res://scripts/level/leaf603/leaf603.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-mat500")
@@ -66,6 +67,7 @@ static func rock_mat(m: StandardMaterial3D, hi: Color, lo: Color) -> void:
 ## a strand in the cloth card's unit space (x -0.5..0.5, y 0..-1): a stem and leaves in pairs. `len_m` and `wid_m`
 ## are the metres it will be scaled to, so the leaves come out leaf-shaped at any length
 static func strand(len_m: float, wid_m: float) -> Mesh:     # load614: kept on disk between launches
+	if O732.on(): var q := O732.strand(len_m, wid_m); len_m = q.x; wid_m = q.y      # fewer shapes, fewer draws
 	var key := "strand%d_%d" % [clampi(int(round(len_m / 0.13)), 4, 22), clampi(int(round(wid_m * 10.0)), 2, 7)]
 	if not _made.has(key): _made[key] = preload("res://scripts/level/load614/load614_mesh.gd").mesh("m500 " + key, func() -> Mesh: return _strand614(len_m, wid_m))
 	return _made[key]
