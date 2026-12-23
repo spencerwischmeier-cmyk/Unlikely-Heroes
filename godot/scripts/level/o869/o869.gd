@@ -1,11 +1,11 @@
 extends RefCounted
-## o869 (2026-12-23): the frames while the picture comes back after Continue and New Game. `--no-o869` turns it off.
+## o869 (2026-12-23): the frames while the picture comes back after Continue and New Game. PC only, `--no-o869` turns it off.
 ## Same walk grid, same people at the same spots, less on the main thread:
 ##  - SCAN    the crowd's grid asks the physics for the floor under each of ~120,000 cells. The questions stay; what was round
 ##            them (a dictionary look-up for every number, the belt check asked again for the same floor) is gone.
 ##  - FINISH  the edge marks and path grids made from those answers are pure sums: worker threads make them, one per layer.
 ## `--o869-check` does both the old way as well, compares every cell and prints the times.
-static var ON: bool = not OS.get_cmdline_user_args().has("--no-o869")
+static var ON: bool = not OS.get_cmdline_user_args().has("--no-o869") and preload("res://scripts/device.gd").tier() == "pc" and not OS.has_feature("web")
 static var CHECK: bool = OS.get_cmdline_user_args().has("--o869-check")
 const Belt := preload("res://scripts/level/belt295/belt295.gd")
 
@@ -84,6 +84,7 @@ static func finish(crowd: Node) -> bool:
 
 ## crowd._exit_tree: its node must not go while a thread uses it
 static func stop() -> void:
+	if CHECK and _task != -1: print("[o869-check] closed with the threads still at work")
 	if _task != -1: WorkerThreadPool.wait_for_group_task_completion(_task); _task = -1
 	_jobs = []
 
