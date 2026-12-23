@@ -21,7 +21,7 @@ func _test() -> void:
 				if int(R.kicked.get(k, 0)) > a0: moved[k] = int(moved.get(k, 0)) + 1
 				var keep: Array = R.near; R.near = []; R._near_t = 9.0; var end2: Vector3 = await _fire(cb, from, to); R.near = keep; R._near_t = 0.0
 				ends += 1
-				if end1.distance_to(end2) > 0.01: bad += 1
+				if end1.distance_to(end2) > 0.01: bad += 1; print("[i825] ends apart: %s from %s, %s / %s (%.2f m)" % [k, from, end1, end2, end1.distance_to(end2)])
 				break
 	for k in open: print("[i825] %s: %d of %d moved" % [k, int(moved.get(k, 0)), open[k]])
 	_check("an enemy's shot moves what it flies through (%d kinds)" % open.size(), not I825.on() or (open.size() > 8 and open.keys().all(func(k): return int(moved.get(k, 0)) == open[k])))
