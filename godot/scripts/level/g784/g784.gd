@@ -12,6 +12,7 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g784") and preload("res://scripts/device.gd").tier() == "pc"
 const GLOW := preload("res://shaders/g784_glow.gdshader")
 const FORWARD := { thump_lobber = 0.13, seeker_hive = 0.15 }      # m; both muzzles stay behind the Arc Lancer's
+const SUIT := 1.35                             # the dome hero's guns are drawn this much larger (player.gd)
 const HAND := Vector3(0.0, -0.137, 0.165)      # the handle's axis in the gun's frame, metres: under the palm, behind the fingertips
 const DRUM_OUT := 0.1                          # model units
 
@@ -60,6 +61,25 @@ static func fit(holder: Node3D) -> void:
 ## Where the extra rings of an upgraded Arc Lancer go (they hung over the hand, beside the gun).
 static func coils(holder: Node3D) -> Transform3D:
 	return holder.global_transform.scaled_local(Vector3.ONE * 1.2)
+
+## g840: the upgrade screen floats its own copy of the gun and still showed the old grip, the loose prongs and the drum behind the
+## shell. It gets the same parts, in a frame that can be turned and scaled as one; the Arc Lancer's extra rings are in it too.
+static func copy(gun: Node3D, id: String) -> Node3D:
+	if not ON or OS.get_cmdline_user_args().has("--no-g840") or not preload("res://scripts/hero_pick.gd").dome(): return gun
+	var holder := Node3D.new(); holder.add_child(gun)
+	finish(holder, gun, id); gun.scale = Vector3.ONE * SUIT
+	if id == "arc_lancer":
+		var ring := TorusMesh.new(); ring.inner_radius = 0.06; ring.outer_radius = 0.085; ring.rings = 32; ring.ring_segments = 12
+		for i in 2:      # player.gd's lancer_fx, where coils() puts it
+			_part(holder, "g784_coil_%d" % i, ring, null, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.02, 0.3 + i * 0.16)).scaled(Vector3.ONE * 1.2))
+	return holder
+
+## the copy at a level, `size` times as large: the handle stays, the rings come with level 2
+static func copy_look(holder: Node3D, c: Color, level: int, size: float) -> void:
+	holder.set_meta("scale", size); fit(holder)
+	for i in 2:
+		var ring := holder.get_node_or_null("g784_coil_%d" % i) as MeshInstance3D
+		if ring: ring.visible = level >= 2; ring.material_override = glow(c, 1.5 + level)
 
 static func glow(c: Color, energy: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = GLOW
