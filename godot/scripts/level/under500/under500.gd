@@ -19,7 +19,7 @@ var _rng := RandomNumberGenerator.new()
 func build(L: Node3D) -> void:
 	_rng.seed = 5005
 	L_glow = L.glow_cyan
-	if not _a.has("--no-under500-feet"): _feet(_collect(L))
+	if not _a.has("--no-under500-feet"): _feet(await _collect(L))
 	if _a.has("--no-under500-nozzles"): return
 	# vis190 still hides the small rocks under walkways 13 frames in: look at the engines after that (still behind the load screen)
 	while Game.level == null or Game.player == null:
@@ -28,17 +28,24 @@ func build(L: Node3D) -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	if not await preload("res://scripts/level/flake265/flake265.gd").frame(self, true): return
 	_deep.clear()
-	var c := _collect(L)
+	var c: Array = await _collect(L, preload("res://scripts/level/o801/o801.gd").ON)
+	if c.is_empty(): return      # (the level went meanwhile)
 	_nozzles(c[0], c[1])
 	_deep.clear()
 
-func _collect(L: Node3D) -> Array:
+func _collect(L: Node3D, sliced := false) -> Array:
 	var discs: Array = []      # MeshInstance3D
 	var rocks: Array = []      # world AABB of everything that could carry an engine
 	var feet: Array = []       # [foot centre, half width, height]
 	var st: Array = L.get_children()
+	var t0 := Time.get_ticks_usec()
 	while not st.is_empty():
-		var n: Node = st.pop_back()
+		if sliced and Time.get_ticks_usec() - t0 > preload("res://scripts/level/o801/o801.gd").SLICE_US:      # o801
+			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return []
+			t0 = Time.get_ticks_usec()
+		var x: Variant = st.pop_back()
+		if not is_instance_valid(x) or not (x as Node).is_inside_tree() and sliced: continue
+		var n: Node = x
 		if n == self or n.name == "SkyWorld" or n.name == "Below84" or n.name == "WorldBeyond" or n is CharacterBody3D: continue
 		if n is Node3D and not (n as Node3D).visible: continue
 		st.append_array(n.get_children())

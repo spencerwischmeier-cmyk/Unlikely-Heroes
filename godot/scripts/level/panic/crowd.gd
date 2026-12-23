@@ -132,6 +132,7 @@ func _scan(dt: float) -> bool:
 	var budget := SCAN_PER_FRAME
 	for ly in layers:
 		var n: int = ly.w * ly.h
+		if preload("res://scripts/level/o801/o801.gd").ON: budget = _scan_cells(ly, space, budget)
 		while ly.scan < n and budget > 0:
 			var i: int = ly.scan
 			var cx := i % int(ly.w); var cz := i / int(ly.w)
@@ -151,6 +152,25 @@ func _scan(dt: float) -> bool:
 			_finish_layer(ly)
 			if preload("res://scripts/level/press561/press561.gd").ON and preload("res://scripts/level/press561/press561.gd").due(_tick_t): return false      # press561: the next layer's grid next tick
 	return true
+
+## o801: the same cells and rays as _scan's loop, with the layer's values and the ray at hand
+func _scan_cells(ly: Dictionary, space: PhysicsDirectSpaceState3D, budget: int) -> int:
+	const Belt := preload("res://scripts/level/belt295/belt295.gd")
+	var w: int = ly.w; var i: int = ly.scan; var end := mini(w * int(ly.h), i + budget); var y: float = ly.y
+	var x0: float = ly.rect.position.x; var z0: float = ly.rect.position.y
+	var walk: PackedByteArray = ly.walk; var hgt: PackedFloat32Array = ly.hgt; var r := ray
+	budget -= end - i
+	while i < end:
+		var at := Vector3(x0 + (i % w + 0.5) * CELL, y + 2.2, z0 + (i / w + 0.5) * CELL)
+		r.from = at; at.y = y - 0.8; r.to = at
+		var hit := space.intersect_ray(r)
+		walk[i] = 0; hgt[i] = y
+		if hit:
+			var hy: float = hit.position.y
+			if absf(hy - y) < 0.45 and hit.normal.y > 0.85 and Belt.walkable(hit): walk[i] = 1; hgt[i] = hy
+		i += 1
+	ly.scan = i; ly.walk = walk; ly.hgt = hgt
+	return budget
 
 func _finish_layer(ly: Dictionary) -> void:
 	var w: int = ly.w; var h: int = ly.h
