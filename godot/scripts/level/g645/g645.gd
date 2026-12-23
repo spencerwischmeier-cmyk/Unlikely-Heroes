@@ -12,6 +12,7 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-g645") and preloa
 static var _keep: Array = []      # the materials stay loaded, or a second level load would bring the old finish back
 
 static func warm() -> void:
+	preload("res://scripts/level/g1035/g1035.gd").warm()
 	if not ON or not S501.ON or not _keep.is_empty(): return
 	var t0 := Time.get_ticks_usec()
 	for k: String in KINDS:
