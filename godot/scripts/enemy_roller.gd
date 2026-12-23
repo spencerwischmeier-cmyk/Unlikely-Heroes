@@ -324,7 +324,7 @@ func _physics_process(dt: float) -> void:
 			if warn: warn.global_position = global_position + Vector3(0, 0.06, 0)
 			if fuse <= 0.0:
 				var hd := Vector2(to.x, to.z).length()
-				if hd < BLAST_R and absf(player.global_position.y - global_position.y) < 1.8: combat.hurt_player(1, global_position)
+				if hd < BLAST_R and absf(player.global_position.y - global_position.y) < 1.8 and not preload("res://scripts/level/f760/f760.gd").covered(self): combat.hurt_player(1, global_position)     # f760: not through solid cover on the Chief's deck
 				warn = null
 				die(true)
 				return

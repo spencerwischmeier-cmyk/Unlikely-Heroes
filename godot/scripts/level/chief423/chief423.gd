@@ -34,6 +34,7 @@ static var inst: Node = null
 const Device := preload("res://scripts/device.gd")
 
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
+const F760 := preload("res://scripts/level/f760/f760.gd")
 const HOLD_MAX := 40.0
 const HOLD := 0.6
 const MAX_HID := 8       # the march holds at most this long after the Chief falls
@@ -58,7 +59,11 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if inst == self: inst = null
-	if log_on: print("[chief423] deck units %d, hides %d" % [stats.units, stats.hides])
+	if log_on:
+		print("[chief423] deck units %d, hides %d" % [stats.units, stats.hides])
+		for rid in units:      # f760: a unit whose own mesh was merged into a batch can't be hidden
+			var gone: int = units[rid].ms.filter(func(m): return not is_instance_valid(m) or m.mesh == null or not m.visible).size()
+			if gone > 0: print("[chief423] unit %s: %d of %d meshes merged away or gone" % [units[rid].name, gone, units[rid].ms.size()])
 
 ## the Chief's deck: its pieces with colliders become units; their meshes stay out of the static batches
 func _tag() -> void:
@@ -93,6 +98,7 @@ func _tag() -> void:
 				if g.encloses(mb) or (of == sb and g.has_point(mb.get_center())): ms.append(m)
 			var mm: Array = _struts(L, bx as AABB)
 			if not mm.is_empty(): ms.clear()      # a strut pole: only its own instance (a rail piece beside it stays)
+			if ms.is_empty() and mm.is_empty() and F760.ON: ms = _beside(L, sb, bx)
 			if ms.is_empty() and mm.is_empty(): continue
 			for m in ms: if not (m as Object).has_meta("cam254"): (m as Object).set_meta("cam254", true)     # the batcher leaves it out
 			units[sb.get_rid()] = units.get(sb.get_rid(), {"ms": [], "mm": [], "box": bx, "name": "%s<%s" % [sb.name, pn]})
@@ -102,6 +108,17 @@ func _tag() -> void:
 	stats.units = units.size()
 	if log_on:
 		for rid in units: print("[chief423] unit %s box %s meshes %d struts %d" % [units[rid].name, str((units[rid].box as AABB).size.snapped(Vector3.ONE * 0.1)), units[rid].ms.size(), units[rid].mm.size()])
+
+## f760: the drawing of a prop whose body stands beside its mesh under one small node, and that is a little bigger than its
+## body (the generator). _late_units finds it too, but in real play the batcher has merged the mesh away by the time the Chief
+## lands, so there was nothing left to hide.
+func _beside(L: Node, sb: StaticBody3D, bx: AABB) -> Array:
+	var top := sb.get_parent()
+	if top == null or top == L or top.get_child_count() > 6: return []
+	return top.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
+		if m.mesh == null: return false
+		var mb: AABB = m.global_transform * m.get_aabb()
+		return bx.grow(0.5).has_point(mb.get_center()) and mb.size.length() < bx.size.length() * 1.6 + 0.6)
 
 ## the solid body a mesh hangs under, if any
 static func _body_of(m: Node) -> StaticBody3D:
@@ -247,10 +264,12 @@ func _blockers() -> Dictionary:
 	for tg in targets:
 		var q := PhysicsRayQueryParameters3D.create(lens, tg); q.collision_mask = 1
 		q.exclude = ex.duplicate()
-		for k in 4:
+		for k in 8 if F760.ON else 4:
 			var h := space.intersect_ray(q)
 			if h.is_empty(): break
 			var rid: RID = h.rid
+			if not units.has(rid) and F760.open_fence(h.collider):     # f760: the lens is out past the edge fence, looking back in through it
+				var e2 := q.exclude; e2.append(rid); q.exclude = e2; continue
 			if not units.has(rid): break        # something else stands there first: not ours to clear
 			var bx: AABB = units[rid].box
 			var under := pp.y >= bx.end.y - 0.35 and bx.grow(0.3).has_point(Vector3(pp.x, bx.position.y + 0.1, pp.z))
