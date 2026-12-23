@@ -261,7 +261,7 @@ func _liberate(a: String, live: bool) -> void:
 		var li := f.light as OmniLight3D
 		if live: create_tween().tween_property(li, "light_energy", 0.0, 2.5).finished.connect(func(): li.visible = false)
 		else: li.visible = false
-	for s in smokes.get(a, []): _thin(s as GPUParticles3D)
+	for s in smokes.get(a, []): thin(s as GPUParticles3D)
 	for fv in columns.get(a, []):
 		var m := (fv as FogVolume).material as ShaderMaterial
 		var d0: float = m.get_shader_parameter("density") if m.get_shader_parameter("density") != null else 1.6
@@ -292,7 +292,7 @@ func _liberate(a: String, live: bool) -> void:
 		get_tree().create_timer(3.6).timeout.connect(func(): if Game.hud: Game.hud.toast_small("%s %s BREATHING AGAIN" % [AREAS[a].title, preload("res://scripts/level/text495/text495.gd").area_verb(AREAS[a].title)], Color(0.6, 1.0, 0.7)))
 
 ## smoke over a dead fire: fewer puffs, paler, a wisp
-func _thin(s: GPUParticles3D) -> void:
+static func thin(s: GPUParticles3D) -> void:
 	s.amount_ratio = 0.3
 	var pm := s.process_material as ParticleProcessMaterial
 	if pm and pm.color_ramp is GradientTexture1D:
