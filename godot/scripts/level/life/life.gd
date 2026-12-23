@@ -272,6 +272,7 @@ func _t_chat(p: Dictionary, calm: bool, dt: float) -> void:
 	if not calm: return
 	for a in p.who:
 		a.t -= dt
+		preload("res://scripts/level/l796/l796.gd").short(self, a, dt)      # l796: a wave is a wave, not five seconds of it
 		if a.t <= 0.0:
 			a.t = randf_range(2.2, 4.6)
 			_clip(a, _pick(["idle", "look", "idle", "wave", "look"]), 1.0)
@@ -291,6 +292,7 @@ func _t_vendor(g: Dictionary, p: Dictionary, calm: bool, dt: float) -> void:
 	if not calm: return
 	var v: Dictionary = p.who
 	v.t -= dt
+	preload("res://scripts/level/l796/l796.gd").short(self, v, dt)      # l796
 	if v.t <= 0.0:
 		v.t = randf_range(2.5, 5.0)
 		_clip(v, _pick(["idle", "wave", "idle", "look"]))

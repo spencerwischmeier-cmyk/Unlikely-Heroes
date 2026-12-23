@@ -258,6 +258,7 @@ func _receiver(c: Dictionary, p: Dictionary) -> Vector2i:
 				if s == Vector3.INF: continue
 				if q.has("u371"): U371._release(q)           # off the rail spot (given back to use371)
 				c.to = q; c.spot = s; c.st = "carry"; c.t = 0.0
+				preload("res://scripts/level/l796/l796.gd").hold(q)     # l796: waits calmly
 				q.l495c = c; q.t = maxf(float(q.t), 22.0)
 				return crowd._cell(ly, s)
 	return Vector2i(-1, -1)

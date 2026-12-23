@@ -31,6 +31,7 @@ const JOIN_P := 0.3               # of those picks, a pair already chatting (a t
 const GAP := 1.25                 # m between two chatting
 const CHAT_DUR := Vector2(9.0, 22.0)
 const COOL := Vector2(25.0, 55.0) # per person, after a chat
+const L796 := preload("res://scripts/level/l796/l796.gd")
 const WAIT_MAX := 14.0            # s the one waited for waits before giving up
 const GREET_R := Vector2(1.4, 4.5)
 const GREET_P := 0.45
@@ -75,7 +76,7 @@ func _ready() -> void:
 		add_child(spots)
 
 func _exit_tree() -> void:
-	if inst == self: inst = null
+	if inst == self: inst = null; L796.clear()
 
 # ------------------------------------------------------------------ who can take part
 func _calm_p(p: Dictionary) -> bool:
@@ -190,6 +191,7 @@ func _go(c: Node, p: Dictionary) -> Vector2i:
 				g = {mem = [q], go = null, spot = Vector3.ZERO, phase = "walk", t = 0.0, spk = 0, turn = 0.0, wait_t = 0.0, waved = false, laugh = 0.0}
 				if q.has("u371"): U371._release(q)              # off the rail spot: they turn round to talk
 				q.l495 = g
+				L796.hold(q)                                  # l796: ... and waits calmly
 				q.t = maxf(float(q.t), WAIT_MAX + 4.0)        # stays put while they come over
 				groups.append(g)
 				break
@@ -345,6 +347,7 @@ func _process(dt: float) -> void:
 		if crowd == null: return
 	if cargo != null and cargo.crowd == null: cargo.crowd = crowd
 	if not crowd.ready_ or crowd.paused: return
+	L796.step(crowd, dt)
 	var vp := _vesk()
 	var t1 := Time.get_ticks_usec() if cost else 0
 	for i in range(groups.size() - 1, -1, -1):
@@ -583,6 +586,7 @@ func _greet(a: Dictionary, b: Dictionary) -> void:
 		var spot := _spot_ok(a, b.pos + dir * GAP, [b])
 		if spot != Vector3.INF:
 			var g := {mem = [b], go = a, spot = spot, phase = "walk", t = 0.0, spk = 0, turn = 0.0, wait_t = 0.0, waved = true, laugh = 0.0}
+			L796.hold(b)
 			b.l495 = g; a.l495 = g; b.t = maxf(float(b.t), WAIT_MAX + 4.0)
 			groups.append(g)
 			var ly: Dictionary = crowd.layers[a.layer]
