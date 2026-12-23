@@ -6,6 +6,7 @@ extends RefCounted
 ##   people  nobody sits or puts anything down on such a prop. Three of use371's lookout spots stood inside one: they are retired.
 const B377 := preload("res://scripts/level/birds377/birds377.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
+const O1054 := preload("res://scripts/level/o1054/o1054.gd")
 const INSIDE := 0.15            # m from the prop: nearer than this a person stands in it
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l882")
 
@@ -22,13 +23,29 @@ static func tipped(e: Dictionary, from: Vector3) -> void:
 ## l828, once i656's list and the crowd's grid are ready
 static func spots(things: Array) -> int:
 	if not ON or not U371.ON or U371.inst == null: return 0
+	var was: Array = _old(things) if O1054.CHECK else []
+	var t0 := Time.get_ticks_usec()
 	var n := 0
+	var by: Dictionary = O1054.table(things) if O1054.ON else {}
+	for s: Dictionary in U371.inst.spots:
+		if s.kind == "bench": continue
+		for e: Dictionary in (O1054.near(by, s.pos) if O1054.ON else things):      # o1054: only the props near this spot
+			if e.has("line") or not e.w[1] in ["props", "sacks", "light"] or (e.at as Vector3).distance_squared_to(s.pos) > (float(e.rad) + 0.5) * (float(e.rad) + 0.5): continue
+			if absf(float(e.low_y) - float(s.pos.y)) < 0.5 and _off(e, s.pos) < INSIDE: s.rest_until = 1e12; n += 1; break
+	if O1054.CHECK:
+		var got: Array = U371.inst.spots.filter(func(s): return s.kind != "bench" and float(s.get("rest_until", 0.0)) == 1e12).map(func(s): return s.pos)
+		print("[o1054] %d spots, %d things, %d retired in %.1f ms, the old search's all in: %s" % [U371.inst.spots.size(), things.size(), n, (Time.get_ticks_usec() - t0) / 1000.0, was.size() == n and was.all(func(p): return got.has(p))])
+	return n
+
+## `--o1054-check`: the spots the search over every prop finds
+static func _old(things: Array) -> Array:
+	var r := []
 	for s: Dictionary in U371.inst.spots:
 		if s.kind == "bench": continue
 		for e: Dictionary in things:
 			if e.has("line") or not e.w[1] in ["props", "sacks", "light"] or (e.at as Vector3).distance_squared_to(s.pos) > (float(e.rad) + 0.5) * (float(e.rad) + 0.5): continue
-			if absf(float(e.low_y) - float(s.pos.y)) < 0.5 and _off(e, s.pos) < INSIDE: s.rest_until = 1e12; n += 1; break
-	return n
+			if absf(float(e.low_y) - float(s.pos.y)) < 0.5 and _off(e, s.pos) < INSIDE: r.append(s.pos); break
+	return r
 
 ## metres from a thing's box to p, looking down
 static func _off(e: Dictionary, p: Vector3) -> float:
