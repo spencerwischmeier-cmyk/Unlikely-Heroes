@@ -25,6 +25,8 @@ static var inst: Node = null
 static var DBG: bool = OS.get_cmdline_user_args().has("--use371-debug")
 const L827 := preload("res://scripts/level/l827/l827.gd")
 const L916 := preload("res://scripts/level/l916/l916.gd")   # l916: only places that can be walked to
+static var T1012: bool = not OS.get_cmdline_user_args().has("--no-t1012") and not preload("res://scripts/device.gd").phone()
+const T1012_R := 1.5          # m: the middle of the spot's cell is at most 0.7 m off it
 const USE_P := 0.4              # chance a calm person heads for a prop rather than a random cell
 const REACH := 26.0             # m: spots further than this from the person are not picked
 const MIN_GAP := 1.25
@@ -375,6 +377,7 @@ func _pick(p: Dictionary) -> Vector2i:
 		var s: Dictionary = spots[i]
 		if s.who != null or s.layer != p.layer or t < float(s.rest_until): continue
 		if s.kind == "queue": continue
+		if T1012 and crowd._walk_at(crowd.layers[p.layer], s.cell) == 0: continue      # t1012: closed since the spots were made
 		if not home.has_point(Vector2(s.pos.x, s.pos.z)): continue
 		if (s.pos as Vector3).distance_to(p.pos) > REACH: continue
 		if L827.taken(crowd, p, s): continue      # l827: somebody stands right beside it
@@ -404,6 +407,9 @@ static func arrive(c: Node, p: Dictionary) -> bool:
 	var s: Dictionary = inst.spots[int(p.u371)]
 	if s.who != p: p.erase("u371"); return false
 	var to: Vector3 = (s.pos as Vector3) - p.pos; to.y = 0
+	# t1012: the walk ended short of the spot (its cell was closed since, or lies on another piece of floor): leave it.
+	# They used to sit down from where they stood, and the body slid up to 19 m to the seat
+	if T1012 and to.length() > T1012_R: _release(p); return false
 	if to.length() > 0.12 and not p.get("u371_last", false):
 		# through the cell's middle, then the stretch to the spot that was checked clear of the prop
 		var ly: Dictionary = c.layers[int(s.layer)]
