@@ -54,7 +54,7 @@ static func kit(name_: String) -> Dictionary:
 		_collect(scn, Transform3D.IDENTITY, by_mat, order, out.marks)
 		var am := ArrayMesh.new()
 		for m in order:
-			var st: SurfaceTool = by_mat[m]
+			var st: SurfaceTool = preload("res://scripts/level/g932/g932.gd").jars(path, am.get_surface_count(), by_mat[m])   # g932: pots and jars the right way out (PC)
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
