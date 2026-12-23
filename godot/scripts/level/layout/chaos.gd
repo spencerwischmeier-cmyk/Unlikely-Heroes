@@ -294,6 +294,7 @@ func smoke(pos: Vector3, size := 1.0, dark := true) -> void:
 		if not _smoke_mats.has(hk):
 			var sm := ShaderMaterial.new(); sm.shader = preload("res://scripts/level/o619/o619.gd").shader("res://shaders/smoke_particle.gdshader")
 			sm.set_shader_parameter("ember", 1.2 if dark else 0.0)
+			sm.set_shader_parameter("g992", dark and preload("res://scripts/device.gd").tier() == "pc" and not OS.get_cmdline_user_args().has("--no-g992"))   # g992: glow from below, not red clouds
 			sm.set_shader_parameter("true583", dark and preload("res://scripts/level/true583/true583.gd").ON)
 			if ON529: sm.set_shader_parameter("compat_depth", true)
 			_smoke_mats[hk] = sm; preload("res://scripts/level/g640/g640.gd").look(sm)
