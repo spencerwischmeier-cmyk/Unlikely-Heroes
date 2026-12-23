@@ -225,6 +225,7 @@ func _build(g: Dictionary, calm: bool) -> void:
 		"flag": _b_flag(g, d)
 		"snd": g.p.next = randf_range(2.0, 8.0)
 	if ok: Life77.tag_spot(g)
+	if ok and k == "fisher": (g.p.who.node as Node).add_to_group("l1006_posts")      # l1006: the crowd keeps off him
 	if not ok:
 		g.failed = true; root.queue_free(); g.root = null; return
 	_state(g, calm)
