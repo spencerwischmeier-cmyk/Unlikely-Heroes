@@ -5,14 +5,16 @@ extends RefCounted
 ## ROOM to his chest, the whole view goes up over his head, as far as there is space above, and comes back down once he is clear.
 ## camera_rig calls lift() last thing each tick, with the final boom, and takes the last tick's lift off again before it works out the next one.
 ## Dev: `--w723-probe` (w723_probe.gd).
+## f758 (2026-12-23, `--no-f758` = off): up twice as fast, and further (measured along the traversal routes, f758_probe.gd).
 const Device := preload("res://scripts/device.gd")
+static var F758: bool = not OS.get_cmdline_user_args().has("--no-f758")
 const ROOM := 0.72         # m from his chest to the lens
 const CHEST := 1.2         # m over his feet
 const AHEAD := 0.1        # s of his rise looked ahead
 const SHORT := 2.0         # m: a longer boom ends behind him even when the pivot leans ahead (his run, a fight)
-const UP := 30.0           # 1/s
+static var UP := 60.0 if F758 else 30.0      # 1/s
 const DOWN := 6.0
-const MOST := 2.0
+static var MOST := 3.2 if F758 else 2.0       # m; the pivot stays low while he climbs or hops up, so 2 m was short
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-w723") and not Device.phone()
 
 static var _ball := SphereShape3D.new()
