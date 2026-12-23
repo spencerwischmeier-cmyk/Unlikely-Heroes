@@ -25,13 +25,13 @@ extends Node
 const S495 := preload("res://scripts/level/save495/save495.gd")   # save495: gaps found later (its own file, `--no-save495`)
 const O771 := preload("res://scripts/level/o771/o771.gd")   # o771: the disk part on a worker
 const O771L := preload("res://scripts/level/o771/o771_log.gd")   # (dev timer, `--o771-log=`)
-const F888 := preload("res://scripts/level/f888/f888.gd")   # f888: a fight's pay that was spent before a quit isn't paid again
 const CUTS := ["shift", "broadcast", "outro"]
 
 static var _earned := 0          # sprockets the running story fight has paid so far
 static var _last := -1
 static var _fight := false
 static var _zone := -1           # the running fight's zone
+const F888 := preload("res://scripts/level/f888/f888.gd")   # f888: a fight's pay that was spent before a quit isn't paid again
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-save207")
