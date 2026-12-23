@@ -600,6 +600,7 @@ func _draw_panel() -> void:
 			HD.text(ci, font, Vector2(ax - 20, ay + 6), "MORE STOCK", 17, GREEN, 2, 4)
 		if scroll.scroll_vertical > 2:
 			var ay2 := ROWS_Y - 10.0 - bob
+			if preload("res://scripts/level/f861/f861.gd").ON and not Tune.is_off(): ax = r.size.x - 222.0      # f861: beside the nib chip, not on its count
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(ax - 11, ay2 + 6), Vector2(ax + 11, ay2 + 6), Vector2(ax, ay2 - 7)]), GREEN)
 	var info_col := Color(0.88, 1, 0.88)
 	if info_text.begins_with("You need") or info_text.begins_with("Not enough"): info_col = Color(1, 0.6, 0.5)
