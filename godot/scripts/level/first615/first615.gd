@@ -17,6 +17,7 @@ static func shapes() -> void:
 	if not ON or Device.tier() != "pc": return
 	preload("res://scripts/level/bird513/bird513.gd").draw_all()
 	preload("res://scripts/level/jobs500/jobs500.gd").draw_all()
+	preload("res://scripts/level/o731/o731.gd").shapes()
 	const HULL := "res://models/dockskit/dk_blimp.glb"        # life.gd's ferry
 	if not ResourceLoader.exists(HULL): return
 	var n: Node = (load(HULL) as PackedScene).instantiate()

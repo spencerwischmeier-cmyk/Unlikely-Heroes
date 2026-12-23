@@ -8,6 +8,7 @@ extends RefCounted
 ## crate it carries had the rope running through it and never came down to the stack: it now hangs under the hook.
 const P532 := preload("res://scripts/level/plot532/plot532.gd")
 const B574 := preload("res://scripts/level/berth574/berth574.gd")
+const K614 := preload("res://scripts/level/load614/load614_mesh.gd")
 const L511 := preload("res://scripts/level/lod511/lod511.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hoist689") and preload("res://scripts/device.gd").tier() == "pc"
 const PUT := Vector3(147.6, 0.0, 24.4)
@@ -23,7 +24,7 @@ static func _t(at: Vector3, rot := Vector3.ZERO) -> Transform3D: return Transfor
 ## p = life43's parts of the hoist (boom, rope, rope_n, crate, pile, pile_b), just built
 static func dress(mast: MeshInstance3D, bar: MeshInstance3D, p: Dictionary) -> void:
 	if not ON: return
-	if _made.is_empty(): _build()
+	if not _made.has("sling"): _build()
 	_put(mast, _made.mast); _put(bar, _made.boom); _put(p.rope, _made.rope)
 	var hook := Node3D.new(); p.rope_n.add_child(hook); p.hook689 = hook
 	_put(hook, _made.hook); _put(p.crate, _made.sling)
@@ -55,8 +56,7 @@ static func _mat(k: String) -> StandardMaterial3D:
 		m.uv1_triplanar = true; m.uv1_scale = Vector3.ONE * 1.6
 	return m
 
-static func _far(k: P532.Kit532) -> Dictionary:
-	var ms := k.meshes()
+static func _far(ms: Dictionary) -> Dictionary:
 	for m: String in ms: ms[m] = L511.far(ms[m])
 	return ms
 
@@ -65,7 +65,24 @@ static func _bar(k: P532.Kit532, m: String, a: Vector3, b: Vector3, w: float, h 
 	var z := (b - a).normalized(); var x := (Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT).cross(z).normalized()
 	k.boxt(m, Transform3D(Basis(x, z.cross(x), z), (a + b) / 2.0), Vector3(w, h if h > 0.0 else w, a.distance_to(b)), w * 0.2)
 
+## o731: with the level, before the title, instead of when Vesk first walks up
+static func draw_all() -> void:
+	if ON and not _made.has("sling"): _build()
+
 static func _build() -> void:
+	_made.mast = _far(_kept("mast", "cdas", _mast)); _made.boom = _far(_kept("boom", "das", _boom))
+	_made.rope = _kept("rope", "d", _rope); _made.hook = _kept("hook", "das", _hook); _made.sling = _kept("sling", "ds", _slings)
+
+## the shapes `draw` makes, one per material in `ms`: from disk if load614 has them, else drawn (once for all of them)
+static func _kept(id: String, ms: String, draw: Callable) -> Dictionary:
+	var out := {}; var drawn := {}
+	for m in ms:
+		out[m] = K614.mesh("h689 %s %s" % [id, m], func() -> Mesh:
+			if drawn.is_empty(): drawn.merge((draw.call() as P532.Kit532).meshes())
+			return drawn[m])
+	return out
+
+static func _mast() -> P532.Kit532:
 	var k := P532.Kit532.new()
 	# the foot: a block with a steel plate let into it, the mast's flange bolted down, four gussets
 	k.box("c", Vector3(0, 0.22, 0), Vector3(1.3, 0.44, 1.3), 0.05)
@@ -87,9 +104,10 @@ static func _build() -> void:
 		k.turn("a", [[0.0, -0.025], [0.02, -0.015], [0.026, 0.0], [0.02, 0.018], [0.0, 0.026]], _t(Vector3(0.4, 1.61, z + 0.02)), 10)
 	k.tube("d", [Vector3(0.2, 1.44, -0.09), Vector3(0.175, 1.7, -0.06), Vector3(0.172, 2.2, -0.04)], 0.012, 6)
 	k.tube("d", [Vector3(0.172, 2.44, -0.04), Vector3(0.172, 3.2, -0.04), Vector3(0.175, 3.86, -0.04)], 0.012, 6)
-	_made.mast = _far(k)
+	return k
 
-	k = P532.Kit532.new()      # from the pivot, 4.2 m up; the boom points along -z
+static func _boom() -> P532.Kit532:
+	var k := P532.Kit532.new()      # from the pivot, 4.2 m up; the boom points along -z
 	k.turn("d", [[0.0, -0.22], [0.25, -0.22], [0.25, -0.15], [0.0, -0.15]], Transform3D.IDENTITY, 24)
 	for i in 20: k.boxt("d", _t(Vector3.ZERO, Vector3(0, TAU * i / 20, 0)) * _t(Vector3(0, -0.185, 0.255)), Vector3(0.04, 0.068, 0.04), 0.006)
 	k.box("a", Vector3(0, -0.02, 0.02), Vector3(0.34, 0.26, 0.66), 0.03)
@@ -123,26 +141,29 @@ static func _build() -> void:
 	for i in 6: k.boxt("d", wz * _t(Vector3.ZERO, Vector3(0, TAU * i / 6, 0)) * _t(Vector3(0, 0.27, 0.088)), Vector3(0.012, 0.16, 0.02), 0.004)
 	k.tube("d", [Vector3(0, 0.335, 0.19), Vector3(0, 0.235, -2.0), Vector3(0, SHEAVE + 0.004, TIP + SHEAVE)], 0.012, 6)
 	k.tube("d", [Vector3(0, SHEAVE + 0.004, TIP + SHEAVE), Vector3(0, SHEAVE * 0.72, TIP + SHEAVE * 0.29), Vector3(0, 0.0, TIP)], 0.012, 6)
-	_made.boom = _far(k)
+	return k
 
-	k = P532.Kit532.new()      # one metre of cable, stretched to length
+static func _rope() -> P532.Kit532:
+	var k := P532.Kit532.new()      # one metre of cable, stretched to length
 	k.turn("d", [[0.012, -1.0], [0.012, 0.0]], Transform3D.IDENTITY, 8)
-	_made.rope = k.meshes()
+	return k
 
-	k = P532.Kit532.new()      # the hook block: from the rope's end down to the hook
+static func _hook() -> P532.Kit532:
+	var k := P532.Kit532.new()      # the hook block: from the rope's end down to the hook
 	k.turn("d", [[0.0, -0.05], [0.022, -0.045], [0.026, 0.0], [0.016, 0.03], [0.0, 0.03]], Transform3D.IDENTITY, 12)
 	k.box("a", Vector3(0, -0.1, 0), Vector3(0.09, 0.12, 0.13), 0.03)
 	k.turn("s", [[0.0, -0.19], [0.022, -0.19], [0.022, -0.15], [0.0, -0.15]], Transform3D.IDENTITY, 12)
 	var arc := [Vector3(0, -0.17, 0)]
 	for i in 9: arc.append(Vector3(0, -BLOCK + 0.035 - cos(TAU * (i / 12.0 + 0.44)) * -0.045, sin(TAU * (i / 12.0 + 0.44)) * 0.045))
 	k.tube("s", arc, 0.014, 8)
-	_made.hook = k.meshes()
+	return k
 
-	k = P532.Kit532.new()      # the slings, from the hook to eyes on the crate's top corners
+static func _slings() -> P532.Kit532:
+	var k := P532.Kit532.new()      # the slings, from the hook to eyes on the crate's top corners
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
 			var c := Vector3(x * 0.46, CRATE + 0.03, z * 0.46)
 			_bar(k, "d", Vector3(0, CRATE + SLING - 0.01, 0), c, 0.018)
 			k.turn("s", [[0.0, 0.0], [0.05, 0.0], [0.05, 0.012], [0.02, 0.018], [0.018, 0.045], [0.0, 0.05]], _t(Vector3(c.x, CRATE - 0.005, c.z)), 12)
 	k.turn("s", [[0.03, -0.012], [0.045, 0.0], [0.03, 0.012], [0.018, 0.0], [0.03, -0.012]], _t(Vector3(0, CRATE + SLING, 0), Vector3(0, 0, PI / 2)), 14)
-	_made.sling = k.meshes()
+	return k

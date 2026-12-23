@@ -118,7 +118,7 @@ func setup(b: Node3D) -> void:
 			magnets.append(m)
 			_log("magnet %s at %s" % ["east" if s > 0 else "west", at.snapped(Vector3(0.1, 0.1, 0.1))])
 	if kit_has("counterweight") and Game.level:
-		bridge = Game.level.find_child("ArenaBridge", true, false)
+		bridge = preload("res://scripts/level/spike532/spike532.gd").named(Game.level, "ArenaBridge") if preload("res://scripts/level/o731/o731.gd").ON else Game.level.find_child("ArenaBridge", true, false)
 		if bridge: trolley = bridge.get_node_or_null("Trolley")
 		if trolley:
 			for ch in trolley.get_children():

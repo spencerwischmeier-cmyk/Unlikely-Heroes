@@ -13,6 +13,7 @@ extends RefCounted
 ## ITEM 2, HORNETS: see hornet_gap().
 const F := preload("res://scripts/level/fly339/fly339.gd")
 const S447 := preload("res://scripts/level/spike447/spike447.gd")
+const O731 := preload("res://scripts/level/o731/o731.gd")
 const BODY := 0.12
 const LAG := 2.6            # m from Vesk's head past which step() lets him through (a fight leash: far is 3.5 m in dodger235's probe)
 const DIAG := 0.0            # the corner points of his box (cells only count where a triangle's samples fell)
@@ -203,6 +204,7 @@ static func _last_pass447(life: RefCounted, head: Vector3, open: Array, memo: Di
 
 ## fly339.blocked_at(p, BODY) on the columns directly (its cell and the six a BODY ball touches on the axes; DIAG is 0)
 static func _taken447(cols: Dictionary, p: Vector3) -> bool:
+	if O731.ON: return F.me._blocked_new(p, BODY)      # o731: the same cells, each asked once
 	var v: float = F.VOX
 	var x := floori(p.x / v); var y := floori(p.y / v); var z := floori(p.z / v)
 	if _cell447(cols, x, y, z): return true
