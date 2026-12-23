@@ -25,6 +25,7 @@ extends "res://scripts/enemy.gd"
 ## instead of grinding against it for the rest of the fight (`--no-roller-detour` off).
 
 const SPEED := 4.4
+const I856 := preload("res://scripts/level/i856/i856.gd")         # i856: landings answer the floor
 const F495 := preload("res://scripts/level/foes495/foes495.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const E495 := preload("res://scripts/level/eanim495/eanim495.gd")   # eanim495: drawn motion helpers
@@ -257,8 +258,8 @@ func _physics_process(dt: float) -> void:
 		"drop":
 			if is_on_floor():
 				state = "wake"; st_t = 0.45
-				FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7)); FX.ring(global_position + Vector3(0, 0.05, 0), Color(1, 0.6, 0.4), 0.5)
-				Snd.at("land", global_position, -6)
+				FX.puff(global_position + Vector3(0, 0.1, 0), I856.tint(global_position, Color(1, 0.75, 0.7))); FX.ring(global_position + Vector3(0, 0.05, 0), Color(1, 0.6, 0.4), 0.5)
+				Snd.at("land", global_position, -6); I856.land(self)
 				Snd.at("chars_roller_wake", global_position, -6, 0.12, 0.1)
 				pop = 1.0
 		"wake":
@@ -339,7 +340,7 @@ func _physics_process(dt: float) -> void:
 	if not O696.ON or up or high_on:
 		preload("res://scripts/level/ai212/ai212.gd").stranded(self, dt)
 		high_on = float(get_meta(&"a212_up", 0.0)) != 0.0     # ai212: carried off the fight deck (the pylon lift)
-	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), Color(1, 0.75, 0.7))
+	if is_on_floor() and not was and state == "chase": FX.puff(global_position + Vector3(0, 0.1, 0), I856.tint(global_position, Color(1, 0.75, 0.7))); I856.land(self, 0.4)
 	if O696.CHECK:
 		var zp := global_position; var inside := in_zone()
 		clamp_to_zone()
