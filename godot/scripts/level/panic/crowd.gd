@@ -126,12 +126,16 @@ func _ready() -> void:
 	bark_player.max_distance = 45.0; bark_player.volume_db = -2.0
 	add_child(bark_player)
 
+func _exit_tree() -> void:
+	O869.stop()
+
 # ------------------------------------------------------------------ the walk grid
 func _scan(dt: float) -> bool:
 	var space := get_world_3d().direct_space_state
 	var budget := SCAN_PER_FRAME
 	for ly in layers:
 		var n: int = ly.w * ly.h
+		if O869.ON and ly.scan < n and budget > 0: budget = O869.scan(space, ray, ly, budget, CELL)      # o869: the same cells, less work round each
 		while ly.scan < n and budget > 0:
 			var i: int = ly.scan
 			var cx := i % int(ly.w); var cz := i / int(ly.w)
@@ -146,6 +150,7 @@ func _scan(dt: float) -> bool:
 			ly.hgt[i] = hit.position.y if ok else ly.y
 			ly.scan += 1; budget -= 1
 		if ly.scan < n: return false
+	if O869.ON: return O869.finish(self)      # o869: the path grids on worker threads
 	for ly in layers:
 		if ly.astar == null:
 			_finish_layer(ly)
@@ -442,6 +447,7 @@ func _free_slot() -> int:
 # ------------------------------------------------------------------ per frame
 var _tick_t := 0
 const O772 := preload("res://scripts/level/o772/o772.gd")
+const O869 := preload("res://scripts/level/o869/o869.gd")
 var _share := 0
 var _share_f := -1
 var _made := -1            # press561: people made so far (-1: the walk grid isn't done)
