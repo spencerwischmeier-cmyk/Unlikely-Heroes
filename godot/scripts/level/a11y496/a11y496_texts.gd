@@ -1,6 +1,7 @@
 extends RefCounted
 ## a11y496: the on-screen texts written on 2026-12-21 (from every batch of that day, merged or queued), each with the
 ## longest names and numbers it can carry in level 1. Used by a11y496_sweep.gd only; the game never reads it.
+const WIDE_OBJECTIVE := "Hold the bots back while Dodger cuts the gate lock"      # a1047: the widest card, on one line
 const LONG_OBJECTIVE := "Find Dodger on top of the scrap pile (WASD to run, Space to jump)"
 const LONG_LINE := "Lost property now holds four hundred suitcases, nine hats, and one gentleman. Please collect your gentleman."
 

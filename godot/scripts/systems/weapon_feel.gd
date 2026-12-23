@@ -177,7 +177,7 @@ func on_fire(id: String, muzzle: Vector3, dir: Vector3, lv: int, kind := "", pro
 	if flash_light:
 		flash_light.visible = true; flash_light.light_color = c if not vent else Color(0.7, 1, 1)
 		flash_light.global_position = muzzle + dir * 0.3
-		flash_light.light_energy = (3.0 if vent else 1.6) * (0.8 + 0.1 * lv); flash_light.omni_range = 3.0 + size * 2.0
+		flash_light.light_energy = preload("res://scripts/level/a11y495/a11y495.gd").muzzle_lamp((3.0 if vent else 1.6) * (0.8 + 0.1 * lv)); flash_light.omni_range = 3.0 + size * 2.0
 		flash_light_t = 0.07
 	M385.fired(self, id, muzzle, dir)   # muzzle385: the flash rides the drawn gun, wall check, colour held
 	preload("res://scripts/level/a11y495/a11y495.gd").muzzle(f)   # a11y495: reduced flashing dims it
