@@ -534,7 +534,8 @@ static func _lookout(L, B, rng: RandomNumberGenerator, life) -> void:
 		var a := i * TAU / 3
 		var leg := MeshInstance3D.new(); var lm := CylinderMesh.new(); lm.top_radius = 0.03; lm.bottom_radius = 0.04; lm.height = 1.5
 		leg.mesh = lm; leg.material_override = JK.mat("dark"); leg.position = Vector3(cos(a) * 0.3, 0.72, sin(a) * 0.3)
-		leg.rotation = Vector3(sin(a) * 0.22, 0, -cos(a) * 0.22); tel.add_child(leg)
+		var lean := -0.22 if G1056.on() else 0.22      # g1056: the tripod stood upside down, feet together and tops apart
+		leg.rotation = Vector3(sin(a) * lean, 0, -cos(a) * lean); tel.add_child(leg)
 	var tube := MeshInstance3D.new(); var tb := CylinderMesh.new(); tb.top_radius = 0.1; tb.bottom_radius = 0.15; tb.height = 1.3
 	tube.mesh = tb; tube.material_override = JK.mat("brass"); tube.position = Vector3(0, 1.6, -0.2); tube.rotation.x = -1.2; tel.add_child(tube)
 	J556.telescope(tel)
