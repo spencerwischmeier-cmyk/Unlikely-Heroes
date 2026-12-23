@@ -30,9 +30,9 @@ func _run() -> void:
 	await get_tree().create_timer(8.0).timeout
 	var cs := _crates()
 	print("[fix354-crate] crates %d, meshes each %s" % [cs.size(), str(cs.map(func(c): return (c as Node).find_children("*", "MeshInstance3D", true, false).size()))])
-	if cs.is_empty(): get_tree().quit(); return
+	if cs.is_empty(): print("[fix354-crate] FAILED: no crate to test"); get_tree().quit(1); return
 	var cam := get_viewport().get_camera_3d()
-	var bad := 0
+	var bad := 0; var lens := 0
 	var cases: Array = [["one at the lens", 1, 0.9], ["all at the lens", 9, 1.1], ["one 2.4 m ahead", 1, 2.4], ["all 2.6-3.4 m ahead", 9, 2.6]]
 	var nframes := 40
 	if still != "": cases = [cases[1]]; nframes = 40       # a still run (xvfb is slow): just the all-at-the-lens case
@@ -59,7 +59,9 @@ func _run() -> void:
 			if f >= 4 and drawn > 0: late += 1
 		print("[fix354-crate]   drawn per frame: ", seq)
 		print("[fix354-crate] %s: %d crate(s), drawn in %d of the last %d frames %s" % [case[0], k, late, nframes - 4, "(FILLS THE LENS)" if late > 0 else "(hidden)"])
-		if late > 0: bad += 1
+		if late > 0: bad += 1; lens += int(String(case[0]).ends_with("at the lens"))
 		await get_tree().create_timer(1.2).timeout
 	print("[fix354-crate] RESULT cases with a crate still drawn: %d of %d" % [bad, cases.size()])
-	get_tree().quit()
+	# t859: a verdict. Right at the lens a crate has to go; the two cases further out are only measured
+	print("[fix354-crate] %s" % ("ALL PASS: no crate at the lens is drawn" if lens == 0 else "FAILED: drawn in %d of the cases at the lens" % lens))
+	get_tree().quit(0 if lens == 0 else 1)

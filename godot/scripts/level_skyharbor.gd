@@ -14,6 +14,7 @@ extends Node3D
 ## Debug: `-- --at=<spot>` starts at a named spot (see debug_spots).
 
 const G553 := preload("res://scripts/level/guard553/guard553.gd")
+const F785 := preload("res://scripts/level/f785/f785.gd")      # the dock turbines' speed (PC)
 const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
@@ -73,6 +74,7 @@ var glow_warm := M.glow(Color(1.0, 0.63, 0.19), 3.0)
 func _ready() -> void:
 	preload("res://scripts/level/seam501/seam501.gd").warm()   # seam501: whole roller and work crew bodies before anyone spawns
 	preload("res://scripts/level/g645/g645.gd").warm()   # g645: their paint and metal up close
+	preload("res://scripts/level/g753/g753.gd").warm()   # g753: the Crane Bot's shell, the same
 	Y501.lips_reset()
 	_build()
 	_debug_start()
@@ -137,6 +139,7 @@ func island(name_: String, r: Rect2, y := 0.0, tint := Color(1, 1, 1), thick := 
 	var top := y - thick
 	var under := cyl(Vector3(c.x, top - rad * 0.85, c.y), rad, rad * 0.22, rad * 1.7, mat_dark, 8)
 	under.scale = Vector3(r.size.x / min(r.size.x, r.size.y), 1, r.size.y / min(r.size.x, r.size.y))
+	under.add_to_group("g743_keel")      # g743 gives it broken rock layers on PC
 	cyl(Vector3(c.x, top - rad * 1.7, c.y), rad * 0.3, rad * 0.3, 0.6, glow_cyan)
 	if rad > 4.0:
 		var lamp_ := OmniLight3D.new()
@@ -426,7 +429,9 @@ func _build() -> void:
 	# each area is built at its original coordinates, tagged, and pushed out from the plaza by Spread.apply()
 	# (scripts/level/layout/spread.gd); the routes between areas are built after that (areas/w_routes.gd)
 	preload("res://scripts/level/smooth500/smooth500.gd").warm(self)   # smooth500: rounded props lose their chipped shading before anything copies them
+	preload("res://scripts/level/crease746/crease746.gd").warm()   # crease746: the same for seven models with flat sides
 	preload("res://scripts/level/flush515/flush515.gd").warm()   # flush515: no two paints fighting for the same face inside a model
+	preload("res://scripts/level/o893/o893.gd").warm()      # o893: far versions for the dock robots and trusses
 	Spread.reset()
 	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self); Game.mem_mark("level junkyard")
 	Spread.begin(self, "plaza"); _build_plaza(); Spread.end(self); Game.mem_mark("level plaza")
@@ -509,7 +514,6 @@ func _build_plaza() -> void:
 	for w in [[bx, bz - 4, 10, 0.5], [bx, bz + 4, 10, 0.5], [bx + 5, bz, 0.5, 8], [bx - 5, bz - 2.75, 0.5, 2.5], [bx - 5, bz + 2.75, 0.5, 2.5]]:
 		box(Vector3(w[0], 2.25, w[1]), Vector3(w[2], 4.5, w[3]), bank_wall)
 	box(Vector3(bx, 4.75, bz), Vector3(10.6, 0.5, 8.6), mat_brass)
-	preload("res://scripts/level/g996/g996.gd").seams(self, bx - 5.3, bx + 5.3, [Vector2(bz - 4.25, bz + 4.25)], 5.0, 0.88, mat_brass)
 	box(Vector3(bx - 5, 3.75, bz), Vector3(0.5, 1.5, 3.0), bank_wall)
 	prop("bank_vault_door", Vector3(bx - 5.1, 0, bz), -PI / 2)
 	hint_sign("SKYHARBOR SAVINGS & LOAN. VAULT SEALED: PULSE KEY REQUIRED", Vector3(bx - 6.5, 0, bz - 3.4), -PI / 2)
@@ -647,12 +651,14 @@ func _build_mast() -> void:
 		else: ledge(p.x, p.y, 2.5, 2.5, tops[i])
 	# dish deck on top with the relay dish (aligned by three cranks)
 	island("dish_deck", rect(C.x, C.z, 8, 8), 20.0, Color(0.8, 0.82, 0.86), 0.8)
+	preload("res://scripts/level/g809/g809.gd").no_rock(self)      # g809: no rock inside the tower
 	checkpoints.append({ pos = Vector3(16.5, 20.1, -36), r = 1.4 })
 	dish_pivot = Node3D.new(); dish_pivot.position = Vector3(C.x, 23.2, C.z - 0.5); add_child(dish_pivot)
 	F585.foot(self, cyl(Vector3(C.x, 20.6, C.z - 0.5), 0.55, 0.9, 1.2, mat_dark, 16), mat_dark, mat_white, mat_brass)
 	if ResourceLoader.exists("res://models/mast/relay_dish.glb"):
 		var dm: Node3D = load("res://models/mast/relay_dish.glb").instantiate()
 		dm.scale = Vector3.ONE * 2.65; dish_pivot.add_child(dm)
+		preload("res://scripts/level/g809/g809.gd").dish(dm)      # g809: no coil of cable in the air behind it
 	elif ResourceLoader.exists("res://models/kit/dish_small.glb"):
 		Kit.place(dish_pivot, "dish_small", Vector3(0, -1.7, 0), 0.0, 3.0, false)
 	dish_glow = M.glow(Color(1, 0.45, 0.1), 6.0)
@@ -838,7 +844,7 @@ func _physics_process(dt: float) -> void:
 		var ring: Node3D = h.get_meta("ring")
 		ring.rotate_y(dt)
 	for tb in turbines:
-		tb.rotor.rotate_object_local(Vector3.FORWARD, tb.spin * dt)
+		F785.turn(tb, dt)
 	if dish_pivot:
 		dish_pivot.rotation.y = lerp_angle(dish_pivot.rotation.y, dish_target.x, 1.0 - exp(-2.0 * dt))
 		dish_pivot.rotation.x = lerpf(dish_pivot.rotation.x, dish_target.y, 1.0 - exp(-2.0 * dt))

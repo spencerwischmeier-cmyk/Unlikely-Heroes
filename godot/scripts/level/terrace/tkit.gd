@@ -16,8 +16,11 @@ const T541 := preload("res://scripts/level/tkit541/tkit541.gd")     # tkit541: s
 const G656 := preload("res://scripts/level/g656/g656.gd")     # g656: worn stone treads (PC)
 const R608 := preload("res://scripts/level/rock608/rock608.gd")     # rock608: laid sandstone on PC
 static var _meshes := {}
+const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: post feet, rocks under the decks
+const G904 := preload("res://scripts/level/g904/g904.gd")      # g904: stairs up close, railing feet
 const H691 := preload("res://scripts/level/heap691/heap691.gd")     # heap691: slatted crates, framed stalls, turned tables, woven rugs (PC)
 const L611 := preload("res://scripts/level/leaf611/leaf611.gd")
+const G902 := preload("res://scripts/level/g902/g902.gd")
 static var _batches := {}
 
 const CLOTH := {
@@ -243,7 +246,7 @@ void fragment() {
 	ALBEDO = vec3(0.55, 0.95, 1.0) * (s * 0.9 + 0.12) * fade;
 }
 """
-	sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(preload("res://scripts/level/g935/g935.gd").edge(sh.code), 0.85); sh.code = preload("res://scripts/level/g640/g640.gd").add(sh.code)
+	sh.code = preload("res://scripts/level/g906/g906.gd").sides(sh.code); sh.code = preload("res://scripts/level/beam535/beam535.gd").soft(sh.code, 0.85); sh.code = preload("res://scripts/level/g640/g640.gd").add(sh.code)
 	sh = preload("res://scripts/level/o618/once618.gd").of(sh.code)      # o618: one object a text
 	var m := ShaderMaterial.new(); m.shader = sh
 	return m
@@ -277,6 +280,7 @@ static func block(pos: Vector3, size: Vector3, m: String, collide := true, rot :
 
 static func post(pos: Vector3, h: float, r := 0.08, m := "brass") -> void:
 	add(cyl_mesh(8), mat(m), tf(pos + Vector3(0, h / 2, 0), Vector3(r * 2, h, r * 2)))
+	G811.post(load("res://scripts/level/terrace/tkit.gd"), pos, h, r)
 
 static func rock(pos: Vector3, size: Vector3, yaw := 0.0, kind := -1, m := "rock", in_face := false) -> void:
 	if kind < 0: kind = int(_hash3(pos) * 3.0) % 3
@@ -298,12 +302,14 @@ static func cliff(a: Vector2, b: Vector2, y0: float, y1: float, side: Vector2, o
 			var u := (i + 0.5 + (_hash3(Vector3(i, y, li)) - 0.5) * 0.3) / n
 			var p := a.lerp(b, u) + side * (push + out * 0.5 * (0.6 + _hash3(Vector3(y, i, a.x)) * 0.5))
 			var w := len / n * (1.25 + _hash3(Vector3(i, li, 3)) * 0.3)
-			rock(Vector3(p.x, y + h / 2, p.y), Vector3(w, h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2, -1, "rock", true)
+			var c := Vector3(p.x, y + h / 2, p.y)
+			var fit := G904.ledge(c, Vector3(w, h * 1.15, out))      # g904: not through the stairs
+			rock(Vector3(fit[0], c.y, c.z), Vector3(fit[1], h * 1.15, out * (0.8 + _hash3(Vector3(li, i, 9)) * 0.5)), yaw + (_hash3(Vector3(i, li, y)) - 0.5) * 0.2, int(_hash3(c) * 3.0) % 3, "rock", true)
 		y += h; li += 1
 
 ## an upside-down rocky mountain under a floating shelf: centre, radii on x/z, top height and depth
 static func under_rock(c: Vector2, rx: float, rz: float, top: float, depth: float, m := "rock") -> void:
-	add(rock_mesh(3), mat(m), tf(Vector3(c.x, top - depth / 2, c.y), Vector3(rx * 2, depth, rz * 2), Vector3(0, _hash3(Vector3(c.x, 0, c.y)) * TAU, 0)))
+	add(rock_mesh(3), mat(m), tf(Vector3(c.x, top - depth / 2 - G811.sink(rock_mesh(3), depth), c.y), Vector3(rx * 2, depth, rz * 2), Vector3(0, _hash3(Vector3(c.x, 0, c.y)) * TAU, 0)))
 	# a few smaller hanging spikes around it
 	for i in 4:
 		var a := i * TAU / 4 + _hash3(Vector3(c.x, i, c.y)) * 1.2
@@ -316,12 +322,13 @@ static func under_rock(c: Vector2, rx: float, rz: float, top: float, depth: floa
 		var a := i * TAU / n
 		rock(Vector3(c.x + cos(a) * rx * 0.92, top - 0.9, c.y + sin(a) * rz * 0.92), Vector3(3.2, 1.8, 3.2) * (0.8 + _hash3(Vector3(i, 2, c.x)) * 0.5), a)
 
-## moss and little bushes on a rock top (decor only)
-static func moss(pos: Vector3, r := 1.0) -> void:
+## moss and little bushes on a rock top (decor only); none nearer to the middle than `clear`
+static func moss(pos: Vector3, r := 1.0, clear := 0.0) -> void:
 	for i in 5:
 		var a := i * 1.7 + pos.x
 		var p := pos + Vector3(cos(a), 0, sin(a)) * r * (0.2 + _hash3(Vector3(i, pos.x, pos.z)) * 0.7)
 		var s := r * (0.45 + _hash3(Vector3(pos.z, i, 1)) * 0.5)
+		if clear > 0.0: var o := G902.beside(p, pos, clear, s); p = o[0]; s = o[1]      # g902: none inside a fan
 		add(sphere_mesh(), mat("moss" if i % 2 else "leaf_dark"), tf(p, Vector3(s, s * 0.55, s)), false)
 
 # ------------------------------------------------------------------ cloth, ropes and lights
@@ -497,6 +504,7 @@ static func rail_fence(a: Vector3, b: Vector3) -> void:
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / n)
 		post(p, 1.05, 0.07, "wood_dark")
+		G904.shoe(load("res://scripts/level/terrace/tkit.gd"), p, 0.07)
 		add(sphere_mesh(), mat("brass"), tf(p + Vector3(0, 1.1, 0), Vector3.ONE * 0.14), false)
 	add(box_mesh(), mat("wood"), tf((a + b) / 2 + Vector3(0, 1.0, 0), Vector3(0.12, 0.1, len), Vector3(0, yaw, 0)))
 	add(box_mesh(), mat("wood_dark"), tf((a + b) / 2 + Vector3(0, 0.55, 0), Vector3(0.06, 0.06, len), Vector3(0, yaw, 0)), false)
@@ -574,6 +582,7 @@ static func stall(pos: Vector3, yaw: float, c1: String, c2: String, text: String
 			add(G503.pick("jar%d" % (i % 2), cyl_mesh(8)), mat(["pot", "brass", "teal", "pot", "terracotta"][(i + int(sh_y * 3)) % 5]), T * tf(jar, Vector3(0.24, 0.28 + 0.06 * (i % 2), 0.24)), false)
 	for p in [Vector3(-1.45, 0, 0.85), Vector3(1.45, 0, 0.85), Vector3(-1.45, 0, -1.05), Vector3(1.45, 0, -1.05)]:
 		add(cyl_mesh(8), mat("brass"), T * tf(p + Vector3(0, 1.4 if p.z > 0 else 1.55, 0), Vector3(0.1, 2.8 if p.z > 0 else 3.1, 0.1)))
+		G811.foot(load("res://scripts/level/terrace/tkit.gd"), T * p, 0.05)
 	# striped awning sloping down to the front, with a scalloped valance
 	for i in 6:
 		var x := -1.5 + 0.25 + i * 0.5
@@ -650,7 +659,7 @@ static func mast(pos: Vector3, h: float, flag := "saffron") -> Vector3:
 	post(pos, h, 0.12, "wood_dark")
 	add(cyl_mesh(8), mat("brass"), tf(pos + Vector3(0, 0.15, 0), Vector3(0.45, 0.3, 0.45)))
 	add(sphere_mesh(), mat("brass"), tf(pos + Vector3(0, h + 0.1, 0), Vector3.ONE * 0.22), false)
-	add(cloth_mesh(), mat("flutter"), tf(pos + Vector3(preload("res://scripts/level/g996/g996.gd").FLAG_X, h - 0.05, 0), Vector3(0.9, 0.55, 1), Vector3(0, 0, PI / 2)), false, CLOTH[flag])
+	add(cloth_mesh(), mat("flutter"), tf(pos + Vector3(0.45, h - 0.05, 0), Vector3(0.9, 0.55, 1), Vector3(0, 0, PI / 2)), false, CLOTH[flag])
 	solid(pos + Vector3(0, h / 2, 0), Vector3(0.3, h, 0.3))
 	return pos + Vector3(0, h - 0.3, 0)
 

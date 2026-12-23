@@ -241,7 +241,7 @@ static func _lantern(b: T.Build) -> void:
 	V._tube(b, IRON, V._smooth([Vector3(0.045, 2.98, 0), Vector3(0.16, 3.06, 0), Vector3(0.2, 3.2, 0), Vector3(0.12, 3.4, 0)], 4), 0.011, 8)      # a scroll in the crook of the arm
 	V._tube(b, IRON, [Vector3(0.7, 3.2, 0), Vector3(0.7, 3.06, 0)], 0.013, 10); V._ball(b, BRASS, Vector3(0.7, 3.18, 0), 0.036)
 	var f := _at(0.7, 0, 0)
-	V._turned(b, IRON, [Vector2(0.0, 3.085), Vector2(0.03, 3.08), Vector2(0.045, 3.05), Vector2(0.09, 3.03), Vector2(0.14, 2.99), Vector2(0.16, 2.965), Vector2(0.158, 2.957), Vector2(0.13, 2.96), Vector2(0.0, 2.962)], 28, f)
+	V._turned(b, IRON, preload("res://scripts/level/g932/g932.gd").up([Vector2(0.0, 3.085), Vector2(0.03, 3.08), Vector2(0.045, 3.05), Vector2(0.09, 3.03), Vector2(0.14, 2.99), Vector2(0.16, 2.965), Vector2(0.158, 2.957), Vector2(0.13, 2.96), Vector2(0.0, 2.962)]), 28, f)   # g932
 	b.lathe(GLASS, [Vector2(0.105, 2.61), Vector2(0.118, 2.66), Vector2(0.12, 2.78), Vector2(0.118, 2.9), Vector2(0.105, 2.95)], 24, f)
 	V._ball(b, GLOW, Vector3(0.7, 2.78, 0), 0.07)
 	b.lathe(BRASS, [Vector2(0.0, 2.545), Vector2(0.03, 2.55), Vector2(0.06, 2.565), Vector2(0.12, 2.57), Vector2(0.122, 2.6), Vector2(0.108, 2.61), Vector2(0.0, 2.612)], 24, f)

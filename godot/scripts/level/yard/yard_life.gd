@@ -228,7 +228,7 @@ func announce(id: String, force := false) -> bool:
 func _pa_line(id: String, path: String, force: bool) -> void:
 	var snd := get_node_or_null("/root/Snd")
 	var g := get_node_or_null("/root/Game")
-	if g and g.input_locked:   # a cutscene has the floor (the Crane Bot's intro introduces itself)
+	if g and g.input_locked or _too_late(id):   # a cutscene has the floor (the Crane Bot's intro introduces itself)
 		if force and snd and snd.has_method("release_hold"): snd.release_hold()
 		return
 	var wait := 4.0
@@ -263,10 +263,10 @@ func _on_zone_entered(id: String) -> void:
 func _on_zone_cleared(id: String) -> void:
 	match id:
 		"yard_gate":
-			_once("gate", func(): get_tree().create_timer(5.0).timeout.connect(func(): announce("yard_gate_1")))
+			_once("gate", func(): get_tree().create_timer(5.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): announce("yard_gate_1")))
 		"yard_row":
 			_sfx("yard_siren", Vector3(-23, 4, -96), 2.0)
-			get_tree().create_timer(3.5).timeout.connect(func(): _announce_soon("yard_arena_1"))
+			get_tree().create_timer(3.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): _announce_soon("yard_arena_1"))
 
 ## A story PA call: lets what Vesk or Dodger are saying (and the lines queued behind it) finish first (the gate's
 ## clear lines often run into Container Row), for up to `wait` seconds. Past that the voice queue is held
@@ -283,7 +283,14 @@ func _announce_soon(id: String, wait := 10.0) -> void:
 		while left > 0.0 and snd.talking():
 			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 			left -= 0.3
-	if not (is_inside_tree() and announce(id, true)) and held: snd.release_hold()
+	if not (is_inside_tree() and not _too_late(id) and announce(id, true)) and held: snd.release_hold()
+
+## f788 (`--no-f788`): the Crane Bot's announcement is for the walk to the arena. Whoever ran there and skipped his entrance heard
+## it over the first attacks, with "Red ring!" waiting behind it.
+func _too_late(id: String) -> bool:
+	if id != "yard_arena_1" or Game.story == null or OS.get_cmdline_user_args().has("--no-f788"): return false
+	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
+	return Game.story.boss_dropped or (cs != null and cs.playing == "crane_intro")
 
 func _once(key: String, f: Callable) -> void:
 	if said.has(key): return
@@ -322,7 +329,7 @@ func release_pen() -> void:
 			# collider goes as the door passes head height, not before it moves
 			var col: Node = c.collider
 			var tw := door.create_tween(); tw.tween_property(door, "position:y", 2.7, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-			get_tree().create_timer(0.45).timeout.connect(func(): if is_instance_valid(col): col.queue_free())
+			get_tree().create_timer(0.45, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_instance_valid(col): col.queue_free())
 		else:
 			if is_instance_valid(c.collider): c.collider.queue_free()
 			var tw := door.create_tween(); tw.tween_property(door, "position:y", 2.7, 0.9).set_trans(Tween.TRANS_BACK)
@@ -342,7 +349,7 @@ func release_pen() -> void:
 		tw.tween_callback(func(): fans.append({ node = n, base = 0.0, phase = randf() * TAU, yaw = n.rotation.y, free = true }))
 		i += 1
 	_sfx("yard_cheer", Vector3(40, 1.5, -80), 2.0)
-	get_tree().create_timer(2.5).timeout.connect(func(): announce("yard_pen_1", true))
+	get_tree().create_timer(2.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): announce("yard_pen_1", true))
 
 # ---------------------------------------------------------------- per frame
 var _r_trolleys := Rest736.new(self, "yard trolleys", _pose_trolleys, _trolley_nodes, Vector3(24, 12, 24))
@@ -407,7 +414,7 @@ func _pose_chains(_dt: float) -> void:
 		s.node.position = s.a.lerp(s.b, u)
 
 func _pose_sway(dt: float) -> void:
-	for b in beacons: b.rotation.y += dt * 4.0
+	for b in beacons: if not b.has_meta("off"): b.rotation.y += dt * 4.0
 	for sw in swayers:
 		sw.node.rotation = sw.rot + Vector3(sin(t * 1.1 + sw.phase) * 0.06, 0, sin(t * 0.7 + sw.phase) * 0.03)
 

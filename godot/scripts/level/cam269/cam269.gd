@@ -174,6 +174,7 @@ func _process(dt: float) -> void:
 				if u.hold <= 0.0:
 					for m in u.ms: if is_instance_valid(m): LH.show(m)
 					u.hid = false
+					u.o702_t = 0.0          # o717: its list is as old as the hide
 		elif bad:
 			for m in u.ms: if is_instance_valid(m): LH.hide(m)
 			u.hid = true; u.hold = HOLD

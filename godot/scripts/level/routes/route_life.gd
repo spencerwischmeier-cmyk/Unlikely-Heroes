@@ -111,6 +111,7 @@ func _bird_mesh() -> ArrayMesh:
 	st.add_vertex(Vector3(0, 0, 0.2)); st.add_vertex(Vector3(0.05, 0, -0.25)); st.add_vertex(Vector3(-0.05, 0, -0.25))
 	return st.commit()
 
+const L764 := preload("res://scripts/level/l764/l764.gd")
 func _birds() -> void:
 	var flocks := [Vector3(0, 13, 75), Vector3(-2, 15, -54), Vector3(11, 22, -72), Vector3(58, 25, -34), Vector3(-40, 9, 33)]
 	var per := Device.scale(7, 3)
@@ -118,7 +119,8 @@ func _birds() -> void:
 	mm.mesh = _bird_mesh(); mm.instance_count = flocks.size() * per
 	var rng := RandomNumberGenerator.new(); rng.seed = 333
 	var i := 0
-	for c in flocks:
+	for fi in flocks.size():
+		var c: Vector3 = flocks[fi] + L764.up("r%d" % fi)
 		var dir := 1.0 if rng.randf() < 0.5 else -1.0
 		var base_r := rng.randf_range(7.0, 11.0)
 		for k in per:

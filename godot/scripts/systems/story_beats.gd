@@ -28,6 +28,7 @@ extends Node
 ## `--beat-tour=<dir>` (stills, with --no-bots): stands Vesk at each beat's `view` ([pos, yaw] or a list of them),
 ## saves <dir>/<id>_<n>.png after a moment and quits (`--beat-tour-only=<id>`: one beat; `--beat-tour-map`: plans too).
 
+const F850 := preload("res://scripts/level/f850/f850.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const S495 := preload("res://scripts/level/story495/story495.gd")
 var beats: Array = []
@@ -161,18 +162,21 @@ func _process(dt: float) -> void:
 
 ## Fire a beat now (also for tests): its start action, then its cutscene or its talk.
 func fire(b: Dictionary) -> void:
+	var cut: String = b.get("cut", "")
+	var scene: bool = cut != "" and _cut_plays(cut)
 	_data()["beat:" + b.id] = true
+	if scene: F850.began(b.id)      # f850: the game closed during the scene: it is still due
 	Game.save()
 	if _log: print("[beat] %s fires (cut %s)" % [b.id, b.get("cut", "-")])
 	busy = true
 	var start = b.get("start")
 	if start is Callable: start.call()
-	var cut: String = b.get("cut", "")
-	if cut != "" and _cut_plays(cut):
+	if scene:
 		Game.cutscene_started.emit(cut)
 		while true:
 			var done: String = await Game.cutscene_finished
 			if done == cut: break
+		F850.ended()
 	else:
 		await talk(b.get("talk", []), float(b.get("gap", 0.35)), b)
 	busy = false
@@ -216,7 +220,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			var guard := 0.0
 			var cap := 12.0 if voiced or not quiet_subs else 30.0
 			while Game.input_locked or (guard < cap and (Snd.talking() or (not voiced and quiet_subs and _voice_busy() and not S495.floor_held()))):
-				await get_tree().create_timer(0.2).timeout; guard += 0.2
+				await get_tree().create_timer(0.2, not preload("res://scripts/level/f939/f939.gd").ON).timeout; guard += 0.2
 			if not b.is_empty() and not _gate_open(b): break
 		var len := 0.0
 		if voiced:
@@ -230,7 +234,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			queued = ""
 			var w := 0.0
 			while not started.has(id) and w < 30.0:
-				await get_tree().create_timer(0.1).timeout; w += 0.1
+				await get_tree().create_timer(0.1, not preload("res://scripts/level/f939/f939.gd").ON).timeout; w += 0.1
 			var began := started.has(id)
 			started.erase(id)
 			var nxt = rows[ri + 1] if ri + 1 < rows.size() else null

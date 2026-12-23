@@ -99,6 +99,22 @@ class Near extends RefCounted:
 class Tris extends RefCounted:
 	const AHEAD := 4.0           # m outside a unit's reach
 	const SMALL := 500           # triangles: not worth a thread
+	# o718 (`--no-o718`): a set of triangles takes ~170 bytes a triangle, and hardly one in ten is ever asked for. One whose
+	# units were all left behind some 20 s ago is let go. Its corner points stay (a tenth of that), so when Vesk comes back
+	# the worker thread makes it again and nothing is read back from the graphics card. One a ray asked for stays.
+	static var LETGO: bool = not OS.get_cmdline_user_args().has("--no-o718")
+	const PASS := 5.0            # s between two looks at which units are still near,
+	const PASSES := 4            # looks a set may be left behind for
+	const LOOK := 30             # units a frame
+	const LEFT := 6.0            # m beyond AHEAD that count as left behind
+	var _near := {}              # mesh instance id -> the last look that had one of its units near
+	var _pts := {}               # mesh instance id -> its surfaces' corner points and indices
+	var _used := {}              # mesh instance id -> true
+	var _look := 0
+	var _wait := 0.0
+	var _li := -1
+	var _lu: Array = []
+	var _go: Array = []          # ids to let go, two a frame
 	var done := {}               # mesh instance id -> [mesh, TriangleMesh]
 	var _seen := {}              # mesh instance id -> true
 	var _queue: Array[Mesh] = []
@@ -106,7 +122,7 @@ class Tris extends RefCounted:
 	var _mesh: Mesh = null       # the one being made,
 	var _arr: Array = []         # its surfaces,
 	var _out: TriangleMesh = null
-	var stats := { made = 0, tris = 0, asked = 0, used = 0, late = 0 }
+	var stats := { made = 0, tris = 0, asked = 0, used = 0, late = 0, gone = 0, again = 0 }
 
 	func want(u: Dictionary) -> void:
 		u._q500 = true
@@ -114,14 +130,19 @@ class Tris extends RefCounted:
 		for e in u.get("mm", []): if is_instance_valid(e.n) and (e.n as MultiMeshInstance3D).multimesh != null: _add((e.n as MultiMeshInstance3D).multimesh.mesh)
 
 	func _add(mesh: Mesh) -> void:
-		if not (mesh is ArrayMesh) or _seen.has(mesh.get_instance_id()): return
-		_seen[mesh.get_instance_id()] = true
+		if not (mesh is ArrayMesh): return
+		var id := mesh.get_instance_id()
+		if _seen.has(id):
+			if _near.has(id): _near[id] = _look
+			if LETGO and _pts.has(id) and not done.has(id) and mesh != _mesh and not _queue.has(mesh): _queue.append(mesh); stats.again += 1
+			return
+		_seen[id] = true
 		var n := 0
 		for s in mesh.get_surface_count():
 			var am := mesh as ArrayMesh
 			if am.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLE_STRIP: return     # (left to the engine)
 			if am.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES: n += maxi(am.surface_get_array_index_len(s), am.surface_get_array_len(s) if am.surface_get_array_index_len(s) <= 0 else 0) / 3
-		if n >= SMALL: _queue.append(mesh); stats.tris += n
+		if n >= SMALL: _queue.append(mesh); stats.tris += n; _near[id] = _look
 
 	## once a frame: one mesh handed over, one taken back
 	func step() -> void:
@@ -130,17 +151,21 @@ class Tris extends RefCounted:
 			_finish()
 		if _queue.is_empty(): return
 		_mesh = _queue.pop_front()
-		_arr = []
-		for s in _mesh.get_surface_count():
-			if (_mesh as ArrayMesh).surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES: _arr.append(_mesh.surface_get_arrays(s))
+		_arr = _pts.get(_mesh.get_instance_id(), [])
+		if _arr.is_empty():
+			for s in _mesh.get_surface_count():
+				if (_mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: continue
+				var a := _mesh.surface_get_arrays(s)
+				_arr.append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX]])
+			if LETGO: _pts[_mesh.get_instance_id()] = _arr
 		_task = WorkerThreadPool.add_task(_make, false, "spike500 triangles")
 
 	func _make() -> void:
 		var f := PackedVector3Array()
 		for a in _arr:
-			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			if a[Mesh.ARRAY_INDEX] is PackedInt32Array and not (a[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
-				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var v: PackedVector3Array = a[0]
+			if a[1] is PackedInt32Array and not (a[1] as PackedInt32Array).is_empty():
+				var ix: PackedInt32Array = a[1]
 				for i in ix.size() - ix.size() % 3: f.append(v[ix[i]].snappedf(0.0001))     # (snapped as the engine does)
 			else:
 				for i in v.size() - v.size() % 3: f.append(v[i].snappedf(0.0001))
@@ -157,12 +182,44 @@ class Tris extends RefCounted:
 		if _task != -1 and _mesh == mesh: _finish(); stats.late += 1     # half done already: quicker than starting over
 		var e = done.get(mesh.get_instance_id())
 		stats.asked += 1
-		if e != null: stats.used += 1
+		if e != null: stats.used += 1; _used[mesh.get_instance_id()] = true; _pts.erase(mesh.get_instance_id())
 		return e[1] if e != null else null
+
+	## o718, once a frame: which of cam187's units are still near, and the sets nobody has been near for a while
+	func tidy(units: Array, lens: Vector3, near: float, dt: float) -> void:
+		if not LETGO: return
+		for k in 2:
+			if _go.is_empty(): break
+			var id: int = _go.pop_back()
+			if _used.has(id) or _look - int(_near.get(id, 0)) < PASSES: continue
+			if done.erase(id): stats.gone += 1
+			if not is_instance_id_valid(id): _pts.erase(id); _near.erase(id); _seen.erase(id)
+		if _li < 0:
+			_wait += dt
+			if _wait < PASS: return
+			_wait = 0.0; _look += 1; _li = 0; _lu = units.duplicate()
+		var to := mini(_li + LOOK, _lu.size())
+		while _li < to:
+			var u: Dictionary = _lu[_li]
+			_li += 1
+			if not u.has("_q500"): continue
+			var bx = u.get("_p193bx", u.get("box"))
+			if bx is AABB and (bx as AABB).grow(float(u.get("near", near)) + AHEAD + LEFT).has_point(lens): _touch(u)
+			else: u.erase("_q500")      # handed in again when he comes back
+		if _li < _lu.size(): return
+		_li = -1; _lu = []
+		_go = []
+		for id in done: if not _used.has(id) and _look - int(_near.get(id, 0)) >= PASSES: _go.append(id)
+
+	func _touch(u: Dictionary) -> void:
+		for m in u.get("ms", []): if is_instance_valid(m) and m is MeshInstance3D and (m as MeshInstance3D).mesh != null: _mark((m as MeshInstance3D).mesh.get_instance_id())
+		for e in u.get("mm", []): if is_instance_valid(e.n) and (e.n as MultiMeshInstance3D).multimesh != null and (e.n as MultiMeshInstance3D).multimesh.mesh != null: _mark((e.n as MultiMeshInstance3D).multimesh.mesh.get_instance_id())
+
+	func _mark(id: int) -> void: if _near.has(id): _near[id] = _look
 
 	func close() -> void:
 		if _task != -1: _finish()
-		_queue.clear(); done.clear()
+		_queue.clear(); done.clear(); _pts.clear(); _lu = []; _go = []
 
 static var tris: Tris = null     # the running level's (cam187 makes and closes it)
 static func tri(mesh: Mesh) -> TriangleMesh:

@@ -10,6 +10,7 @@ const Kit := preload("res://scripts/level/yard/look52_kit.gd")
 const AL := preload("res://scripts/level/yard/arena_look.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const S554 := preload("res://scripts/level/stage554/stage554.gd")
+const G783 := preload("res://scripts/level/g783/g783.gd")
 const F668 := preload("res://scripts/level/f668/f668.gd")      # the back corners
 
 static func build(L: Node3D, host: Node3D) -> int:
@@ -140,6 +141,7 @@ static func _markings(c: Vector3, S, D) -> void:
 	# corner brackets round the four cover blocks
 	var br_m := Kit.flat_mat("bracket", Color(0.95, 0.78, 0.25, 0.7), 0.9, 0.0, true)
 	for q in [Vector2(-10, -9), Vector2(10, -9), Vector2(-10, 9), Vector2(10, 9)]:
+		if G783.on(): G783.cover(D, c + Vector3(q.x, 0, q.y)); continue
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
 				var cp := c + Vector3(q.x + sx * 2.1, 0.034, q.y + sz * 2.1)
@@ -147,7 +149,8 @@ static func _markings(c: Vector3, S, D) -> void:
 				D.add("bracket", Kit.ubox(), br_m, Kit.tf(cp - Vector3(0, 0, sz * 0.4), Vector3(0.15, 0.012, 0.9)))
 	# entry chevrons from the west gate, pointing east into the stage
 	for k in 3:
-		D.add("chev", Kit.uquad(), Kit.decal_mat("chev", Kit.chevron_tex(), Color(0.96, 0.78, 0.28, 0.75 - k * 0.12)), Kit.floor_tf(c + Vector3(-18.0 + k * 2.4, 0.034, 0), 1.7, 1.7, -PI / 2))
+		var x: float = ([-19.45, -14.2, -12.1] if Kit.G745.G814 else [-18.0, -15.6, -13.2])[k]      # g814: a grate fills -18.5 to -15.5
+		D.add("chev", Kit.uquad(), Kit.decal_mat("chev", Kit.chevron_tex(), Color(0.96, 0.78, 0.28, 0.75 - k * 0.12)), Kit.floor_tf(c + Vector3(x, 0.034, 0), 1.7, 1.7, -PI / 2))
 	# a glowing slag seam along the back edge of the stage
 	if F668.ON:
 		for x in F668.SEAM: S.add("glow_molten", Kit.ubox(), K.mat("glow_molten"), Kit.tf(c + Vector3((x[0] + x[1]) * 0.5, 0.03, -16.45), Vector3(x[1] - x[0], 0.03, 0.12)))

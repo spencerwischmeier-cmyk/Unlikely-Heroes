@@ -123,6 +123,9 @@ static func _slip(p: Vector3) -> Vector3:
 		var c: Vector3 = b.center() if b.has_method("center") else (b as Node3D).global_position + Vector3(0, 0.6, 0)
 		var k := covers(inv, p, [c, 0.9], 0.45)
 		if k > best: best = k; at = inv * c
+	for q in preload("res://scripts/level/f855/f855.gd").parts(Game.player.get_tree()):   # f855: the Crane Bot is not in "bots"
+		var k := covers(inv, p, q, 0.45)
+		if k > best: best = k; at = inv * (q[0] as Vector3)
 	if best <= 0.0: return Vector3.ZERO
 	var from := Vector2(l.x, l.y) - Vector2(at.x, at.y) * (l.z / at.z)          # his offset from the bot's line, at his own depth
 	var g := inv * (D483.rec.goal as Vector3 if D483.rec.get("goal") is Vector3 else p)

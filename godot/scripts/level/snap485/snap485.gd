@@ -34,7 +34,7 @@ static func hold(rig: Node3D, cand: Vector3, g: Vector3, y_use: float, dt: float
 	if y > y_prev: rig.set_meta(&"s485_up", float(rig.get_meta(&"s485_up", 0.0)) + y - y_prev)
 	rig.set_meta(&"s485_last", f)
 	if rig.has_meta(&"s380_piv"):   # swing380's drop ease then keeps this height this tick
-		rig.set_meta(&"s380_piv", y + preload("res://scripts/level/swing380/swing380.gd").PIV_EASE * dt)
+		rig.set_meta(&"s380_piv", y + preload("res://scripts/level/f852/f852.gd").rate(rig) * dt)
 	stats.held += 1
 	return Vector3(cand.x, y, cand.z)
 

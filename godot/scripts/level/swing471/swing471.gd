@@ -15,6 +15,7 @@ extends RefCounted
 ##  3. follow(): the height follow tracks his body both ways (the jump follow left the pivot 2.5-3 m over him on the way down).
 ##  4. boom_out(): once the lip / pier face is passed, the boom comes back out at OUT_EASE m/s (not 4 m/s after a 0.25 s beat).
 ## The level, its colliders and the cam187 hide units are untouched; yaw, pitch and aim are never touched.
+const F852 := preload("res://scripts/level/f852/f852.gd")
 const HOLD := 0.3
 const OFF_EASE := 12.0
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-swing471")
@@ -39,9 +40,9 @@ static func pivot(rig: Node3D, pos: Vector3, g: Vector3, dt: float) -> Vector3:
 			var eased := prev_off + d.normalized() * mx
 			var cand := Vector3(pos.x + eased.x, g.y, pos.z + eased.z)
 			# (judged at the height the pivot will really have: swing380's ease_boom holds its drop to 12 m/s after this)
-			var y_use := maxf(g.y, rig.global_position.y - 12.0 * dt) if preload("res://scripts/level/swing380/swing380.gd").ON else g.y
+			var y_use := maxf(g.y, rig.global_position.y - F852.rate(rig) * dt) if preload("res://scripts/level/swing380/swing380.gd").ON else g.y
 			if _clear(rig, Vector3(cand.x, y_use, cand.z)): out = cand
-			else: out = preload("res://scripts/level/snap485/snap485.gd").hold(rig, cand, g, y_use, dt)   # snap485: slide past the edge before dropping
+			else: out = F852.cut(pos + prev_off, preload("res://scripts/level/snap485/snap485.gd").hold(rig, cand, g, y_use, dt), dt)   # f852: never the whole cut in one tick; snap485: slide past the edge before dropping
 	rig.set_meta(&"s471_off", Vector3(out.x - pos.x, 0, out.z - pos.z))
 	if since <= HOLD: out = _under(rig, pos, out)
 	return out

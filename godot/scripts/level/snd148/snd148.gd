@@ -264,10 +264,10 @@ func _murmur(pp: Vector3, dt: float, quiet: bool) -> void:
 	if quiet: murmur_want = 0.0
 	murmur_k = move_toward(murmur_k, murmur_want, dt * 0.4)
 	if murmur_k > 0.01:
-		if not murmur_p.playing: murmur_p.play(randf() * 15.0)
+		if not preload("res://scripts/level/o737/o737.gd").on(murmur_p): murmur_p.play(randf() * 15.0)
 		murmur_p.global_position = murmur_p.global_position.lerp(murmur_at, 0.5) if murmur_p.playing and murmur_p.global_position != Vector3.ZERO else murmur_at
 		Snd.set_db(murmur_p, -26.0 + linear_to_db(murmur_k))
-	elif murmur_p.playing: murmur_p.stop()
+	elif preload("res://scripts/level/o737/o737.gd").on(murmur_p): murmur_p.stop()     # o737
 
 var murmur_want := 0.0
 

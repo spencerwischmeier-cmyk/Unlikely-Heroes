@@ -16,6 +16,7 @@ extends Node3D
 ## and switched off again past that, with a cap on how many run at once; no allocation per frame (records are reused).
 ## Flags: --no-life107 (off), --life107-test (headless check, areas/zzzzzzzzzzz_life107.gd + life107_test.gd), --life107-debug.
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const Mod := preload("res://scripts/level/life107/life107_mod.gd")
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
@@ -88,7 +89,7 @@ func _scan() -> void:
 
 # ------------------------------------------------------------------ frame
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	if dt <= 0.0: return
 	t += dt
 	scan_t -= dt

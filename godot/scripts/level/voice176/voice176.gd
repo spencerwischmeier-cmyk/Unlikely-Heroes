@@ -67,7 +67,7 @@ static var rec: Array = []
 static var _re: RegEx
 
 static func now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 static func in_plaza() -> bool:
 	var L = Game.level

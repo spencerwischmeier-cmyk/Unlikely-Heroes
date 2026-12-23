@@ -416,8 +416,7 @@ static func _warehouse(L: Node3D, A: Node3D) -> void:
 	# roof: slabs over the trusses with long skylight gaps (no collision, the camera may pass)
 	for z in [16.5, 24.5, 32.5, 40.5, 44.75]:
 		var w := 5.0 if z != 44.75 else 2.5
-		L.box(Vector3(98, H + 0.1, z), Vector3(28, 0.3, w), _m("roof", func(): return M.surface("paint", Color(0.55, 0.6, 0.62), 0.6, 0.5, 0.4, true, preload("res://scripts/level/g996/g996.gd").ROOF_RELIEF)), false)
-	preload("res://scripts/level/g996/g996.gd").seams(L, 84, 112, [Vector2(14.05, 18.95), Vector2(22.05, 26.95), Vector2(30.05, 34.95), Vector2(38.05, 42.95), Vector2(43.55, 45.95)], H + 0.25, 1.0, _m("roof", func(): return null))
+		L.box(Vector3(98, H + 0.1, z), Vector3(28, 0.3, w), _m("roof", func(): return M.surface("paint", Color(0.55, 0.6, 0.62), 0.6, 0.5, 0.4, true)), false)
 	for x in range(86, 112, 6):
 		B574.girder(L.box(Vector3(x, H - 0.4, 30), Vector3(0.35, 0.6, 31.4), L.mat_dark, false), 31.4, 0.6, 0.35, true)
 	for z in [20.5, 28.5, 36.5]:

@@ -20,6 +20,8 @@ extends Node3D
 ## run with --no-title --no-capture --no-bots).
 
 const M := preload("res://scripts/mats.gd")
+const G904 := preload("res://scripts/level/g904/g904.gd")      # g904: one floor to a stair
+const G963 := preload("res://scripts/level/g963/g963.gd")      # g963: raised steel wears steel
 const DIR := "res://textures/ground/"
 const LAYERS := ["deck", "junk", "cobble", "terracotta", "flagstone", "planks", "tread", "concrete", "side", "sandstone"]
 enum { DECK, JUNK, COBBLE, TERRA, FLAG, PLANKS, TREAD, CONCRETE, CURB, SAND, TIMBER }
@@ -334,6 +336,7 @@ func _make_mats() -> void:
 		puddles = 0.0, oil = 0.0, moss = 0.1, edge_grime = 0.45, grime_col = Color(0.36, 0.22, 0.16), nrm_depth = 1.2 })
 	mats[CURB] = _mat({ layer = 8.0, side_layer = 8.0, tile_m = 3.2, side_m = 3.2, edge_grime = 0.0, variation = 0.5,
 		tint = Color(1.0, 0.96, 0.9), side_tint = Color(1.0, 0.96, 0.9) })
+	preload("res://scripts/level/g873/g873.gd").apply(mats)
 
 # ------------------------------------------------------------------ which area a floor belongs to
 static func name_style(n: String) -> int:
@@ -388,7 +391,7 @@ func style_at(p: Vector3) -> int:
 	if isl[0] == "": return DECK
 	var s := name_style(isl[0])
 	if s == COBBLE and p.y > float(isl[1]) + 2.5: s = TERRA   # the plaza's upper decks and rooftops: tiles
-	return s
+	return G904.kind(p, { SAND = SAND, TERRA = TERRA }, s)
 
 # ------------------------------------------------------------------ reskin
 func _is_deck(m: Material) -> bool:
@@ -461,6 +464,7 @@ func _consider(g: GeometryInstance3D) -> void:
 		return
 	g.material_override = preload("res://scripts/level/g935/g935.gd").floor_mat(g, mats[style], mats[TREAD])
 	if g is MeshInstance3D: (g as MeshInstance3D).set_surface_override_material(0, null)
+	G963.dress(g, Vector3(c.x, top, c.z), mats[TREAD])
 	var is_box := g is MeshInstance3D and (g as MeshInstance3D).mesh is BoxMesh
 	var axis_aligned := g.global_transform.basis.get_euler().length() < 0.01
 	var rect := Rect2()
