@@ -118,24 +118,24 @@ func _scan() -> void:
 	var n3: Array = []; var li3: Array = []
 	if S498.ON:      # spike498: the two searches a slice a frame
 		var w := S498.Walk.new(L, "Node3D")
-		while not w.step():
+		while not w.step(G780.slice()):
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if not is_instance_valid(L): return
 		n3 = w.out
 	else: n3 = L.find_children("*", "Node3D", true, false)
 	for c in n3:
-		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if (H241.busy(G780.budget())) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if is_instance_valid(c) and c.get_script() == ChaosS: _scan_chaos(c)
 	# lamps: every light that isn't a fire's, the sky city's or animated by its own system (checked on a second look)
 	if S498.ON:
 		var w := S498.Walk.new(L, "Light3D")
-		while not w.step():
+		while not w.step(G780.slice()):
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 			if not is_instance_valid(L): return
 		li3 = w.out
 	else: li3 = L.find_children("*", "Light3D", true, false)
 	for l in li3:
-		if (H241.busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+		if (H241.busy(G780.budget())) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 		if not is_instance_valid(l): continue
 		var li := l as Light3D
 		if li is DirectionalLight3D or li.light_energy <= 0.05 or _under_chaos_or_sky(li): continue
@@ -148,6 +148,7 @@ func _scan() -> void:
 			var a := area_at((b as Node3D).position)
 			if a != "": (beds.get_or_add(a, []) as Array).append(b)
 	_h241 = false
+	if G780.early(): _reread = true; poll_t = 1.0; _poll(); G780.done()      # g780: the areas freed before get their end state now, not up to 1 s later
 	if debug:
 		for a in AREAS:
 			print("[liberation] %s fires %d smoke %d columns %d flames %d signs %d luggage %d wrecks %d beds %d" % [a, fires.get(a, []).size(),
@@ -343,10 +344,15 @@ func _apply_lamp(lm: Dictionary) -> void:
 func _process(dt: float) -> void:
 	t += dt
 	if not scanned:
+		if G780.look_now(): scan_t = 0.0      # g780: a Continue looks at once, while the title still covers
 		scan_t -= dt
 		if scan_t <= 0.0 and Engine.get_process_frames() > 30 and Game.level and Game.level.is_inside_tree(): _scan()
 		return
 	if _h241: return
+	if _reread and t > 2.0:      # g780: a lamp still settling when an early look saw it is judged from here, as when the look came at 1.2 s
+		_reread = false
+		for c in lamp_probe: if is_instance_valid(c.l): c.base = (c.l as Light3D).light_energy
+		lamp_probe = lamp_probe.filter(func(c): return c.base > 0.05)
 	if lamp_probe.size() > 0 and t > 3.0: _settle_lamps()
 	poll_t -= dt
 	if poll_t <= 0.0:
@@ -379,6 +385,8 @@ func _poll() -> void:
 				for k in AREAS:
 					if (a == k or a == "all") and not lib.has(k): _liberate(k, false)
 
+const G780 := preload("res://scripts/level/g780/g780.gd")
+var _reread := false
 func _panic_on() -> bool:
 	var panic: Node = L.get_node_or_null("Panic") if L else null
 	return panic != null and (panic as Node3D).visible
