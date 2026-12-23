@@ -8,3 +8,6 @@ static func build(L) -> void:
 		if String(a).begins_with("--a829-all="):
 			var g2: Node = load("res://scripts/level/a829/a829_all.gd").new(); g2.name = "A829All"; L.add_child(g2)
 			return
+		if String(a).begins_with("--a829-cut="):
+			var g3: Node = load("res://scripts/level/a829/a829_cut.gd").new(); g3.name = "A829Cut"; L.add_child(g3)
+			return
