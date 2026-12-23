@@ -387,7 +387,7 @@ static func _fan(pos: Vector3, r: float, top: float, vmax: float, accel: float, 
 		rotor.add_child(bl)
 	var hub := MeshInstance3D.new(); hub.mesh = TK.sphere_mesh(); hub.material_override = TK.mat("brass"); hub.scale = Vector3(0.5, 0.3, 0.5)
 	rotor.add_child(hub)
-	if standable: TK.solid(pos + Vector3(0, 0.2, 0), Vector3(r * 2 + 0.3, 0.4, r * 2 + 0.3))
+	if standable: TK.solid(pos + Vector3(0, 0.2, 0), Vector3(r * 2 + 0.3, 0.4, r * 2 + 0.3)).set_meta(&"step_set", "metal")     # i786: an iron grate
 	# a column of rising air and wind streaks
 	var col := CylinderMesh.new(); col.top_radius = r * 1.05; col.bottom_radius = r * 0.9; col.height = top - pos.y - 0.4
 	col.cap_top = false; col.cap_bottom = false; col.radial_segments = 20

@@ -111,4 +111,4 @@ static func unhook() -> void:
 
 # ------------------------------------------------------------------ hooks in audio_director.gd
 ## loose bits falling after a big landing: not on a lawn or a boardwalk
-static func rubble(set: String) -> bool: return not usable() or not set in ["grass", "wood"]
+static func rubble(set: String) -> bool: return not usable() or not set in ["grass", "wood", "cloth"]
