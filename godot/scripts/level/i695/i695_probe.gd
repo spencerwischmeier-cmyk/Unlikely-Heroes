@@ -9,6 +9,7 @@ const F265 := preload("res://scripts/level/flake265/flake265.gd")
 
 var rows := {}
 var _all := OS.get_cmdline_user_args().has("--i695-each")      # a line for every place
+var _ab786 := OS.get_cmdline_user_args().has("--i786-ab")      # compare i786 off and on instead of i695
 var tab := {}        # where | surface -> [places, right before, right now, spoilt]
 
 func _ready() -> void:
@@ -62,10 +63,14 @@ func _run() -> void:
 					pl.global_position = p + Vector3(0, 0.02, 0)
 					Snd.director.cur_island = _isle(L, k, Vector2(x, z), bx != "")
 					n += 1
-					I695.on = false; var old: String = Snd.director.surface(); var why: String = F.last_why
-					I695.on = true; var now: String = Snd.director.surface()
+					if _ab786: F.I786.on = false
+					else: I695.on = false
+					var old: String = Snd.director.surface(); var why: String = F.last_why
+					if _ab786: F.I786.on = true
+					else: I695.on = true
+					var now: String = Snd.director.surface()
 					var u := d.feet(p); var kd: String = "" if u.is_empty() else String(u.kind)
-					var want: String = "gravel" if kd == "gravel" else String(I695.SET.get(kd, ""))
+					var want: String = "gravel" if kd == "gravel" else ("cloth" if kd == "cloth" and F.I786.usable() else String(I695.SET.get(kd, "")))
 					var place := "a671" if why in ["prop", "garden roof"] else ("lawn" if why.begins_with("cover") else ("floor" if F.slab_at(p) != "" else "rest"))
 					_row(place, kd, want, old, now, u, k, p, h.collider, why)
 				z += step
