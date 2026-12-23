@@ -12,7 +12,7 @@ const Screen := preload("res://scripts/cinema/loading_screen.gd")
 const Device := preload("res://scripts/device.gd")
 const HOLD_MAX := 20.0        # s; what is left then goes on in play (o698)
 const HAND_MAX := 10.0        # s, for the title or the intro's screen to take over
-static var log_on: bool = OS.get_cmdline_user_args().has("--o730-log")
+static var log_on: bool = OS.get_cmdline_user_args().has("--o730-log") or OS.get_cmdline_user_args().has("--o730-test")
 static var _now: Node         # the hold that is running
 static var _through := false  # the kept press on its way
 
