@@ -39,11 +39,11 @@ static func lip(st: SurfaceTool, nose: float) -> SurfaceTool:
 static var _foot: Mesh
 
 ## a turned shoe round the foot of a post of radius r standing at `pos`
-static func foot(TK, pos: Vector3, r: float) -> void:
+static func foot(TK, pos: Vector3, r: float, high := 1.0) -> void:
 	if not ON: return
 	if _foot == null:      # for a post of 8 cm
 		_foot = load("res://scripts/level/look501/look501.gd")._lathe("g811_foot", [0.165, 0.0, 0.17, 0.006, 0.17, 0.022, 0.158, 0.032, 0.128, 0.04, 0.112, 0.056, 0.106, 0.09, 0.112, 0.098, 0.112, 0.112, 0.104, 0.12, 0.078, 0.122], 20)
-	TK.add(_foot, TK.mat("brass"), Transform3D(Basis.from_scale(Vector3.ONE * r / 0.08), pos), false)
+	TK.add(_foot, TK.mat("brass"), Transform3D(Basis.from_scale(Vector3(1, high, 1) * r / 0.08), pos), false)
 
 ## tkit post(): only the free-standing ones (railings, table legs and signposts are shorter)
 static func post(TK, pos: Vector3, h: float, r: float) -> void:
