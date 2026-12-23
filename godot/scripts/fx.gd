@@ -196,14 +196,18 @@ func load_chunk_mat() -> StandardMaterial3D:
 ## material for every ring cost ~25 ms a time on the PC (the mast's broadcast pulse hitched every 3.2 s).
 var _ring_mesh: Mesh
 var _ring_mats := {}
+const G997 := preload("res://scripts/level/g997/g997.gd")
 func ring(pos: Vector3, color: Color, scale := 1.0) -> void:
 	S430.at(pos)   # shake430: where a shake in the same moment came from
 	scale = F399.ring_r(pos, 4.0 * scale) / 4.0   # fix399b: a ground ring stops short of a low lens
 	if _ring_mesh == null:
 		var tm := TorusMesh.new(); tm.inner_radius = 0.9; tm.outer_radius = 1.0; tm.rings = 32; tm.ring_segments = 8
 		_ring_mesh = preload("res://scripts/level/wave513/wave513.gd").mesh(0.3, 0.06) if preload("res://scripts/level/wave513/wave513.gd").ON else tm     # wave513: a low wave
-	var key := color.to_html()
-	var m: StandardMaterial3D = _ring_mats.get(key)
+	var h := G997.height(self, pos) if G997.ON else 0.0     # g997: a ring on a deck stops at the deck's edge
+	var key := color.to_html() + ("" if not G997.ON else " %.2f" % h)
+	var m: Material = _ring_mats.get(key)
+	if m == null and G997.ON and preload("res://scripts/level/wave513/wave513.gd").ON:
+		m = G997.ring(color * 2.0, h, preload("res://scripts/level/wave513/wave513.gd")._streaks()); _ring_mats[key] = m
 	if m == null:
 		m = StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = color * 2.0
