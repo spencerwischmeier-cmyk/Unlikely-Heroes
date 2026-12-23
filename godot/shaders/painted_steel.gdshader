@@ -20,6 +20,7 @@ uniform float bevel = 0.035;            // metres of rounded edge
 uniform float hazard = 0.0;             // 1 = yellow/black diagonal stripes (world space)
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float unit_half = 0.0;          // 0.5 for MultiMeshes of unit boxes scaled per instance (girders, towers)
+uniform float slim = 0.0;                // g967: how much of a bar's half width its worn edges may take (0 = 16 cm on any piece)
 instance uniform vec3 box_half = vec3(0.0);
 // mat82: close-up detail (a finer pass of the pit normal map, fine paint grain and gloss breakup, fades out by ~11 m);
 // areas/y_mat82.gd turns this line into a constant 0.0 on phones / --no-mat82
@@ -78,7 +79,9 @@ void fragment() {
 	}
 	pc *= 0.84 + 0.28 * n1;
 	// ---- chips: eaten in from the edges, broken up by noise; plus small dings on faces
-	float edge_w = 1.0 - smoothstep(0.0, 0.16, edge_d + (n2 - 0.5) * 0.12);
+	float reach = 1.0;
+	if (slim > 0.0 && half_s.x > 0.0) { vec3 o = half_s + abs(lnrm) * 100.0; reach = clamp(min(min(o.x, o.y), o.z) * slim / 0.16, 0.1, 1.0); }
+	float edge_w = 1.0 - smoothstep(0.0, 0.16 * reach, edge_d + (n2 - 0.5) * 0.12 * reach);
 	float chipm = smoothstep(0.45, 0.62, edge_w * chip + (n2 - 0.5) * 0.5 + (n1 - 0.5) * 0.3);
 	chipm = max(chipm, smoothstep(0.88, 0.95, noise(wpos * vec3(17.0, 4.0, 17.0) + 3.0)) * 0.85 * chip);
 	vec3 steel = vec3(0.45, 0.45, 0.47) * (0.7 + 0.4 * n3);

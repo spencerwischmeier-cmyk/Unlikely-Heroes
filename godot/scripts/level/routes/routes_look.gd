@@ -303,6 +303,7 @@ static func _viaduct() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 7070
 	var bm := BoxMesh.new(); bm.size = Vector3(1, 1, 1)
 	var stone: Material = _mat(_stone_named("k_stone_d9c4a4"))
+	preload("res://scripts/level/g967/g967.gd").dress(stone)
 	var mmx: Array = []
 	for e in [[72.4, -1.0], [66.6, 1.0]]:
 		var z0: float = e[0]; var dir: float = e[1]

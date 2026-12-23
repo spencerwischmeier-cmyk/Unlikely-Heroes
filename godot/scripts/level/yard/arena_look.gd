@@ -57,6 +57,7 @@ static func steel_mat(key: String, unit: bool) -> ShaderMaterial:
 	m.set_shader_parameter("paint", p[0]); m.set_shader_parameter("paint_metal", p[1]); m.set_shader_parameter("paint_rough", p[2])
 	m.set_shader_parameter("chip", p[3]); m.set_shader_parameter("rust", p[4]); m.set_shader_parameter("streaks", p[5])
 	m.set_shader_parameter("hazard", p[6])
+	if preload("res://scripts/level/g967/g967.gd").ON: m.set_shader_parameter("slim", 0.4)      # g967: thin bars keep their paint
 	m.set_shader_parameter("unit_half", 0.5 if unit else 0.0)
 	m.set_shader_parameter("pit_nrm", JK._pit_tex())
 	_steel[k] = m
