@@ -42,7 +42,7 @@ func _process(dt: float) -> void:
 	_age += dt
 	if get_tree().paused: return
 	if traffic == null or not is_instance_valid(traffic):
-		traffic = L.find_child("Traffic", true, false) if L and is_instance_valid(L) else null
+		traffic = preload("res://scripts/level/o1051/o1051.gd").named(L, "Traffic") if L and is_instance_valid(L) else null
 	_flybys()
 	_takeoffs()
 	_scan_t -= dt

@@ -51,7 +51,7 @@ func _ready() -> void:
 			_early = F789.ON
 			await _pass(Game.level.find_children("*", "GeometryInstance3D", true, false))
 			if F789.ON: await _again()
-		if at > 1.0 and preload("res://scripts/level/o801/o801.gd").baking: preload("res://scripts/level/o801/o801.gd").write(); get_tree().quit()
+		if at > 1.0 and preload("res://scripts/level/o801/o801.gd").baking: preload("res://scripts/level/o801/o801.gd").write(self); get_tree().quit()
 	if log_on: print("[mat362] done: %s (%d materials looked at)" % [counts, done.size()])
 	while is_inside_tree():
 		await get_tree().create_timer(1.0, false).timeout

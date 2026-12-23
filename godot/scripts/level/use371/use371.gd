@@ -57,7 +57,8 @@ func _ready() -> void:
 
 static func find_crowd(tree: SceneTree) -> Node:
 	var m := tree.root.get_node_or_null("Main")
-	var c: Node = m.find_child("Crowd", true, false) if m else null
+	var c: Node = null
+	if m: c = preload("res://scripts/level/o1051/o1051.gd").named(Game.level, "Crowd") if is_instance_valid(Game.level) and m.is_ancestor_of(Game.level) else m.find_child("Crowd", true, false)      # o1051
 	return c if c and c.get("people") != null else null
 
 # ------------------------------------------------------------------ props (also used by the logger)

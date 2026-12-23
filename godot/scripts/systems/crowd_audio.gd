@@ -52,7 +52,7 @@ func _find_crowd() -> void:
 	find_t -= get_process_delta_time()
 	if find_t > 0.0 or Game.level == null or not is_instance_valid(Game.level): return
 	find_t = minf(2.0 + _misses * 2.0, 10.0); _misses += 1   # back off: a recursive find over the whole level
-	var pn: Node = Game.level.find_child("Crowd", true, false)
+	var pn: Node = preload("res://scripts/level/o1051/o1051.gd").named(Game.level, "Crowd")      # o1051
 	if pn and pn.get("people") != null: crowd = pn; _misses = 0
 
 func _people() -> Array:

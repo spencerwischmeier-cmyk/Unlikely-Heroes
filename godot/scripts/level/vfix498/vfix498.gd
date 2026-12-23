@@ -101,7 +101,7 @@ func _look() -> void:
 	if _life43 == null:
 		_life43 = L.get_node_or_null("Life43")
 		if _life43 and _on("shown"): _life43.child_entered_tree.connect(_made)
-	if _yard == null: _yard = L.find_child("YardLife", true, false)
+	if _yard == null: _yard = preload("res://scripts/level/o1051/o1051.gd").named(L, "YardLife")      # o1051
 
 func _hook(n) -> void:
 	if not is_instance_valid(n) or n.has_meta(&"vfix498"): return
