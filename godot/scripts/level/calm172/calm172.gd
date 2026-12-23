@@ -89,17 +89,23 @@ func _route_dist(p: Vector3) -> Vector2:
 			if d < best.x and absf(p.y - y) < 1.6: best = Vector2(d, y)
 	return best
 
+const O952 := preload("res://scripts/level/o952/o952.gd")
 func _thin() -> void:
+	var turn := O952.new()
 	var loose: Array = []     # { kind, pos, d, ref... }
 	var big: Array = []       # positions of set pieces (for the overlap count)
 	var wrecks: Array = []
-	for k in _L.find_children("Chaos_*", "MultiMeshInstance3D", true, false):
+	for k in (preload("res://scripts/level/boot299/boot299.gd").kept(_L, "chaos").duplicate() if preload("res://scripts/level/o952/o952.gd").ON and preload("res://scripts/level/boot299/boot299.gd").ON else _L.find_children("Chaos_*", "MultiMeshInstance3D", true, false)):      # (the list boot299 keeps)
+		if not is_instance_valid(k): continue
 		var mmi := k as MultiMeshInstance3D
+		if mmi == null: continue
 		var kind := String(mmi.name).trim_prefix("Chaos_")
 		var mm := mmi.multimesh
 		if mm == null or not (kind in LOOSE or kind in BIG or kind == "stall_wreck"): continue
 		var xfs: Array = mmi.get_meta("xfs", [])
 		for i in mini(xfs.size(), mm.instance_count):
+			if not await turn.on(self): return
+			if not is_instance_valid(mmi): break
 			var o: Vector3 = mmi.global_transform * (xfs[i] as Transform3D).origin
 			if (xfs[i] as Transform3D).basis.get_scale().x < 0.01: continue   # already gone
 			var rd := _route_dist(o)
@@ -125,10 +131,13 @@ func _thin() -> void:
 			var rd := _route_dist(o)
 			if rd.x <= NEAR: loose.append({ kind = "pot", pos = o, d = rd.x, sys = r73, item = it })
 	# the toppled stalls in the walking line go whole
-	for w in wrecks: _gone(w)
+	for w in wrecks:
+		_gone(w)
+		if not await turn.on(self): return
 
 	# overlap: other litter within 1 m, or a set piece within 1.8 m
 	for a in loose:
+		if not await turn.on(self): return
 		var ov := 0
 		for b in loose:
 			if a != b and (a.pos as Vector3).distance_to(b.pos) < 1.0: ov += 1
@@ -147,6 +156,7 @@ func _thin() -> void:
 			if lug_removed >= lug_cap: continue
 			lug_removed += 1
 		_gone(a); removed += 1
+		if not await turn.on(self): return
 	if _log: print("[calm172] litter near the route: ", loose.size(), " loose pieces, removed ", removed, " (luggage ", lug_removed, "/", lug_total, "), stalls removed ", wrecks.size())
 
 ## g962 (`--no-g962` = off): the scatter pass lights its small fires on a heap of rubble. The thinning (here and plaza178's,
@@ -161,6 +171,7 @@ func _burning(group: Node, at: Vector3) -> bool:
 ## remove one piece (a chaos instance or a reactive prop)
 func _gone(a: Dictionary) -> void:
 	if a.has("mmi"):
+		if not is_instance_valid(a.mmi): return
 		var mmi: MultiMeshInstance3D = a.mmi
 		var xfs: Array = mmi.get_meta("xfs", [])
 		if G962 and String(mmi.name).begins_with("Chaos_rubble") and _burning(mmi.get_parent(), mmi.global_transform * (xfs[a.i] as Transform3D).origin): return

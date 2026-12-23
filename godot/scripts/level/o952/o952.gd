@@ -3,9 +3,25 @@ extends RefCounted
 ## together (cloud): inter101 looking for the gulls and react167 for the koi, each through every node of the level, and dock180's forklifts
 ## planning their loops round the wrecks (some hundred physics questions). They go on over the next frames now, in o870's shared purse.
 ## The same gulls, the same koi, the same loops; the forklifts drive their old loop until the new one is ready.
+## Then calm172's thinning of the litter (20 to 30 ms), in slices too, and place310 and reach418 (15 to 25 and 8 to 15 ms), which looked the
+## same few areas up by name through the whole level once per pickup: once per area now, in the same tick as before.
 const O870 := preload("res://scripts/level/o870/o870.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o952")
 const SLICE_US := 1500
+var _t0 := Time.get_ticks_usec()
+
+## for a job in slices: goes on in a later frame once a slice is used up; false = `owner` went meanwhile, stop
+func on(owner: Node) -> bool:
+	if not ON or Time.get_ticks_usec() - _t0 < SLICE_US: return true
+	if not await O870.frame(owner): return false
+	_t0 = Time.get_ticks_usec()
+	return true
+
+## `L.find_child(name, true, false)`, remembered in `known`
+static func child(L: Node, name: String, known: Dictionary) -> Node:
+	if not ON: return L.find_child(name, true, false)
+	if not is_instance_valid(known.get(name)): known[name] = L.find_child(name, true, false)
+	return known[name]
 
 ## the Node3Ds under `L` that have a variable `prop`, in tree order, as `L.find_children("*", "Node3D", true, false).filter(func(x): return
 ## prop in x)` gives them. Only a script can add one. null: `owner` or the level went meanwhile.
