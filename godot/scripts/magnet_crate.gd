@@ -37,6 +37,7 @@ func _ready() -> void:
 			if m is StandardMaterial3D and not (m as StandardMaterial3D).emission_enabled:
 				var c := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 				c.emission_enabled = true; c.emission = Color(1, 0.3, 0.2); c.emission_energy_multiplier = 0.0
+				preload("res://scripts/level/g900/g900.gd").crate(c)
 				(mi as MeshInstance3D).set_surface_override_material(s, c); glow_mats.append(c)
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3.ONE * SIZE
 	cs.shape = sh; cs.position.y = SIZE / 2; add_child(cs)

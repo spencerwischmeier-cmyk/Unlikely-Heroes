@@ -42,6 +42,9 @@ var inks: Array = []             # dark line behind each aim line
 var core_mat := StandardMaterial3D.new()
 var ink_mat := StandardMaterial3D.new()
 var line_ink_mat := StandardMaterial3D.new()
+const G900 := preload("res://scripts/level/g900/g900.gd")
+var _core2: ShaderMaterial          # g900: the floor stripe and its dark edge, softer (null = the plain ones above)
+var _ink2: ShaderMaterial
 var last_key := ""               # state + volleys left, to cue each volley once
 var card_a := 1.0
 var cues := 0
@@ -51,8 +54,10 @@ func _ready() -> void:
 	for m in [core_mat, ink_mat, line_ink_mat]:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if G900.ON: line_ink_mat.cull_mode = BaseMaterial3D.CULL_BACK     # g900: no black disc on the end of each aim line
 	ink_mat.render_priority = -1; line_ink_mat.render_priority = -1
 	core_mat.render_priority = 1
+	_core2 = G900.lane(1.0, 1); _ink2 = G900.lane(0.0, -1)
 
 func _mk(mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2.ONE
@@ -63,6 +68,7 @@ func _mk(mat: Material) -> MeshInstance3D:
 func _mk_line() -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
 	cm.top_radius = 0.025; cm.bottom_radius = 0.025; cm.height = 1.0; cm.radial_segments = 6; cm.rings = 1
+	if G900.ON: cm.radial_segments = 12; cm.cap_top = false; cm.cap_bottom = false     # g900
 	mi.mesh = cm; mi.material_override = line_ink_mat; mi.top_level = true; mi.visible = false
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); return mi
@@ -101,8 +107,9 @@ func _lanes(st: String, dead: bool) -> void:
 	core_mat.albedo_color = Color(1, 0.85, 0.5, 0.72) if locked else Color(1, 0.22, 0.12, clampf(0.25 + a, 0.0, 0.85))
 	ink_mat.albedo_color = Color(0.05, 0.03, 0.03, clampf(0.35 + a * 0.6, 0.0, 0.7))
 	line_ink_mat.albedo_color = Color(0.05, 0.03, 0.03, clampf(a * 0.8, 0.0, 0.6))
+	if _core2 != null: _core2.set_shader_parameter("tint", core_mat.albedo_color); _ink2.set_shader_parameter("tint", ink_mat.albedo_color)
 	var fy := pl.global_position.y + 0.04
-	while stripes.size() < lines.size(): stripes.append([_mk(ink_mat), _mk(core_mat)])
+	while stripes.size() < lines.size(): stripes.append([_mk(_ink2 if _ink2 != null else ink_mat), _mk(_core2 if _core2 != null else core_mat)])
 	while inks.size() < lines.size(): inks.append(_mk_line())
 	for i in stripes.size():
 		var on := i < lines.size() and is_instance_valid(lines[i]) and (lines[i] as Node3D).visible
@@ -115,7 +122,7 @@ func _lanes(st: String, dead: bool) -> void:
 		var to := lt.origin + d * 0.5
 		# ink line behind the aim line, a little wider
 		var w := lt.basis.x.length()
-		ik.global_transform = Transform3D(lt.basis.orthonormalized().scaled_local(Vector3(w * 2.4, d.length(), w * 2.4)), lt.origin)
+		ik.global_transform = Transform3D(lt.basis.orthonormalized().scaled_local(Vector3(w * 2.4, d.length() * (0.985 if G900.ON else 1.0), w * 2.4)), lt.origin)
 		ik.visible = true
 		# floor stripe over the last LANE m of the lane and LANE_PAST m past the target
 		var flat := Vector3(to.x - from.x, 0, to.z - from.z)
