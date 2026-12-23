@@ -144,7 +144,7 @@ static func tick(bot: Node, dt: float) -> bool:
 		bot.knocked_t = maxf(bot.knocked_t, 0.5)
 		if bot.global_position.y < bot.ledge_pos.y - 6.0:
 			if bot.combat and bot.nuts > 0:
-				bot.combat.drop_nuts(bot.ledge_pos + Vector3(0, 0.6, 0), bot.nuts); bot.nuts = 0
+				bot.combat.drop_nuts(bot.ledge_pos + Vector3(0, 0.6, 0), preload("res://scripts/level/f888/f888.gd").pay(bot.nuts)); bot.nuts = 0
 			bot.death_mode = "pop"
 			bot.die()
 	return true
