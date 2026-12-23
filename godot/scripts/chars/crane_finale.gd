@@ -570,7 +570,7 @@ class MagnetPost extends Piece:
 		if state != "ready": return false
 		state = "charge"; st = 0.7
 		_target(false)
-		face.material_override = Look.mat("glow:#7fd8ff:7")
+		face.material_override = Look.mat(preload("res://scripts/level/g900/g900.gd").magnet("glow:#7fd8ff:7"))
 		lamp.material_override = Look.mat("glow:#ffd23a:6")
 		ring.material_override = Look.mat("glow:#7fd8ff:4")
 		Snd.at(Snd.alt("hz_magnet_charge", "magnet_hum"), head.global_position, 2, 0.05, 0.2)
