@@ -11,6 +11,7 @@ extends RefCounted
 
 const M := preload("res://scripts/mats.gd")
 const Look501 := preload("res://scripts/level/look501/look501.gd")
+const O834 := preload("res://scripts/level/o834/o834.gd")
 const G503 := preload("res://scripts/level/goods503/goods503.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
@@ -866,7 +867,7 @@ static func _sky_life() -> void:
 ## draw calls). The original nodes stay (their colliders are children) but stop drawing.
 static func _merge_static() -> void:
 	var groups := {}   # Material -> [SurfaceTool, casts_shadow]
-	var root_inv := L.global_transform.affine_inverse()
+	var root_inv := L.global_transform.affine_inverse(); var balls := {}      # o834: the window boxes' leaf balls keep their lighter versions
 	for mi: MeshInstance3D in _made:
 		if not is_instance_valid(mi) or mi.mesh == null or not mi.visible: continue
 		var animated := false
@@ -877,6 +878,7 @@ static func _merge_static() -> void:
 		if animated: continue
 		var m: Material = mi.material_override
 		if m == null: continue
+		if O834.take(mi, m, root_inv * mi.global_transform, balls): mi.mesh = null; continue
 		var gk: Variant = C325.merge_key(mi, m)   # cam325: each shop's awning cloth merges on its own (a camera unit)
 		if not groups.has(gk):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -885,6 +887,7 @@ static func _merge_static() -> void:
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: groups[gk][1] = true
 		mi.mesh = null
 		groups[gk][3].append(mi)
+	O834.put(L, balls)
 	for gk in groups:
 		var m: Material = groups[gk][2]
 		var out := MeshInstance3D.new(); out.name = "PlazaMerged"
