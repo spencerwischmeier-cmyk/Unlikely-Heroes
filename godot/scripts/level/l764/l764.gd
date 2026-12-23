@@ -134,6 +134,7 @@ class Pads extends RefCounted:
 			var top := _touch(Vector3(p.x, floor_y + 2.5, p.z), 0.5, 2.0)
 			if top <= floor_y: break
 			floor_y = top
-		var by := Vector3(0, floor_y + above + ROOM - p.y, 0)
+		# (the decks are full of towers: a ship that comes home moors at a flagpole on a roof, just clear of its tip)
+		var by := Vector3(0, floor_y + above + (0.0 if home and floor_y > p.y - 2.0 else ROOM) - p.y, 0)
 		s.p0 = p + by; s.p1 = (s.p1 as Vector3) + by; s.p2 = (s.p2 as Vector3) + by
 		return clear(traffic, s, home)

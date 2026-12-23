@@ -331,14 +331,17 @@ func _traffic_apply(snap: bool) -> void:
 				_fly_home(i, 1.0 if j < 2 else 0.45)
 		_next_in = _rng.randf_range(20.0, 50.0)
 
-## l764: a way home onto deck `d` that is out of view and clear of every tower; empty when 16 tries found none
+## l764: a way home onto a free deck that is out of view and clear of every tower; empty when 60 tries found none
 var _come_home := false
-func _clear_home(s: Dictionary, d: Array) -> Dictionary:
-	for t in 16:
+func _clear_home(s: Dictionary, used: Dictionary) -> Dictionary:
+	for t in 60:
+		var di := _rng.randi() % TR.DISTRICTS.size()
+		if used.has(di): continue
+		var d: Array = TR.DISTRICTS[di]
 		var a := _rng.randf() * TAU
 		var p0: Vector3 = (d[0] as Vector3) + Vector3(cos(a), 0, sin(a)) * float(d[1]) * 0.45 + Vector3(0, 2, 0)
 		var out := Vector3(p0.x - 30, 0, p0.z + 15).normalized().rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6))
-		var w := { node = s.node, kind = s.kind, len = s.len, u = 0.0, p0 = p0, p1 = p0 + Vector3(0, _rng.randf_range(50, 80), 0),
+		var w := { d = di, node = s.node, kind = s.kind, len = s.len, u = 0.0, p0 = p0, p1 = p0 + Vector3(0, _rng.randf_range(50, 80), 0),
 			p2 = p0 + out * _rng.randf_range(400, 700) + Vector3(0, _rng.randf_range(550, 800), 0) }
 		if not _c452._seen(p0, 900.0) and _c452._pads.stand(_traffic, w, true): return w
 	return {}
@@ -387,9 +390,9 @@ func _fly_home(i: int, u0: float) -> void:
 	var out := Vector3(p0.x - 30, 0, p0.z + 15).normalized().rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6))
 	var way := {}
 	if L764.ON and _c452 and is_instance_valid(_c452) and _c452._pads:
-		way = _clear_home(s, d)
+		way = _clear_home(s, used)
 		if way.is_empty(): s.wait = 5.0; return
-		p0 = way.p0
+		p0 = way.p0; di = way.d
 	var h := { d = di, p0 = p0, p1 = p0 + Vector3(0, _rng.randf_range(50, 80), 0),
 		p2 = p0 + out * _rng.randf_range(400, 700) + Vector3(0, _rng.randf_range(550, 800), 0),
 		dur = _rng.randf_range(28.0, 38.0), u = u0, sit = _rng.randf_range(40.0, 90.0), phase = "in" if u0 < 1.0 else "sit", t = 0.0 }
