@@ -5,6 +5,7 @@ extends RefCounted
 ##   mesh()  chaos.gd mesh_of(): the merged tram car gets one more surface, so every placed car has it
 ##   node()  chaos.gd model() and route_life.gd: a gondola made of separate pieces gets one small mesh for all its windows
 const F := preload("res://scripts/level/front502/front503.gd")
+const G1076 := preload("res://scripts/level/g1076/g1076.gd")
 const PANE := "cx_glass"
 const KIND := 0.33                    # front502.gdshader: a cabin
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-cab514")
@@ -31,6 +32,7 @@ static func mesh(am: ArrayMesh) -> void:
 		var out: Array = F._new()
 		for pane: PackedVector3Array in F._pieces(F._tris(am.surface_get_arrays(i))): _add(out, pane)
 		F._commit(am, out, _material())
+		if G1076.ON: am.surface_set_material(i, G1076.rubber(m))
 		return
 
 static func node(root: Node3D) -> void:
@@ -44,6 +46,7 @@ static func node(root: Node3D) -> void:
 		var xf := mi.transform; var p := mi.get_parent()
 		while p != root and p is Node3D: xf = (p as Node3D).transform * xf; p = p.get_parent()
 		_add(out, xf * F._tris(mi.mesh.surface_get_arrays(0)))
+		if G1076.ON: mi.material_override = G1076.rubber(m)
 	var am := ArrayMesh.new()
 	F._commit(am, out, _material())
 	if am.get_surface_count() == 0: return
