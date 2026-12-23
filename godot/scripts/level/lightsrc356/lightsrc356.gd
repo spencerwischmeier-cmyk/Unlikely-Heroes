@@ -12,6 +12,7 @@ extends Node
 ##  - RECOLOUR: lights whose own bulb glows another colour take the bulb's hue (checked one by one on stills).
 const Device := preload("res://scripts/device.gd")
 const S504 := preload("res://scripts/level/spike504/spike504.gd")   # spike504: the searches and the per-light tests are spread over frames (--no-spike504)
+const O868 := preload("res://scripts/level/o868/o868.gd")
 const MAX_SHADOWS := 14
 const SHADOW_FADE := 18.0
 const FILL_OWNERS := ["Light75Lamps", "Look64", "Look68", "Look52"]
@@ -53,6 +54,7 @@ var _t0 := 0
 ## spike504: once a slice is used up, wait a physics frame (false: `l` is gone, or this node left the tree)
 func _go_on(l) -> bool:
 	if S504.ON and S504.due(_t0):
+		if O868.LOG: O868.lap("lights", _t0)
 		if not await S504.F.frame(self, true): return false
 		_t0 = Time.get_ticks_usec()
 	return is_instance_valid(l) and l.is_inside_tree()
@@ -109,6 +111,7 @@ func _unbury(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 		for ri in range(1, 11):
 			var r := ri * 0.5
 			for k in 16:
+				if O868.ON and not await _go_on(l): break
 				var a := k * TAU / 16.0
 				var c := p + Vector3(cos(a), 0, sin(a)) * r
 				if _box_at(space, c) != null or not _free(space, c): continue
@@ -117,7 +120,8 @@ func _unbury(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 				var c2 := c + Vector3.DOWN * (d - floor_h) if d > floor_h + 0.4 else c
 				if _box_at(space, c2) != null or not _free(space, c2): c2 = c
 				if r < bd: bd = r; best = c2
-			if best != Vector3.INF: break
+			if best != Vector3.INF or not is_instance_valid(l): break
+		if not is_instance_valid(l): continue
 		if best == Vector3.INF:
 			report.append("left %s (%s): no open spot within 5 m" % [l.get_path(), why]); continue
 		report.append("moved %s from %s to %s (%s)" % [str(l.get_path()).right(48), p.snapped(Vector3.ONE * 0.1), best.snapped(Vector3.ONE * 0.1), why])
@@ -140,7 +144,7 @@ func _shadows(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 		if l.shadow_enabled or l.light_energy < 0.3: continue
 		var rng: float = (l as OmniLight3D).omni_range if l is OmniLight3D else (l as SpotLight3D).spot_range
 		if rng < 3.0: continue
-		var lk := leak(space, l, l.global_position, rng)
+		var lk := await _leak(space, l, l.global_position, rng)
 		if lk[0] >= 4: ranked.append([lk[1], l, lk[0]])
 	ranked = ranked.filter(func(r): return is_instance_valid(r[1]))
 	ranked.sort_custom(func(a, b): return a[0] > b[0])
@@ -161,24 +165,39 @@ func _shadows(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 static func leak(space: PhysicsDirectSpaceState3D, l: Light3D, p: Vector3, rng: float) -> Array:
 	var n := 0; var s := 0.0
 	for d: Vector3 in _dirs():
-		if l is SpotLight3D and (-l.global_basis.z).angle_to(d) > deg_to_rad((l as SpotLight3D).spot_angle): continue
-		var q := PhysicsRayQueryParameters3D.create(p, p + d * rng); q.collision_mask = 1
-		var h := space.intersect_ray(q)
-		if h.is_empty(): continue
-		var d1: float = p.distance_to(h.position)
-		if d1 < 0.25: continue
-		if not (h.collider is StaticBody3D) or not _slab(h.collider, h.shape): continue
-		var q2 := PhysicsRayQueryParameters3D.create(h.position + d * 0.06, p + d * rng * 0.75); q2.collision_mask = 1
-		var h2 := space.intersect_ray(q2)
-		if h2.is_empty(): continue
-		var d2: float = p.distance_to(h2.position)
-		if d2 - d1 < 0.5: continue
-		var att := 1.0 - d2 / rng
-		var e := l.light_energy * att * att
-		if e < 0.04: continue
-		if (h2.normal as Vector3).dot(-d) < 0.2: continue
-		n += 1; s += e
+		var e := _leak_dir(space, l, p, rng, d)
+		if e > 0.0: n += 1; s += e
 	return [n, s]
+
+## o868: the same, a few directions a frame
+func _leak(space: PhysicsDirectSpaceState3D, l: Light3D, p: Vector3, rng: float) -> Array:
+	if not O868.ON: return leak(space, l, p, rng)
+	var n := 0; var s := 0.0
+	for d: Vector3 in _dirs():
+		if not await _go_on(l): return [0, 0.0]
+		var e := _leak_dir(space, l, p, rng, d)
+		if e > 0.0: n += 1; s += e
+	return [n, s]
+
+## how strongly the light reaches a lit surface behind a collider in direction d (0 = it doesn't)
+static func _leak_dir(space: PhysicsDirectSpaceState3D, l: Light3D, p: Vector3, rng: float, d: Vector3) -> float:
+	if l is SpotLight3D and (-l.global_basis.z).angle_to(d) > deg_to_rad((l as SpotLight3D).spot_angle): return 0.0
+	var q := PhysicsRayQueryParameters3D.create(p, p + d * rng); q.collision_mask = 1
+	var h := space.intersect_ray(q)
+	if h.is_empty(): return 0.0
+	var d1: float = p.distance_to(h.position)
+	if d1 < 0.25: return 0.0
+	if not (h.collider is StaticBody3D) or not _slab(h.collider, h.shape): return 0.0
+	var q2 := PhysicsRayQueryParameters3D.create(h.position + d * 0.06, p + d * rng * 0.75); q2.collision_mask = 1
+	var h2 := space.intersect_ray(q2)
+	if h2.is_empty(): return 0.0
+	var d2: float = p.distance_to(h2.position)
+	if d2 - d1 < 0.5: return 0.0
+	var att := 1.0 - d2 / rng
+	var e := l.light_energy * att * att
+	if e < 0.04: return 0.0
+	if (h2.normal as Vector3).dot(-d) < 0.2: return 0.0
+	return e
 
 static func _slab(co: Object, shape_i: int) -> bool:
 	if not (co is CollisionObject3D): return false

@@ -18,7 +18,8 @@ const O638 := preload("res://scripts/level/o638/o638.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-spike504")
 static var CHECK := OS.get_cmdline_user_args().has("--spike504-check")
 static var LOG := CHECK or OS.get_cmdline_user_args().has("--spike504-log")
-const SLICE_US := 2000
+const O868 := preload("res://scripts/level/o868/o868.gd")
+static var SLICE_US: int = O868.SLICE_US if O868.ON else 2000
 
 static func due(t0: int) -> bool:
 	return Time.get_ticks_usec() - t0 > SLICE_US
@@ -28,6 +29,7 @@ static func due(t0: int) -> bool:
 ## busy box) comes last. Null when `owner` left the tree (stop, like a false from flake265's waits).
 ## `physics`: go on in physics frames (for passes that ask the physics space).
 static func search(owner: Node, L: Node, classes: Array, physics := false, slice := SLICE_US) -> Variant:
+	if O868.ON: return await O868.search(owner, L, classes, physics, slice)
 	var out: Array = []
 	for c in classes: out.append([])
 	var was: Array = classes.map(func(c): return L.find_children("*", c, true, false)) if CHECK else []     # (what --no-spike504 would have got)
@@ -49,6 +51,7 @@ static func search(owner: Node, L: Node, classes: Array, physics := false, slice
 		tree.node_removed.disconnect(out_of_tree)
 	tree.node_added.disconnect(seen)
 	if not done: return null
+	var tl := Time.get_ticks_usec()
 	late = late.filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and L.is_ancestor_of(n))
 	var ids := {}
 	for n in late: ids[n.get_instance_id()] = n     # (once each; the walk may have met it too)
@@ -59,6 +62,7 @@ static func search(owner: Node, L: Node, classes: Array, physics := false, slice
 				if at >= 0: out[i].remove_at(at)
 		else: out[i] = out[i].filter(func(n): return is_instance_valid(n) and n.is_inside_tree() and not ids.has(n.get_instance_id()))
 		for id in ids: if ids[id].is_class(classes[i]): out[i].append(ids[id])
+	if O868.LOG: O868.lap("end %s (late %d, left %s)" % [_name(owner), ids.size(), left[0]] if Time.get_ticks_usec() - tl > 2000 else "end " + _name(owner), tl)
 	if CHECK:
 		for i in classes.size():
 			same(owner, String(classes[i]), out[i], L.find_children("*", classes[i], true, false), ids.size())
@@ -77,6 +81,7 @@ static func _tidy(owner: Node, out: Array, physics: bool, slice: int) -> bool:
 			if is_instance_valid(n) and n.is_inside_tree(): keep.append(n)
 			k += 1
 			if k % 256 == 0 and Time.get_ticks_usec() - t0 > slice:
+				if O868.LOG: O868.lap("tidy " + _name(owner), t0)
 				if not await F.frame(owner, physics): return false
 				t0 = Time.get_ticks_usec()
 		out[i] = keep
@@ -94,6 +99,7 @@ static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: boo
 			for i in classes.size(): out[i].append_array(b.find_children("*", classes[i], true, false))
 			if Time.get_ticks_usec() - t0 > slice:
 				worst = maxi(worst, Time.get_ticks_usec() - t0)
+				if O868.LOG: O868.lap("walk " + _name(owner), t0)
 				if not await F.frame(owner, physics): return false
 				if not is_instance_valid(L): return false
 				frames += 1; t0 = Time.get_ticks_usec()

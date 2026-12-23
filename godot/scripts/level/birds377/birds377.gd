@@ -107,7 +107,13 @@ func _notification(what: int) -> void:
 # ---------------------------------------------------------------- taking the birds over
 func _adopt() -> void:
 	var L := get_parent()
+	var t0 := Time.get_ticks_usec()
 	for v in SRC.collect(L, _names if S498.ON else null):
+		if O868.ON and Time.get_ticks_usec() - t0 > O868.SLICE_US:      # o868: a few birds a frame
+			if O868.LOG: O868.lap("birds adopt", t0)
+			if not await F265.frame(self): return
+			t0 = Time.get_ticks_usec()
+		if not is_instance_valid(v.n): continue
 		var n: Node3D = v.n
 		var id := n.get_instance_id()
 		if _seen.has(id): continue
@@ -137,14 +143,14 @@ func _adopt() -> void:
 				if i1 != null and is_instance_valid(i1): (i1._gulls as Array).erase(d)
 			"Pigeons":
 				if d.away: continue
-				var pz := SRC.node(L, "PlazaLife")
+				var pz: Node = _names.get("PlazaLife") if O868.ON and S498.ON else SRC.node(L, "PlazaLife")
 				if pz: (pz.pigeons as Array).erase(d)
 				B513.stand(n, SOLID)      # (they hung 10 cm over the paving)
 				b.home = n.global_position; b.fwd = 1.0; b.hide_w = true
 				_pigeon_wings(b)
 			"SkyPolish":
 				if float(d.t) >= 0.0: continue
-				var sk := SRC.node(L, "SkyPolish")
+				var sk: Node = _names.get("SkyPolish") if O868.ON and S498.ON else SRC.node(L, "SkyPolish")
 				if sk: (sk._birds as Array).erase(d)
 				b.home = n.global_position; b.fwd = 1.0; b.rest_z = -1.3; b.small = false
 			_: continue
@@ -154,6 +160,7 @@ func _adopt() -> void:
 	if I101.inst != null and is_instance_valid(I101.inst):
 		for b in birds:
 			if b.sys == "Life163": (I101.inst._gulls as Array).erase(b.d)
+	if O868.LOG: O868.lap("birds adopt", t0)
 
 func _init_bird(b: Dictionary) -> void:
 	var n: Node3D = b.n
@@ -227,7 +234,22 @@ func _area(p: Vector3) -> String:
 
 # ---------------------------------------------------------------- per frame
 var _name_i := -1
+const O868 := preload("res://scripts/level/o868/o868.gd")
+const F265 := preload("res://scripts/level/flake265/flake265.gd")
 var _names := {}
+## o868: the systems looked up a little a frame (one found before is kept), then the birds taken over
+var _looking := false
+func _look_up() -> void:
+	if _looking: return
+	_looking = true
+	for nm in SRC.NAMES:
+		var had = _names.get(nm)
+		if had != null and is_instance_valid(had) and had.is_inside_tree(): continue
+		_names[nm] = await O868.node(self, get_parent(), nm)
+		if not is_inside_tree(): return
+	await _adopt()
+	_looking = false
+
 func _process(dt: float) -> void:
 	var pl: Node3D = Game.player
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return
@@ -240,10 +262,13 @@ func _process(dt: float) -> void:
 			return
 		_built = true; _add_new()
 	_adopt_t -= dt
-	if _adopt_t <= 0.0 and t < 150.0: _adopt_t = 3.0; _name_i = 0; _names = {}; if not S498.ON: _adopt()
+	if _adopt_t <= 0.0 and t < 150.0 and O868.ON and S498.ON: _adopt_t = 3.0; _look_up()
+	elif _adopt_t <= 0.0 and t < 150.0: _adopt_t = 3.0; _name_i = 0; _names = {}; if not S498.ON: _adopt()
 	if S498.ON and _name_i >= 0:      # spike498: the systems looked up one a frame, then the birds taken over
+		var t0 := Time.get_ticks_usec()
 		if _name_i < SRC.NAMES.size(): _names[SRC.NAMES[_name_i]] = SRC.node(get_parent(), SRC.NAMES[_name_i]); _name_i += 1
 		else: _name_i = -1; _adopt()
+		if O868.LOG: O868.lap("birds", t0)
 	var pp := pl.global_position
 	_sw_t -= dt
 	if _sw_t <= 0.0: _sw_t = 2.0; _watch_switches()
