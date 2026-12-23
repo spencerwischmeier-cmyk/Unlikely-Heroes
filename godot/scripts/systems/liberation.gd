@@ -316,7 +316,7 @@ func _reopen_stall(a: String, w: Array, live: bool) -> void:
 	var n: Node3D = (_stall_scenes[path] as PackedScene).instantiate()
 	L.add_child(n)
 	n.global_position = xf.origin
-	n.rotation.y = xf.basis.get_euler().y
+	n.rotation.y = G780.facing(xf)
 	ChaosS._fit(n, 2.6)
 	for mi in n.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).visibility_range_end = 120.0

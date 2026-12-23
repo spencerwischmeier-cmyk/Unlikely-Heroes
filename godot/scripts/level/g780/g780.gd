@@ -8,6 +8,7 @@ extends RefCounted
 ## `--no-g780` = as before.
 static var ON := not OS.get_cmdline_user_args().has("--no-g780")
 const F757 := preload("res://scripts/level/f757/f757.gd")
+const Calm := preload("res://scripts/level/calm172/calm172.gd")
 const MIN_TICKS := 3
 const SLICE_US := 12000         # a frame's share of the search while the title covers (spike498's usual slice otherwise)
 
@@ -32,3 +33,11 @@ static func waiting() -> bool: return _wait
 static func done() -> void: _wait = false
 static func slice() -> int: return SLICE_US if _wait else preload("res://scripts/level/spike498/spike498.gd").SLICE_US
 static func budget() -> float: return SLICE_US / 1000.0 if _wait else preload("res://scripts/level/hitch241/hitch241.gd").BUDGET_MS
+
+## the way a stall faces that is set up where the wreck at xf lay. calm172 clears the wrecks in the walking line a moment later (its
+## record of them loses the facing, so those stalls have always stood square, live and restored): the early look keeps them so
+static func facing(xf: Transform3D) -> float:
+	if _wait and Game.level:
+		for c in Game.level.get_children():
+			if c.get_script() == Calm and c._litter_on and not c._done and c._route_dist(xf.origin).x <= Calm.WRECK_LINE: return 0.0
+	return xf.basis.get_euler().y
