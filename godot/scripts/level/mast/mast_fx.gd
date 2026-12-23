@@ -312,7 +312,11 @@ func _gust_test(dt: float) -> void:
 		gust_test_t = 0.0; p.global_position = to_global(Vector3(26.0, 12.9, -29.9)); p.respawn_pos = p.global_position
 	gust_test_t += dt
 	if fmod(gust_test_t, 0.5) < dt: print("[gust] t=%.1f amount=%.2f pos=%s" % [gust_test_t, gust_named("c1").get("amount", 0.0), p.global_position])
-	if gust_test_t > 9.0: get_tree().quit()
+	if gust_test_t > 9.0 and gust_testing:      # t859: a verdict: the gust shoves him along, but not off the catwalk
+		gust_testing = false
+		var d := p.global_position - to_global(Vector3(26.0, 12.9, -29.9)); var push := Vector2(d.x, d.z).length()
+		var ok := push > 0.3 and push < 4.0 and absf(d.y) < 1.0
+		print("[gust] %s: shoved %.1f m, %.1f m lower" % ["ALL PASS" if ok else "FAILED", push, -d.y]); get_tree().quit(0 if ok else 1)
 
 func _physics_process(dt: float) -> void:
 	t += dt

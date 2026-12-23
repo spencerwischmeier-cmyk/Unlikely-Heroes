@@ -86,11 +86,22 @@ func _init(owner_: Node) -> void:
 	_ball.radius = R
 	_sq.shape = _ball; _sq.collision_mask = 1
 	_rq.collision_mask = 1
-	Game.player_hurt.connect(func(_h): react("flinch"))
-	Game.collectible_found.connect(func(_k, id): react(preload("res://scripts/level/finds497/finds497.gd").body(id, "spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop")); _find_t = t)   # dodger199: a quick second find gets a hop
-	Game.boss_defeated.connect(func(_n): react("cheer"))
-	Game.boss_started.connect(func(_n): _hide_from_big())
-	Game.combat_event.connect(_on_event)
+	_listen(Game.player_hurt, func(_h): react("flinch"))
+	_listen(Game.collectible_found, func(_k, id): react(preload("res://scripts/level/finds497/finds497.gd").body(id, "spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop")); _find_t = t)   # dodger199: a quick second find gets a hop
+	_listen(Game.boss_defeated, func(_n): react("cheer"))
+	_listen(Game.boss_started, func(_n): _hide_from_big())
+	_listen(Game.combat_event, _on_event)
+	if not OS.get_cmdline_user_args().has("--no-t859"): owner_.tree_exiting.connect(_let_go)
+
+## t859: Game outlives the scene. After a restart the old Dodger's helper still heard every shot and failed on its freed owner,
+## one more of them with each restart: it lets go when he leaves.
+var _heard: Array = []           # [signal, callable]
+func _listen(s: Signal, c: Callable) -> void:
+	s.connect(c); _heard.append([s, c])
+
+func _let_go() -> void:
+	for h in _heard: if (h[0] as Signal).is_connected(h[1]): (h[0] as Signal).disconnect(h[1])
+	_heard.clear()
 
 func _on_event(kind: String, at: Vector3) -> void:
 	if kind == "chief_seen": hide(at, 2.4)

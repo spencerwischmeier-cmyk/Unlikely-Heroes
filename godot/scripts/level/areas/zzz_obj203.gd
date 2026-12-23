@@ -19,6 +19,6 @@ static func build(L) -> void:
 		# the boss's goal once the fight is on: the Crane Bot (the travel objective stays as it was; the yard still hides what is in it)
 		var y := _zone(L, "yard")
 		if not y.is_empty() and not y.has("objective_here"): y.objective_here = "Take down the Crane Bot"
-	if OS.get_cmdline_user_args().has("--obj203-log"):
+	if OS.get_cmdline_user_args().has("--obj203-log") or OS.get_cmdline_user_args().has("--obj203-test"):
 		var d: Node = load("res://scripts/level/obj203/obj203_log.gd").new(); d.name = "Obj203Log"
 		L.add_child(d)
