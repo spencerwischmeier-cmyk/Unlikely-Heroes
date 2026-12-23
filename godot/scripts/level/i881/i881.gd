@@ -80,3 +80,9 @@ static func read(frame: int) -> void:
 	if f.size() < 3: return
 	var o := { tm = TriangleMesh.new(), ok = false }
 	_job = [WorkerThreadPool.add_task(func(): o.ok = o.tm.create_from_faces(f)), k[0], o]
+	var root := (Engine.get_main_loop() as SceneTree).root; var end := Callable(load("res://scripts/level/i881/i881.gd"), "_end")
+	if preload("res://scripts/level/o1016/o1016.gd").ON and not root.tree_exited.is_connected(end): root.tree_exited.connect(end)
+
+## o1016: the game closes: a job nobody comes back for is freed by the engine after GDScript itself is gone, and it crashes there
+static func _end() -> void:
+	if not _job.is_empty(): WorkerThreadPool.wait_for_task_completion(_job[0]); _job = []
