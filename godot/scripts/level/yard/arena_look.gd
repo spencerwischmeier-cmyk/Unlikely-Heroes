@@ -58,6 +58,7 @@ static func steel_mat(key: String, unit: bool) -> ShaderMaterial:
 	m.set_shader_parameter("chip", p[3]); m.set_shader_parameter("rust", p[4]); m.set_shader_parameter("streaks", p[5])
 	m.set_shader_parameter("hazard", p[6])
 	m.set_shader_parameter("unit_half", 0.5 if unit else 0.0)
+	if preload("res://scripts/level/g812/g812.gd").on(): m.set_shader_parameter("g812", 1.0)
 	m.set_shader_parameter("pit_nrm", JK._pit_tex())
 	_steel[k] = m
 	return m

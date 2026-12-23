@@ -19,6 +19,7 @@ uniform float streaks = 0.7;
 uniform float bevel = 0.035;            // metres of rounded edge
 uniform float hazard = 0.0;             // 1 = yellow/black diagonal stripes (world space)
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float g812 = 0.0;               // 1 = the worn edge is as wide as the piece allows (g812.gd)
 uniform float unit_half = 0.0;          // 0.5 for MultiMeshes of unit boxes scaled per instance (girders, towers)
 instance uniform vec3 box_half = vec3(0.0);
 // mat82: close-up detail (a finer pass of the pit normal map, fine paint grain and gloss breakup, fades out by ~11 m);
@@ -78,7 +79,12 @@ void fragment() {
 	}
 	pc *= 0.84 + 0.28 * n1;
 	// ---- chips: eaten in from the edges, broken up by noise; plus small dings on faces
-	float edge_w = 1.0 - smoothstep(0.0, 0.16, edge_d + (n2 - 0.5) * 0.12);
+	float fit = 1.0;
+	if (g812 > 0.5 && half_s.x > 0.0) {
+		vec3 hf = half_s + abs(lnrm) * 100.0;                                     // this face's two half sizes
+		fit = clamp(min(min(hf.x, hf.y), hf.z) / 0.45, 0.3, 1.0);
+	}
+	float edge_w = 1.0 - smoothstep(0.0, 0.16, edge_d / fit + (n2 - 0.5) * 0.12);
 	float chipm = smoothstep(0.45, 0.62, edge_w * chip + (n2 - 0.5) * 0.5 + (n1 - 0.5) * 0.3);
 	chipm = max(chipm, smoothstep(0.88, 0.95, noise(wpos * vec3(17.0, 4.0, 17.0) + 3.0)) * 0.85 * chip);
 	vec3 steel = vec3(0.45, 0.45, 0.47) * (0.7 + 0.4 * n3);
@@ -115,6 +121,7 @@ void fragment() {
 	}
 	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = 0.25 + rr * 1.2 + chipm * 0.5;
+	NORMAL_MAP_DEPTH *= mix(0.4, 1.0, smoothstep(0.3, 1.0, fit));      // g812: no fist-sized dents on a thin post
 	if (half_s.x > 0.0) {
 		vec3 vb = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bend, 0.0)).xyz + vec3(1e-5));
 		NORMAL = normalize(NORMAL + vb * length(bend) * 0.9);
