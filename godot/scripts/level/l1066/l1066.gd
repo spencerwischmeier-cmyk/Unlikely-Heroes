@@ -5,7 +5,7 @@ extends RefCounted
 ## a minute of walking. In fights, on swings and on rails dodger497 already carries him round; this is the same for calm play:
 ##   turn   the part of a turn that is faster than SLOW carries him round Vesk with it. Slow turns still leave him his easy float.
 ##   edge   carried round while he trails Vesk on a run, he would sit just outside the picture: near its edge he makes for his spot quicker.
-##   slip   when he is over Vesk in the picture all the same, he slides off sideways, the way he is already leaning.
+##   slip   when he is over Vesk in the picture all the same, he slides off sideways, to the side his spot is on.
 ## All three are only a push on his move for this frame: dodger_life's and fix354's checks still keep him out of everything.
 const SLOW := deg_to_rad(50.0)   # rad/s
 const TURN := 0.8                # share of what is over SLOW
@@ -31,7 +31,7 @@ static func step(life: RefCounted, p: Vector3, head: Vector3, goal: Vector3, dt:
 	var rel := p - head
 	if rel.length() > 3.5: return Vector3.ZERO
 	var turn := signf(dy) * maxf(absf(dy) - SLOW * dt, 0.0) * TURN * calm
-	return (rel.rotated(Vector3.UP, turn) - rel + (_slip(cam, p, head) + _edge(cam, p, goal)) * calm * dt).limit_length(MAX * dt)
+	return (rel.rotated(Vector3.UP, turn) - rel + (_slip(cam, p, head, goal) + _edge(cam, p, goal)) * calm * dt).limit_length(MAX * dt)
 
 ## past the edge of the picture (carried round while he trails Vesk on a run, he would stay there): on to his spot quicker
 static func _edge(cam: Camera3D, p: Vector3, goal: Vector3) -> Vector3:
@@ -40,7 +40,7 @@ static func _edge(cam: Camera3D, p: Vector3, goal: Vector3) -> Vector3:
 	var k := 1.0 if half < 0.2 else clampf((absf(l.x) / half - 0.75) / 0.25, 0.0, 1.0)
 	return (goal - p).limit_length(1.0) * EDGE * k
 
-static func _slip(cam: Camera3D, p: Vector3, head: Vector3) -> Vector3:
+static func _slip(cam: Camera3D, p: Vector3, head: Vector3, goal: Vector3) -> Vector3:
 	var c := cam.global_position
 	var out := Vector3.ZERO
 	for low: float in [0.0, 0.65]:                                  # his head, his chest
@@ -52,6 +52,6 @@ static func _slip(cam: Camera3D, p: Vector3, head: Vector3) -> Vector3:
 		var off := p - (c + s * u)
 		var k := 1.0 - off.length() / WIDE
 		if k <= 0.0: continue
-		var side := cam.global_basis.x * signf(off.dot(cam.global_basis.x) + 0.0001)     # sideways, not up or down across his face
+		var side := cam.global_basis.x * signf((goal - (c + s * u)).dot(cam.global_basis.x) + 0.0001)     # sideways, not up or down across his face
 		out = side * SLIP * minf(k * 2.5, 1.0)
 	return out
