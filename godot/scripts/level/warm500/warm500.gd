@@ -68,6 +68,7 @@ var _args := OS.get_cmdline_user_args()
 var _bat: Node              # zzz_batcher
 var _todo: Array = []       # [material, mesh]
 var _found := 0
+var _turn                   # o698's walk (f821: o730's loading screen asks if it is still looking)
 var _seen := {}
 var _tins := {}             # the containers' plain paints
 var _keys := {}             # material id -> its look
@@ -136,6 +137,7 @@ func _run() -> void:
 		for x in g661.looks(L, pop != null): _want(x[0], x[1], layout(x[1], 0))
 		g661.free()
 	var turn = O698.new(self) if _o631 != null and O698.ON else null
+	_turn = turn
 	if turn != null:
 		if DisplayServer.get_name() == "headless" and _sim < 0: await turn.look(pop)
 		else: turn.look(pop)      # (goes on while the first looks are drawn)

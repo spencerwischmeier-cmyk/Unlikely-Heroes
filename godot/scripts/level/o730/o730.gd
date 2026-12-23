@@ -13,6 +13,10 @@ const Device := preload("res://scripts/device.gd")
 const HOLD_MAX := 20.0        # s; what is left then goes on in play (o698)
 const HAND_MAX := 10.0        # s, for the title or the intro's screen to take over
 static var log_on: bool = OS.get_cmdline_user_args().has("--o730-log") or OS.get_cmdline_user_args().has("--o730-test")
+## f821 (`--no-f821` = off): pressed right as the title shows, the list is still empty, and an empty list read as "all done": the bulbs
+## filled at once and then stood still for the whole wait. Now they go by what is drawn, out of about LOOKS while warm500 is still looking.
+static var F821: bool = not OS.get_cmdline_user_args().has("--no-f821")
+const LOOKS := 420            # what a full warm-up comes to; only the pace of the bulbs hangs on it
 static var _now: Node         # the hold that is running
 static var _through := false  # the kept press on its way
 
@@ -47,6 +51,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_run()
 
+## f821: how far warm500 is, 0..1
+func _done() -> float:
+	var looking: bool = W._found == 0 or W._turn != null and W._turn.busy
+	var all: int = maxi(W._found, LOOKS - (W._held.size() - W._found)) if looking else W._found      # (after a reload the looks of this session are left out)
+	return float(W._found - W._todo.size()) / maxi(1, all)
+
 ## nothing on the title can be pressed meanwhile
 func _input(e: InputEvent) -> void:
 	if not e is InputEventMouseMotion: get_viewport().set_input_as_handled()
@@ -62,7 +72,7 @@ func _run() -> void:
 	while is_instance_valid(W) and not W.is_queued_for_deletion() and Time.get_ticks_msec() - t0 < int(HOLD_MAX * 1000.0):
 		var left: int = W._todo.size()
 		most = maxi(most, left)
-		got = maxf(got, 1.0 - float(left) / most)       # (the list still grows at first: the bulbs never go back)
+		got = maxf(got, _done() if F821 else 1.0 - float(left) / most)       # (the list still grows at first: the bulbs never go back)
 		screen.progress = got * (0.95 if cont else 0.3)      # (New Game: the intro's own loading fills the rest)
 		await tree.process_frame
 		if not is_instance_valid(M) or not M.is_inside_tree(): queue_free(); return
