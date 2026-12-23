@@ -23,17 +23,19 @@ extends Node
 ##    game closed while writing it) falls back to the last good copy: on desktop the save is written to a side file
 ##    first and then swapped in (the web build writes as before, its storage sync works per file).
 const S495 := preload("res://scripts/level/save495/save495.gd")   # save495: gaps found later (its own file, `--no-save495`)
+const F888 := preload("res://scripts/level/f888/f888.gd")   # f888: a fight's pay that was spent before a quit isn't paid again
 const CUTS := ["shift", "broadcast", "outro"]
 
 static var _earned := 0          # sprockets the running story fight has paid so far
 static var _last := -1
 static var _fight := false
+static var _zone := -1           # the running fight's zone
 
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-save207")
 
 func _ready() -> void:
-	_earned = 0; _last = -1; _fight = false
+	_earned = 0; _last = -1; _fight = false; F888.reset()
 	if not on(): set_physics_process(false); return
 	Game.nuts_changed.connect(_on_nuts)
 	Game.cutscene_started.connect(_on_cut_started)
@@ -44,7 +46,9 @@ func _physics_process(_dt: float) -> void:
 	var now: bool = st != null and st.active and st.index >= 0 and st.index < st.zones.size() and not Game.is_complete(st.zones[st.index].id)
 	if now != _fight:
 		_fight = now; _earned = 0; _last = Game.nuts()
-		if now: S495.fight_began()
+		if now: S495.fight_began(); F888.fight_began()
+		else: F888.fight_over(st != null and _zone >= 0 and _zone < st.zones.size() and Game.is_complete(st.zones[_zone].id))
+		_zone = st.index if now else -1
 
 func _on_nuts(v: int) -> void:
 	if _fight and _last >= 0 and v > _last: _earned += v - _last
@@ -68,8 +72,11 @@ static func payload(data: Dictionary) -> Dictionary:
 	elif _fight: n -= mini(_earned, n)
 	elif Game.combat and "pickups" in Game.combat:
 		for p in Game.combat.pickups: if p.get("kind", "") == "nut": n += 10
-	if n == int(data.get("nuts", 0)): return data
+	var owed := F888.to_save(_fight)
+	if n == int(data.get("nuts", 0)) and owed == int(data.get(F888.KEY, 0)): return data
 	var d := data.duplicate(); d["nuts"] = n
+	if owed > 0: d[F888.KEY] = owed
+	else: d.erase(F888.KEY)
 	return d
 
 static func write(path: String, data: Dictionary) -> void:
@@ -130,6 +137,7 @@ static func mend(d: Dictionary) -> Dictionary:
 			if id == "cams_hit":
 				if not (sj[id] is Array): sj.erase(id)
 			elif not (sj[id] is Dictionary): sj.erase(id)
+	F888.mend(d)
 	preload("res://scripts/level/save497/save497.gd").mend(d)     # save497: the keys added since 12-21
 	preload("res://scripts/level/prog288/prog288.gd").mend(d)     # prog288: old vault nibs join the spendable ones
 	return d

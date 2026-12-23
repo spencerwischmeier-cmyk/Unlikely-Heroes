@@ -488,7 +488,7 @@ func _return_blast(hit: Node3D) -> void:
 			var dmg := 8.0 if b.is_in_group("boss") else 3.0
 			b.damage(dmg, c, (b.center() - c).normalized())
 			if combat and not b.is_in_group("crate"): combat.damage_number(b.center(), dmg, b.dead)
-	if combat: combat.drop_nuts(c, nuts)
+	if combat: combat.drop_nuts(c, preload("res://scripts/level/f888/f888.gd").pay(nuts))
 	Game.bot_killed.emit(self, c, kind())
 	_burst()
 	FX.shake(0.9)

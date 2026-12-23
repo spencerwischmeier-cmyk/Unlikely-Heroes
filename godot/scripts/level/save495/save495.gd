@@ -23,6 +23,7 @@ const PAYS := {
 	"pylon:phone": 8, "pylon:perch": 10, "yard:clock": 10, "yard:unit42": 12, "yard:suggest": 10,
 	"event78:fruit": 2, "event78:valve": 1, "event78:bell": 1, "event78:lamps": 2, "event78:kite": 2, "event78:lift": 2, "event78:pinwheel": 1,
 }
+const F888 := preload("res://scripts/level/f888/f888.gd")     # f888: pay that is spent already
 const CACHE := 14
 const MAST := 1
 const CAM := 2
@@ -80,8 +81,8 @@ static func wallet(n: int, earned: int, fight: bool) -> int:
 	var st: Node = Game.story
 	var live: bool = fight and st != null and st.active and st.index >= 0 and st.index < st.zones.size() and not Game.is_complete(st.zones[st.index].id)
 	note_laid()
-	if not live: return n + air()
-	return maxi(0, n - earned + _air0 + maxi(0, once_total(Game.data) - _paid0))
+	if not live: F888.no_fight(); return n + air()
+	return F888.wallet(n - earned + _air0 + maxi(0, once_total(Game.data) - _paid0))
 
 # ---------------------------------------------------------------- laid sprockets
 ## the level is built: list what is laid out, by where it was built (sway301 / place310 nudge a few later on)

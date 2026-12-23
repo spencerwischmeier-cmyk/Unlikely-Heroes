@@ -293,7 +293,7 @@ func die(self_destruct := false) -> void:
 	D407.on_die(self)     # death407: fuse ring/glow off, the eyes go out
 	var c := center()
 	if not self_destruct and combat:
-		combat.drop_nuts(c, nuts)
+		combat.drop_nuts(c, preload("res://scripts/level/f888/f888.gd").pay(nuts))
 		if randf() < 0.15 * _G38Curve.cells(): combat.drop_cell(c + Vector3(0, 0.3, 0))   # gentle38: per-zone repair cells
 	died.emit(self)
 	if self_destruct: set_meta(&"self_destruct", true)     # rate305: Dodger doesn't count a self-destruct / clean-up as Vesk's kill
