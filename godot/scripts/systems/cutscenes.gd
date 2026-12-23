@@ -117,6 +117,12 @@ var poster_a := 0.0
 var next_a := 0.0
 var hint_a := 0.0
 var skip_hold := 0.0
+## f788 (`--no-f788`): a skip always ends the scene in black and fades the game in from there. The scene's own fades are played
+## through as it is skipped, so most scenes came back with a hard cut and a camera sweep across the level; and a skip in the
+## last quarter second darkened the picture again over the running game and left `seek` set.
+var f788 := not OS.get_cmdline_user_args().has("--no-f788")
+var skip_fade: Tween
+var ending := false      # the scene is over and the game is coming back: too late to skip
 var i37 := not OS.get_cmdline_user_args().has("--no-intro37")
 var hint_keep := 0.0     # intro37: seconds the skip prompt stays fully lit
 
@@ -385,7 +391,7 @@ func _skip_input(dt: float) -> void:
 	if skip_hint and not preload("res://scripts/device.gd").touch():
 		var Pad := preload("res://scripts/pad.gd")
 		skip_hint.text = ("HOLD  %s  TO SKIP" % Pad.text("jump")) if Pad.using else "HOLD  JUMP / ESC / CLICK  TO SKIP"
-	if skipping or ct < 0.5: return
+	if skipping or ct < 0.5 or f788 and (ending or rehearsing): return
 	var held := Input.is_action_pressed("jump") or Input.is_action_pressed("pause") or Input.is_action_pressed("ui_accept") \
 		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if held:
@@ -470,13 +476,13 @@ func _skip() -> void:
 	Snd.voice_queue.clear()
 	if Snd.voice_player: S340.cut_voice(0.2)   # seams340: fades with the skip, not cut dead
 	sub.modulate.a = 0.0
-	var t := create_tween(); t.tween_property(self, "fade", 1.0, 0.25)
-	await t.finished
+	skip_fade = create_tween(); skip_fade.tween_property(self, "fade", 1.0, 0.25)
+	await skip_fade.finished   # (never comes if the scene ends first: _finish stops the tween)
 	seek = 1e6
 
 # ---------------------------------------------------------------- start / end
 func _run(id: String) -> void:
-	playing = id; ct = 0.0; skipping = false; tracks.clear(); skip_hold = 0.0; hint_a = 0.0
+	playing = id; ct = 0.0; skipping = false; ending = false; tracks.clear(); skip_hold = 0.0; hint_a = 0.0
 	var touch: bool = preload("res://scripts/device.gd").touch()
 	if skip_hint: skip_hint.text = "HOLD THE SCREEN TO SKIP" if touch else "HOLD  JUMP / ESC / CLICK  TO SKIP"
 	if i37 and skip_hint:
@@ -594,6 +600,13 @@ func _make_attrs() -> CameraAttributesPractical:
 
 func _finish(id: String) -> void:
 	var was_skip := skipping
+	ending = true
+	if f788 and was_skip:
+		if skip_fade and skip_fade.is_running():     # the scene ran out while the skip was still going dark
+			skip_fade.kill()
+			while fade < 1.0:
+				fade = move_toward(fade, 1.0, get_process_delta_time() * 4.0); _apply(0.0); await _nf()
+		fade = 1.0; _apply(0.0)
 	print("[cutscene] %s finished at t=%.1f%s" % [id, ct, " (skipped)" if was_skip else ""])
 	if stage and not was_skip and seek <= 0.0 and fade < 0.99:
 		# a set ends on a dip to black, so the level comes back unseen
@@ -641,8 +654,9 @@ func _finish(id: String) -> void:
 		t += dt
 		var u := smoothstep(0.0, 1.0, t / dur)
 		if game_cam:
-			oc.global_transform = from.interpolate_with(game_cam.global_transform, u)
-			oc.fov = lerpf(from_fov, game_cam.fov, u)
+			var cu := 1.0 if f788 and was_skip else u     # f788: out of the dark straight into the player's own view
+			oc.global_transform = from.interpolate_with(game_cam.global_transform, cu)
+			oc.fov = lerpf(from_fov, game_cam.fov, cu)
 		if oa: oa.dof_blur_amount = 0.11 * from_dof * (1.0 - u)
 		fade = move_toward(fade, 0.0, dt * 2.5)
 		bars = 1.0 - u
