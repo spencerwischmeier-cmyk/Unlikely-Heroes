@@ -16,6 +16,10 @@ extends Node
 ##   WALL     moving, on a cell the walk grid calls blocked, for over 0.5 s (queue slots left out)
 ##   THROUGH  two crowd people on the move within 0.35 m of each other for over 0.4 s
 ##   BOT      within 0.9 m of a live bot for over 0.3 s
+## l1006, always on:
+##   PAIR     within 0.4 m of another shown person for over 2 s (`with` names the other)
+##   SOLID    standing still for over 2 s with the middle of the body (0.15 m round, 0.7-1.2 m up) inside a solid
+##   AIR      standing still for over 2 s with nothing solid or drawn floor within 0.35 m under the feet
 ## One row per spell: time, area, kind, how long, who (system, species, id), place, distance, on screen, what they were doing.
 const NEAR := 45.0
 const P245 := preload("res://scripts/level/roam245/roam245_probe.gd")
@@ -177,6 +181,41 @@ func _one(s: Dictionary, at: Vector3, yaw: float, dt: float, cam: Camera3D, pp: 
 		pace = true
 		for k in range(2, 6): if (s.stops[k][1] as Vector3).distance_to(s.stops[k - 2][1]) > 1.5: pace = false
 	_mark(s, "PACE", pace, info)
+	_odd(s, at, dt, r_still(h, at), info)
+
+func r_still(h: Array, at: Vector3) -> bool:
+	var a1 := _back(h, 1.0)
+	return not a1.is_empty() and _net(a1, at) < 0.1
+
+## l1006: checked five times a second per person, spread by who it is
+var _sph: SphereShape3D
+func _odd(s: Dictionary, at: Vector3, dt: float, still: bool, info: Dictionary) -> void:
+	s.odd_t = float(s.get("odd_t", randf() * 0.2)) + dt
+	if s.odd_t >= 0.2:
+		var e: float = s.odd_t; s.odd_t = 0.0
+		var near := ""
+		for id in who:
+			var o: Dictionary = who[id]
+			if is_same(o, s) or not is_instance_valid(o.root) or o.h.is_empty(): continue
+			var q: Vector3 = o.h[o.h.size() - 1][1]
+			if absf(q.y - at.y) < 0.8 and Vector2(q.x - at.x, q.z - at.z).length() < 0.4: near = "%s#%d %.2f m %s" % [o.sys, o.root.get_instance_id() % 100000, Vector2(q.x - at.x, q.z - at.z).length(), o.clip]; break
+		s.pair = near; s.pair_t = float(s.get("pair_t", 0.0)) + e if near != "" else 0.0
+		var solid := ""; var air := false
+		if still:
+			var sp := get_viewport().world_3d.direct_space_state
+			if _sph == null: _sph = SphereShape3D.new(); _sph.radius = 0.15
+			for y in [0.7, 1.2]:
+				var qp := PhysicsShapeQueryParameters3D.new(); qp.shape = _sph; qp.transform = Transform3D(Basis(), at + Vector3(0, y, 0)); qp.collision_mask = 1
+				for c in sp.intersect_shape(qp, 4):
+					if c.collider is CharacterBody3D or s.root.is_ancestor_of(c.collider): continue
+					solid = str(c.collider.get_path()).right(60); break
+			var rq := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at - Vector3(0, 0.35, 0)); rq.collision_mask = 0xFFFF
+			air = sp.intersect_ray(rq).is_empty()
+		s.solid = solid; s.solid_t = float(s.get("solid_t", 0.0)) + e if solid != "" else 0.0
+		s.air_t = float(s.get("air_t", 0.0)) + e if air else 0.0
+	_mark(s, "PAIR", float(s.get("pair_t", 0.0)) > 2.0, info)
+	_mark(s, "SOLID", float(s.get("solid_t", 0.0)) > 2.0, info)
+	_mark(s, "AIR", float(s.get("air_t", 0.0)) > 2.0, info)
 
 func _panic(s: Dictionary, p: Dictionary, at: Vector3, dt: float, steps: bool, wk: bool, info: Dictionary) -> void:
 	var h: Array = s.h
@@ -227,6 +266,8 @@ func _mark(s: Dictionary, kind: String, now: bool, info: Dictionary) -> void:
 
 func _what(s: Dictionary) -> String:
 	var w := "clip=%s x%.2f" % [s.clip, s.ap.speed_scale]
+	if String(s.get("pair", "")) != "": w += " with " + String(s.pair)
+	if String(s.get("solid", "")) != "": w += " in " + String(s.solid)
 	var p = _person(s)
 	if p != null:
 		w += " st=%s react=%s t=%.1f sp=%.1f role=%s lib=%s act=%s near=%s off=%s pi=%d/%d want=%s" % [p.state, p.react, p.t, p.speed, p.role, p.get("lib", false), p.active, p.near, p.off, p.pi, p.path.size(), p.want_path]

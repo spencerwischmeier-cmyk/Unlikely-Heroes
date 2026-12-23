@@ -24,6 +24,7 @@ const WRECK_LINE := 3.5      # a toppled stall this close to the walking line go
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: positions side by side
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")
 const L763 := preload("res://scripts/level/l763/l763.gd")
+const L1006 := preload("res://scripts/level/l1006/l1006.gd")
 const MIN_GAP := 1.15
 const HERO_GAP := 0.95
 const SPACING_R := 30.0      # people within this of Vesk are checked
@@ -218,7 +219,7 @@ func _process(dt: float) -> void:
 			var dir := dv / dd if dd > 0.01 else Vector2(cos(i * 2.4 + j), sin(i * 2.4 + j))
 			var move := minf(MIN_GAP - dd, step * 2.0)
 			move = L763.ease(a, b, dd, move, dt)      # l795: two standing people don't slide apart at a run
-			var qa: bool = a.state == "queue" or a.get("u371_on", false); var qb: bool = b.state == "queue" or b.get("u371_on", false)   # (use371: someone at a prop stays put)
+			var qa: bool = a.state == "queue" or a.get("u371_on", false) or L1006.stands(a); var qb: bool = b.state == "queue" or b.get("u371_on", false) or L1006.stands(b)   # (use371: someone at a prop stays put)
 			if qa: _nudge(cr, b, L763.round_them(b, a, -dir * move))      # l763: a walker goes round them
 			elif qb: _nudge(cr, a, L763.round_them(a, b, dir * move))
 			else:

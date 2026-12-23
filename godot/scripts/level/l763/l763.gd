@@ -26,6 +26,7 @@ extends RefCounted
 ##   HIDING   the people crouching on Dock Plaza and the docks (life43) never moved while the city panicked: with no bot near they
 ##            put their head up for a look now and then.
 ##   MABBET   the stallkeeper waved (or hopped, once her job was done) for as long as Vesk stood by: a wave, then a rest.
+const L1006 := preload("res://scripts/level/l1006/l1006.gd")
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l763") and not Device.phone()
 static var ON795: bool = ON and not OS.get_cmdline_user_args().has("--no-l795")
@@ -111,13 +112,13 @@ static func _taken(c, p: Dictionary, at: Vector3) -> bool:
 
 ## calm172: two people standing a little too close ease apart (m this frame, for the pair)
 static func ease(a: Dictionary, b: Dictionary, dd: float, move: float, dt: float) -> float:
-	if not ON795 or a.get("lib", false) or b.get("lib", false) or dd < 0.6 or a.state == "walk" or b.state == "walk": return move
+	if not ON795 or ((a.get("lib", false) or b.get("lib", false)) and not L1006.ON) or dd < 0.6 or a.state == "walk" or b.state == "walk": return move
 	return minf(move, 0.5 * dt)
 
 ## farlife360.give: what a stander gives way to a walker. Every passer-by slid them along a little, up to 1.5 s at a time; now only
 ## one who walks right into them does, or one held up by them (between two people 1.1 m apart nobody else got through)
 static func share(x: Dictionary, y: Dictionary, was: float) -> float:
-	if not ON795 or x.get("lib", false) or y.get("lib", false): return was
+	if not ON795 or ((x.get("lib", false) or y.get("lib", false)) and not L1006.ON): return was      # l1006: in freed areas too
 	if Vector2(x.pos.x - y.pos.x, x.pos.z - y.pos.z).length() < 0.55: return was
 	return was if y.has("l763") and float(y.l763.t) > HELD_S else 0.0
 
