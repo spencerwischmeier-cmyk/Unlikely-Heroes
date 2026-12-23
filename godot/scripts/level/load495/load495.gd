@@ -21,10 +21,12 @@ extends RefCounted
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-load495") and not OS.has_feature("web")
 static var HEADLESS: bool = OS.get_cmdline_user_args().has("--load495-headless")
 static var LOG: bool = OS.get_cmdline_user_args().has("--load495-log")
+const O838 := preload("res://scripts/level/o838/o838.gd")
 const DIR := "user://load495/"
 static var _hubs: Array = []         # the compiled parts, kept (see above)
 static var _files: PackedStringArray = []
 static var _task := -1
+static var _thread: Thread = null     # o838: in place of the pool task
 static var _t0 := 0
 static var _ms: PackedInt32Array = []
 
@@ -51,7 +53,8 @@ static func start(list: PackedStringArray) -> bool:
 			if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) != OK: _files.clear(); return false
 		_files.append(path)
 	if DisplayServer.get_name() == "headless": _compile(); return true     # (--load495-headless: no loader threads there, flake265)
-	_task = WorkerThreadPool.add_task(_compile, true, "load495")
+	if O838.ON: _thread = O838.run(_compile)
+	else: _task = WorkerThreadPool.add_task(_compile, true, "load495")
 	if LOG: print("[load495] %d scripts asked for in %d parts at %d ms" % [list.size(), _files.size(), _t0])
 	return true
 
@@ -63,9 +66,10 @@ static func _compile() -> void:
 ## load312.at_title: wait for the last part (done long before, normally). False = a listed script no longer compiles.
 static func at_title() -> bool:
 	if _files.is_empty(): return true
-	var early := _task < 0 or WorkerThreadPool.is_task_completed(_task)
+	var early := not _thread.is_alive() if _thread else _task < 0 or WorkerThreadPool.is_task_completed(_task)
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
-	_task = -1
+	if _thread and _thread.is_started(): _thread.wait_to_finish()
+	_task = -1; _thread = null
 	_files.clear()     # (after the wait: the worker reads it)
 	var ok := _hubs.all(func(h): return h != null and h.can_instantiate())
 	if LOG: print("[load495] parts %s by %s ms%s" % ["compiled" if ok else "FAILED", str(_ms), "" if early else " (still going at the title)"])

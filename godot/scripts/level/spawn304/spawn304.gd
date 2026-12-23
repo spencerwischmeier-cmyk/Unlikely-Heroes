@@ -46,7 +46,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_t0 = Time.get_ticks_msec()
 	_todo = paths()
-	for p in _todo: ResourceLoader.load_threaded_request(p)   # (already cached / requested by spike294: returns at once)
+	for p in _todo: preload("res://scripts/level/o838/o838.gd").ask(p)   # (already cached / requested by spike294: returns at once)
 	_run()
 
 func _run() -> void:

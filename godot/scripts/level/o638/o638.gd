@@ -128,7 +128,7 @@ func _read(zones: Array) -> void:
 		if not Snd.has_voice(id): continue
 		if not await _gap(): return
 		var path := Snd.vpath(id)
-		if ResourceLoader.load_threaded_request(path) != OK: continue
+		if preload("res://scripts/level/o838/o838.gd").ask(path) != OK: continue
 		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: if not await F.frame(self): return
 		_lines.append(ResourceLoader.load_threaded_get(path))
 		if LOG: bytes += FileAccess.get_size(path) if FileAccess.file_exists(path) else 0

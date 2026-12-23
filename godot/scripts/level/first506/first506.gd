@@ -51,7 +51,7 @@ static func sway_mats(owner: Node, L: Node) -> Variant:
 	var t0 := Time.get_ticks_usec()
 	for g in got[0]:
 		if S504.due(t0):
-			if not await S504.F.frame(owner): return null
+			if not await S504.O838.frame(owner): return null
 			t0 = Time.get_ticks_usec()
 		if is_instance_valid(g): _sway(g, out, seen)
 	if CHECK:

@@ -53,7 +53,7 @@ func _loaded(t: String) -> bool:
 		if not ResourceLoader.exists(p) or ResourceLoader.has_cached(p): continue
 		if p != main or t.begins_with("combat_"): return false     # spike294 is on it
 		if not asked.has(p):
-			if ResourceLoader.load_threaded_request(p) == OK: asked[p] = null
+			if preload("res://scripts/level/o838/o838.gd").ask(p) == OK: asked[p] = null
 			return false
 		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_LOADED: return false
 		asked[p] = ResourceLoader.load_threaded_get(p)

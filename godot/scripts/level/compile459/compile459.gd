@@ -104,8 +104,12 @@ static func at_title(tree: SceneTree) -> void:
 	var t0 := Time.get_ticks_usec()
 	for p in play_scripts():
 		if ResourceLoader.has_cached(p): _pins.append(load(p)); _pin_paths.append(p); continue
-		if ResourceLoader.load_threaded_request(p, "", false) == OK: _req.append(p)
+		if preload("res://scripts/level/o838/o838.gd").ON: _req.append(p); continue      # o838: on a thread of its own, below
+		if preload("res://scripts/level/o838/o838.gd").ask(p, "", false) == OK: _req.append(p)
 	if LOG: print("[compile459] %d play-time scripts asked of the loader threads at the title (%d already compiled) in %.1f ms" % [_req.size(), _pins.size(), (Time.get_ticks_usec() - t0) / 1000.0])
+	if preload("res://scripts/level/o838/o838.gd").ON and not _req.is_empty():
+		_quit = false
+		_thread = preload("res://scripts/level/o838/o838.gd").run(_compile.bind(_req.duplicate()), func(): _quit = true)
 	if not _req.is_empty(): tree.process_frame.connect(_collect)
 
 ## --compile459-check, at the quit: a bot the level's roster leaves out was never spawned, so its script was never
@@ -120,8 +124,27 @@ static func _final_checks() -> void:
 	if not _listed_at_launch.is_empty(): print("[compile459-check] off-bot scripts on load312's list at launch (an older build's): %s" % _listed_at_launch)
 	print("[compile459-check] %d checks, %d differences %s" % [checks, diffs, str(_kinds)])
 
+## o838: one thread instead of the engine's loader threads (it compiles one script at a time either way): a file that a script preloads
+## there left a small object behind at the quit
+static var _thread: Thread = null
+static var _quit := false
+static var _got := {}      # path -> script or null; read once the thread is done
+static func _compile(list: PackedStringArray) -> void:
+	for p in list:
+		if _quit: return
+		_got[p] = load(p)
+
 ## each frame: keep the ones done (load_threaded_get of a finished request does not wait)
 static func _collect() -> void:
+	if _thread:
+		if _thread.is_alive(): return
+		if _thread.is_started(): _thread.wait_to_finish()
+		_thread = null
+		for p in _req:
+			if _got.get(p) != null: _pins.append(_got[p]); _pin_paths.append(p)
+			elif LOG or CHECK: print("[compile459] threaded compile failed: %s" % p)
+			if LOG: print("[compile459] compiled on its own thread: %s by %d ms" % [p, Time.get_ticks_msec()])
+		_got = {}; _req.clear()
 	for i in range(_req.size() - 1, -1, -1):
 		var p := _req[i]
 		var st := ResourceLoader.load_threaded_get_status(p)

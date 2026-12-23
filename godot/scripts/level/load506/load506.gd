@@ -13,23 +13,26 @@ extends RefCounted
 ##  One runner, not several: with 13 runners on 16 threads 3 of 14 launches stood still in another way, loads waiting
 ##  for each other inside the engine's loader.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-load506")
+const O838 := preload("res://scripts/level/o838/o838.gd")
 const MODELS := ["glb", "gltf", "tscn", "scn", "tres", "res"]     # what can hold a material
 const FEW := 8     # threads
 static var _list: PackedStringArray = []
 static var _kept: Array = []       # what the runner loaded, held until the title like load246's own requests
 static var _tasks: PackedInt64Array = []
+static var _thread: Thread = null     # o838: in place of the pool task
 static var _stop := false          # the title is up: finish the model in hand and end
 
 ## load246.start: true = not for load246, the runner loads this one
 static func takes(p: String) -> bool:
-	if not ON or not _tasks.is_empty() or threads() >= FEW or not MODELS.has(p.get_extension().to_lower()): return false
+	if not ON or not _tasks.is_empty() or _thread or threads() >= FEW or not MODELS.has(p.get_extension().to_lower()): return false
 	_list.append(p)
 	return true
 
 static func start() -> void:
-	if _list.is_empty() or not _tasks.is_empty(): return
+	if _list.is_empty() or not _tasks.is_empty() or _thread: return
 	if threads() < 3: _list.clear(); return     # (no worker to spare: the build loads the models itself)
-	_tasks.append(WorkerThreadPool.add_task(_run, false, "load506"))
+	if O838.ON: _thread = O838.run(_run, func(): _stop = true)
+	else: _tasks.append(WorkerThreadPool.add_task(_run, false, "load506"))
 
 static func threads() -> int:
 	var n: int = ProjectSettings.get_setting("threading/worker_pool/max_threads", -1)
@@ -43,12 +46,14 @@ static func _run() -> void:
 ## load246.at_title: the build holds what it uses by now. Never waits for a runner that is still loading: a load can need the
 ## main thread, and the two would wait for each other for good. It tells it to stop and looks again next frame.
 static func release() -> void:
-	if _tasks.is_empty(): return
+	if _tasks.is_empty() and _thread == null: return
 	_stop = true
-	if not WorkerThreadPool.is_task_completed(_tasks[0]):
+	if _thread.is_alive() if _thread else not WorkerThreadPool.is_task_completed(_tasks[0]):
 		(Engine.get_main_loop() as SceneTree).process_frame.connect(release, CONNECT_ONE_SHOT)
 		return
 	for t in _tasks: WorkerThreadPool.wait_for_task_completion(t)
+	if _thread and _thread.is_started(): _thread.wait_to_finish()
+	_thread = null
 	if preload("res://scripts/level/load246/load246.gd").LOG: print("[load506] %d models loaded by the runner" % _kept.size())
 	_tasks.clear()
 	_kept.clear()

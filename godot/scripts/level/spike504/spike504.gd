@@ -14,6 +14,7 @@ extends RefCounted
 ## `--spike504-check` does the old search too, in the frame the new one ends, and prints any difference; `--spike504-log`
 ## prints how long each took.
 const F := preload("res://scripts/level/flake265/flake265.gd")
+const O838 := preload("res://scripts/level/o838/o838.gd")      # o838: the wait ends when the game closes
 const O638 := preload("res://scripts/level/o638/o638.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-spike504")
 static var CHECK := OS.get_cmdline_user_args().has("--spike504-check")
