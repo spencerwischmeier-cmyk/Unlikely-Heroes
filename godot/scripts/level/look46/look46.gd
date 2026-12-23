@@ -48,6 +48,7 @@ static var _box: BoxShape3D
 static var _root: Node3D
 static var _keep: Array = []          # [Vector2 centre, radius]
 static var _labels: Array = []
+const G990 := preload("res://scripts/level/g990/g990.gd")      # g990: no pots and posters on stairs and machines
 const G904 := preload("res://scripts/level/g904/g904.gd")
 const L614 := preload("res://scripts/level/load614/load614.gd")
 static var _near614 := L614.Near.new()
@@ -334,11 +335,13 @@ static func _dress(sc: Dictionary, market: bool) -> void:
 		if caps.ivy > 0 and roll < (0.3 if market else 0.4) and not _near("ivy", wp, 3.5):
 			_ivy(T, minf(h, 4.5), market); caps.ivy -= 1; _note("ivy", wp)
 		elif caps.planter > 0 and h >= 2.6 and roll > 0.88 and not _near("planter", wp, 4.5):
-			_hang_pot(T); Market547.let_go(); caps.planter -= 1; _note("planter", wp)
+			_hang_pot(T); if G990.odd("pot", T, _space): Market547.drop()
+			Market547.let_go(); caps.planter -= 1; _note("planter", wp)
 		elif caps.lamp > 0 and h >= 2.6 and roll > 0.8 and roll <= 0.88 and not _near("lamp", wp, 5.5):
 			_wall_lamp(T); Market547.let_go(); caps.lamp -= 1; _note("lamp", wp)
 		elif caps.poster > 0 and roll > 0.5 and roll <= 0.6 and not _near("poster", wp, 3.0):
-			_poster(T); Market547.let_go(); caps.poster -= 1; _note("poster", wp)
+			_poster(T); if G990.odd("poster", T, _space): Market547.drop()
+			Market547.let_go(); caps.poster -= 1; _note("poster", wp)
 		elif roll > 0.62 and roll <= 0.8 and not _near("clutter", wp, 3.2) and not _by_label(wp, 3.5):
 			var done := false
 			if market:

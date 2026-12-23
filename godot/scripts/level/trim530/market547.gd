@@ -37,6 +37,9 @@ static func take(mesh: Mesh, mat: Material, xf: Transform3D, col: Color, shadow:
 	if _job == null: return false
 	_job.parts.append([mesh, mat, xf, col, shadow]); return true
 
+## g990: the piece in hand is not put up
+static func drop() -> void: _job = null
+
 static func let_go() -> void:
 	if _job != null: _jobs.append(_job)
 	_job = null
