@@ -21,6 +21,7 @@ extends Node3D
 
 const M := preload("res://scripts/mats.gd")
 const G904 := preload("res://scripts/level/g904/g904.gd")      # g904: one floor to a stair
+const G963 := preload("res://scripts/level/g963/g963.gd")      # g963: raised steel wears steel
 const DIR := "res://textures/ground/"
 const LAYERS := ["deck", "junk", "cobble", "terracotta", "flagstone", "planks", "tread", "concrete", "side", "sandstone"]
 enum { DECK, JUNK, COBBLE, TERRA, FLAG, PLANKS, TREAD, CONCRETE, CURB, SAND, TIMBER }
@@ -463,6 +464,7 @@ func _consider(g: GeometryInstance3D) -> void:
 		return
 	g.material_override = preload("res://scripts/level/g935/g935.gd").floor_mat(g, mats[style], mats[TREAD])
 	if g is MeshInstance3D: (g as MeshInstance3D).set_surface_override_material(0, null)
+	G963.dress(g, Vector3(c.x, top, c.z), mats[TREAD])
 	var is_box := g is MeshInstance3D and (g as MeshInstance3D).mesh is BoxMesh
 	var axis_aligned := g.global_transform.basis.get_euler().length() < 0.01
 	var rect := Rect2()
