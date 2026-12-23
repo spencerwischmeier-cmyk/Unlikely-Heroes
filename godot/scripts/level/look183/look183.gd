@@ -72,6 +72,8 @@ void fragment() {
 """
 static var _ring_mat: ShaderMaterial
 static var _bulb_mat: ShaderMaterial
+static func ring_mats() -> void:       # (o727 draws them behind the title)
+	if _ring_mat == null: _ring_mat = _sm(RING_CODE); _bulb_mat = _sm(BULB_CODE)
 static func _sm(code: String) -> ShaderMaterial:
 	var sh := Shader.new(); sh.code = code
 	var m := ShaderMaterial.new(); m.shader = sh
@@ -183,7 +185,7 @@ func _breaker_ring() -> void:
 	var ring := L.get_node_or_null("SkyBreakerRings") as MultiMeshInstance3D
 	if ring == null: return
 	_ring_done = true
-	if _ring_mat == null: _ring_mat = _sm(RING_CODE); _bulb_mat = _sm(BULB_CODE)
+	ring_mats()
 	var old: Material = ring.material_override
 	ring.material_override = _ring_mat
 	# thinner stripe: same outer edge (the jam radius) but a 0.16 m band instead of 0.3 m
@@ -198,7 +200,7 @@ func _breaker_ring() -> void:
 			if k is MultiMeshInstance3D and (k as MultiMeshInstance3D).material_override == old: (k as MultiMeshInstance3D).material_override = _bulb_mat
 
 ## the life147 wind shader with a paper fragment: same vertex code, ALBEDO / EMISSION swapped for the paper versions
-func _paper_shader(src: Shader) -> Shader:
+static func paper_shader(src: Shader) -> Shader:
 	var k := "sh%d" % src.get_instance_id()
 	if _lan_cache.has(k): return _lan_cache[k]
 	var code := src.code
@@ -246,7 +248,7 @@ func _lanterns() -> void:
 		var key := "m%d" % sm.get_instance_id()
 		if not _lan_cache.has(key):
 			var nm := sm.duplicate() as ShaderMaterial
-			nm.shader = _paper_shader(sm.shader)
+			nm.shader = paper_shader(sm.shader)
 			nm.set_shader_parameter("emit_energy", float(sm.get_shader_parameter("emit_energy")) * f)
 			_lan_cache[key] = nm
 		gi.material_override = _lan_cache[key]; swapped += 1

@@ -340,7 +340,7 @@ func _build_heat() -> void:
 	if at.is_empty():         # react496 is off, so nothing noted the vents: the wisps sit on them
 		for c in _wisps(): at.append([(c as Node3D).global_position - Vector3(0, 0.5, 0), Vector3.ZERO])
 	var q := QuadMesh.new(); q.size = Vector2(1.3, 1.7)
-	var sh := Shader.new(); sh.code = HEAT
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(HEAT)      # (o727 has drawn it behind the title)
 	var m := ShaderMaterial.new(); m.shader = sh; m.render_priority = -1        # under the steam, so the wisps still show
 	q.material = m
 	for e in at:
