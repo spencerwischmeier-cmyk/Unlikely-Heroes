@@ -9,6 +9,7 @@ extends RefCounted
 ## the same nodes in the same places. Places, targets, triggers, tips and timing are untouched.
 const Device := preload("res://scripts/device.gd")
 const M := preload("res://scripts/mats.gd")
+const G1057 := preload("res://scripts/level/g1057/g1057.gd")
 const J500 := preload("res://scripts/level/jobs500/jobs500.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-event509") and Device.tier() == "pc"
 static var _kits := {}
@@ -35,6 +36,7 @@ static func _mat(k: String) -> Material:
 		"rope": m = M.std(Color(0.75, 0.65, 0.45), 0.0, 0.95)
 		"soil": m = M.std(Color(0.3, 0.2, 0.14), 0.0, 1.0)
 		_: m = M.std(Color(k), 0.0, 0.75)
+	m = G1057.worn(k, m)      # g1057: up close, plain colours
 	_mats[k] = m
 	return m
 
