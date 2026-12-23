@@ -6,6 +6,8 @@ extends Node
 ##  - a menu up: no more frames than the screen shows, and at most MENU_MAX;
 ##  - nothing pressed for LEFT s, or the window isn't the active one: LEFT_FPS. The first key, click, stick or mouse move
 ##    brings the menu rate back on the next frame;
+##  - while warm500 still draws the level's looks behind the title (one more a frame), no limit: they are done sooner, and
+##    playing right away stutters less. At most WARM_MAX s;
 ##  - no menu up: the player's own frame cap (or none), exactly as before.
 ## A lower cap of the player's, `--max-fps=` or a probe's always wins. The settings menu reports its cap to player(), and
 ## whoever else sets Engine.max_fps meanwhile sets the cap to go back to. Headless runs are left alone (`--o729-test` runs it there: o729_test.gd).
@@ -14,9 +16,12 @@ const Device := preload("res://scripts/device.gd")
 const MENU_MAX := 120
 const LEFT := 90.0        # s without any input
 const LEFT_FPS := 30
+const WARM_MAX := 60.0
 const STICK := 0.3        # a stick's own drift doesn't count as input
 
 static var player_cap := 0   # what Engine.max_fps is when no menu is up
+static var _warm := 0        # instance id of the warm-up that is running
+static var _warm_t := 0      # ms, when it began
 var limit := 0            # what this node asked for (0 = nothing)
 var last_input := 0       # ms
 var active := true        # the window has the focus
@@ -33,6 +38,14 @@ static func start(parent: Node) -> void:
 ## the settings menu set the player's cap (it can equal the menu's own limit, which _process can't tell apart)
 static func player(cap: int) -> void:
 	player_cap = cap
+
+## warm500, as it begins: no limit until it is gone
+static func warming(n: Node) -> void:
+	_warm = n.get_instance_id(); _warm_t = Time.get_ticks_msec()
+
+static func _busy() -> bool:
+	if _warm != 0 and (not is_instance_id_valid(_warm) or Time.get_ticks_msec() - _warm_t > int(WARM_MAX * 1000.0)): _warm = 0
+	return _warm != 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -63,7 +76,7 @@ static func menu_rate(hz: float) -> int:
 func _process(_dt: float) -> void:
 	if Engine.max_fps != limit or limit == 0: player_cap = Engine.max_fps   # the settings menu or a probe set it
 	var want := 0
-	if _menu_up():
+	if _menu_up() and not _busy():
 		var left := not active or Time.get_ticks_msec() - last_input > int(LEFT * 1000.0)
 		want = LEFT_FPS if left else menu_rate(DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()))
 		if player_cap > 0 and player_cap <= want: want = 0       # the player's own cap is lower
