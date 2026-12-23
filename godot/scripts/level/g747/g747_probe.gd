@@ -50,6 +50,7 @@ func _run() -> void:
 		if not g.is_visible_in_tree() and not String(g.name).begins_with("Atmos510"): continue
 		things.append([g, pts, bb.get_center() if g.sorting_use_aabb_center else g.global_position, m.render_priority, g.sorting_offset])
 	for th in things: if th[1].size() > 100 or String(th[0].name).begins_with("Atmos510"): print("[g747] group ", L.get_path_to(th[0]), " middle ", (th[2] as Vector3).snapped(Vector3.ONE))
+	for th in things: if th[3] > 0: print("[g747] over all: ", L.get_path_to(th[0]), " priority ", th[3], " at ", (th[2] as Vector3).snapped(Vector3.ONE))
 	print("[g747] %d smokes, %d see-through things" % [smokes.size(), things.size()])
 	for e: Vector3 in EYES:
 		for s in smokes:
@@ -58,9 +59,9 @@ func _run() -> void:
 			var fw := Vector3(to.x, 0, to.z).normalized(); var side := fw.cross(Vector3.UP)
 			var key_s: float = e.distance_to(s[4]) - float(s[5])
 			for th in things:
-				if th[3] != 0: continue
 				var g: Node3D = th[0]
 				var key: float = e.distance_to(th[2]) - float(th[4])
+				if th[3] != 0: key = -INF if th[3] > 0 else INF      # (g1031: the priority goes before the distance)
 				var over := 0; var under := 0; var big := 0.0
 				for p in th[1]:
 					var v: Vector3 = p[0] - e; var d := fw.dot(v)
@@ -74,7 +75,7 @@ func _run() -> void:
 				if over + under == 0: continue
 				var par: Node = g; var who := ""
 				while par and who == "": who = String(par.get_script().resource_path).get_file() if par.get_script() else ""; par = par.get_parent()
-				var k := "%s  %s [%s]" % [s[0], L.get_path_to(g), who]
+				var k := "%s  %s [%s] prio %d" % [s[0], L.get_path_to(g), who, th[3]]
 				var o: Array = rows.get(k, [0, 0, 0.0, 0]); rows[k] = [o[0] + over, o[1] + under, maxf(o[2], big), o[3] + 1]
 	var ks := rows.keys(); ks.sort_custom(func(a, b): return rows[a][2] * rows[a][3] > rows[b][2] * rows[b][3])
 	for k in ks.slice(0, 70): print("[g747] drawn over nearer smoke %4d, covered by farther smoke %4d, up to %4.1f deg, from %d eyes  %s" % [rows[k][0], rows[k][1], rad_to_deg(atan(rows[k][2])) * 2.0, rows[k][3], k])
