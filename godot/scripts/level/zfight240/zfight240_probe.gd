@@ -16,7 +16,9 @@ extends Node
 ## `--zfight240-nodraw` (g643) draws nothing meanwhile: the GL renderer still holds the multimeshes, and a cloud box gets there far sooner.
 ## `--zfight240-tris` (g643) prints a triangle of each piece of a pair.
 ## `--zfight240-order` (g994) lists see-through pieces over each other whose order can change with the camera.
-## `--zfight240-inside` (g994) also lists two paints in one plane inside ONE piece.
+## `--zfight240-inside` (g994) also lists two paints in one plane inside ONE piece, and (g1027) lets `-pc` list pairs that share a
+## material but not the vertex colour.
+## `--zfight240-thin` (g1027) also finds overlaps too narrow for the 25 cm cells.
 ## `--zfight240-quit` quits after the report.
 
 const MIN_AREA := 0.01
@@ -139,9 +141,9 @@ func _collect() -> void:
 				k += 3
 				var cr := (b2 - a).cross(c - a)
 				var ar := cr.length() * 0.5
-				if ar < MIN_AREA: continue
+				if ar < MIN_AREA or paint.size() and paint[k / 3 - 1] == SOFT: continue
 				tv.append(a); tv.append(b2); tv.append(c)
-				tk.append((paint[k / 3 - 1] if paint.size() else 0) ^ tint)
+				tk.append((paint[k / 3 - 1] if paint.size() else (CLEAR if tr == 1 else 0)) ^ tint)
 				tsrc.append(si); tn.append(-cr / (ar * 2.0))   # (Godot's front faces wind clockwise)
 
 ## -1 skip, 0 opaque, 1 transparent
@@ -150,16 +152,22 @@ func _skip(g: GeometryInstance3D, mesh: Mesh) -> int:
 	for i in mesh.get_surface_count():
 		mats.append(mesh.surface_get_material(i))
 		if g is MeshInstance3D: mats.append((g as MeshInstance3D).get_surface_override_material(i))
-	var tr := 0
+	var tr := 0; var left := 0
 	for m in mats:
-		if m is ShaderMaterial and (m as ShaderMaterial).shader:
-			var f := String((m as ShaderMaterial).shader.resource_path).get_file()
-			for k in SKIP_SHADERS: if f.contains(k): return -1
+		if m != null and not _soft(m): left += 1
+		elif m != null and (not inside or m == g.material_override): return -1      # g1027: a house with a vine on it is still a house
 		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: tr = 1
 		if m is ShaderMaterial and (m as ShaderMaterial).shader and _blends((m as ShaderMaterial).shader): tr = 1      # g994
+	if left == 0 and mats.any(func(m): return m != null): return -1
 	var nm := String(g.name).to_lower()
 	for k in SKIP_NAMES: if nm.contains(k): return -1
 	return tr
+
+static func _soft(m: Material) -> bool:
+	if not m is ShaderMaterial or (m as ShaderMaterial).shader == null: return false
+	var f := String((m as ShaderMaterial).shader.resource_path).get_file()
+	for k in SKIP_SHADERS: if f.contains(k): return true
+	return false
 
 ## g994: a shader that draws see-through (sorted, no depth written), not one that only cuts holes
 static var _bl := {}
@@ -270,8 +278,38 @@ func _pairs() -> Dictionary:
 			if not hit:
 				var c := (a0 + a1 + a2) / 3.0
 				n_checked += _cell(cells, Vector2i(int(floor(c.x)), int(floor(c.y))), i, bucket, tdb, out)
+		if thin and not one: _strips(arr, u, v, bucket, tdb, out)
 	stats.checked = n_checked
+	if thin: print("[zfight240] thin: %d pairs of triangles looked at, %d groups too large" % [thin_n, thin_skip])
 	return out
+
+## g1027 (`--zfight240-thin`): the cells above are 25 cm wide and miss strips between their centres (a cornice, a window frame).
+## Here every triangle under 25 cm across is held against all the others in its plane whose box it touches.
+var thin := _a.has("--zfight240-thin")
+var thin_n := 0
+var thin_skip := 0
+func _strips(arr: PackedInt32Array, u: Vector3, v: Vector3, bucket: int, tdb: PackedInt32Array, out: Dictionary) -> void:
+	if arr.size() > 30000: thin_skip += 1; return
+	var ks := PackedInt64Array(); var bx := []; var slim := PackedByteArray()
+	for q in arr.size():
+		var i := arr[q]
+		var a := Vector2(tv[i * 3].dot(u), tv[i * 3].dot(v)); var b := Vector2(tv[i * 3 + 1].dot(u), tv[i * 3 + 1].dot(v)); var c := Vector2(tv[i * 3 + 2].dot(u), tv[i * 3 + 2].dot(v))
+		var r := Rect2(a, Vector2.ZERO).expand(b).expand(c); bx.append(r)
+		slim.append(1 if absf((b - a).cross(c - a)) / maxf(sqrt(maxf((b - a).length_squared(), maxf((c - a).length_squared(), (c - b).length_squared()))), 1e-6) < RES else 0)
+		ks.append((int((r.position.x + 4000.0) * 1000.0) << 24) | q)
+	ks.sort()
+	var live := PackedInt32Array()
+	for k in ks:
+		var q := int(k & 0xffffff); var i := arr[q]; var r: Rect2 = bx[q]; var keep := PackedInt32Array()
+		for o in live:
+			var w: Rect2 = bx[o]
+			if w.end.x <= r.position.x + 0.001: continue
+			keep.append(o); var j := arr[o]
+			if tsrc[i] == tsrc[j] or not (slim[q] or slim[o]) or tk[i] < 0 or tk[j] < 0: continue
+			if minf(w.end.y, r.end.y) - maxf(w.position.y, r.position.y) < 0.001: continue
+			thin_n += 1
+			if absf(tn[i].dot(tv[i * 3]) - tn[i].dot(tv[j * 3])) <= PC_GAP: _meet(i, j, bucket, tdb, out)
+		keep.append(q); live = keep
 
 func _cell(cells: Dictionary, k: Vector2i, i: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) -> int:
 	var j: int = cells.get(k, -1)
@@ -288,7 +326,7 @@ func _cell(cells: Dictionary, k: Vector2i, i: int, bucket: int, tdb: PackedInt32
 func _meet(i: int, j: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) -> int:
 	var sa: int = tsrc[i]; var sb: int = tsrc[j]
 	if sa == sb or maxi(tdb[i], tdb[j]) != bucket: return 0
-	if srcs[sa][2] and srcs[sb][2] and srcs[sa][4] != srcs[sb][4]: return 0    # see-through pair in a fixed order
+	if srcs[sa][2] and srcs[sb][2] and srcs[sa][4] != srcs[sb][4] and (not inside or tk[i] < 0 and tk[j] < 0): return 0    # see-through pair in a fixed order
 	if tn[i].dot(tn[j]) < 0.9995: return 0
 	var gap := absf(tn[i].dot(tv[i * 3]) - tn[i].dot(tv[j * 3]))
 	if gap > GAP_FAR: return 0
@@ -302,7 +340,7 @@ func _meet(i: int, j: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) 
 	if gap <= GAP_NEAR: e.close += RES * RES
 	else: e.near += RES * RES
 	e.gap = minf(e.gap, gap); e.n += 1
-	if pc and gap <= PC_GAP:      # vfix499: the cells also count faces that only meet at an edge, so measure the pair exactly
+	if pc and gap <= PC_GAP and tn[i].y >= -0.7:      # vfix499: the cells also count faces that only meet at an edge, so measure the pair exactly
 		var pk := (mini(i, j) << 24) | maxi(i, j)
 		if not pc_seen.has(pk):
 			pc_seen[pk] = true
@@ -314,7 +352,8 @@ func _meet(i: int, j: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) 
 				p.append(Vector2(tv[i * 3 + c].dot(u), tv[i * 3 + c].dot(v))); q.append(Vector2(tv[j * 3 + c].dot(u), tv[j * 3 + c].dot(v)))
 			var ov := _overlap(p, q)
 			e.pc = float(e.get("pc", 0.0)) + ov
-			if ov > float(e.get("pmax", 0.0)): e.pmax = ov; e.pi = i; e.pj = j
+			if tk[i] != tk[j]: e.paint = float(e.get("paint", 0.0)) + ov      # g1027: another look or another vertex colour
+			if ov > float(e.get("pmax", 0.0)): e.pmax = ov; e.pi = i; e.pj = j; e.at = (tv[i * 3] + tv[i * 3 + 1] + tv[i * 3 + 2]) / 3.0; e.nrm = tn[i]
 	return 1
 
 ## g994 (`--zfight240-inside`): two paints (surface, vertex or instance colour) in one plane inside ONE piece
@@ -357,8 +396,9 @@ func _paints(g: GeometryInstance3D, mesh: Mesh, n: int) -> PackedInt32Array:
 		var m: Material = g.material_override
 		if m == null and g is MeshInstance3D: m = (g as MeshInstance3D).get_surface_override_material(s)
 		if m == null: m = mesh.surface_get_material(s)
-		if not looks.has(m): looks[m] = looks.size() + 1
+		if not looks.has(m): looks[m] = _mat_look(m).hash() & 0x7f      # g1027: one number for the whole level, so that pieces compare
 		var base: int = int(looks[m]) << 24
+		if _clear(m): base |= CLEAR
 		var ar := mesh.surface_get_arrays(s)
 		var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 		var col: PackedColorArray = ar[Mesh.ARRAY_COLOR] if ar[Mesh.ARRAY_COLOR] != null else PackedColorArray()
@@ -366,7 +406,7 @@ func _paints(g: GeometryInstance3D, mesh: Mesh, n: int) -> PackedInt32Array:
 		for t2 in cnt:
 			var c := 0
 			if col.size(): c = (col[ix[t2 * 3] if ix.size() else t2 * 3].to_rgba32() & 0xf0f0f000) >> 8
-			out.append(base | c)
+			out.append(SOFT if _soft(m) else base | c)
 	return out if out.size() == n else PackedInt32Array()
 
 ## area of the overlap of two 2D triangles (Sutherland-Hodgman)
@@ -476,10 +516,12 @@ func _report_pc(pairs: Dictionary) -> void:
 	var m2 := 0.0
 	for k in pairs:
 		var e: Dictionary = pairs[k]
-		if float(e.get("pc", 0.0)) < 0.004 or (e.nrm as Vector3).y < -0.7: continue
+		if float(e.get("pc", 0.0)) < 0.004: continue      # g1027: faces turned down are left out one by one in _meet; one of them used to drop the whole pair
 		var ab: PackedStringArray = String(k).split("|")
 		var A: Array = srcs[int(ab[0])]; var B: Array = srcs[int(ab[1])]
-		if _look(A[1]) == _look(B[1]): continue
+		if _look(A[1]) == _look(B[1]):      # g1027: two houses of one kit share a material, but one's wall is cream and the other's red
+			if not inside or float(e.get("paint", 0.0)) < 0.004: continue
+			e.pc = e.paint
 		m2 += e.pc
 		rows.append([e.pc * e.w, e, A, B])
 	rows.sort_custom(func(a, b): return a[0] > b[0])
@@ -499,11 +541,19 @@ func _look(g: GeometryInstance3D) -> String:
 		var m: Material = g.material_override
 		if m == null and g is MeshInstance3D: m = (g as MeshInstance3D).get_surface_override_material(i)
 		if m == null: m = mesh.surface_get_material(i)
-		if m is BaseMaterial3D:
-			var b := m as BaseMaterial3D
-			out.append("%s %s %s" % [b.albedo_color.to_html(), b.albedo_texture, b.emission.to_html() if b.emission_enabled else ""])
-		else: out.append(str(m))
+		out.append(_mat_look(m))
 	return "/".join(out)
+
+const SOFT := 0x7ffffffe      # g1027: in tk: a leaf or the like, left out
+const CLEAR := -0x80000000      # g1027: in tk: this triangle is see-through (a house with one glass pane is not see-through as a whole)
+func _clear(m: Material) -> bool:
+	if m is BaseMaterial3D: return (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and _blends((m as ShaderMaterial).shader)
+
+func _mat_look(m: Material) -> String:
+	if not m is BaseMaterial3D: return str(m)
+	var b := m as BaseMaterial3D
+	return "%s %s %s" % [b.albedo_color.to_html(), b.albedo_texture, b.emission.to_html() if b.emission_enabled else ""]
 
 static func _kind(s: String) -> String:
 	var r := RegEx.create_from_string("[0-9]+")
