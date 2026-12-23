@@ -36,12 +36,18 @@ static var _held: Array = []
 static var _menu := false
 static var _deferred: Array = []
 static var _later: Array = []
+## f820 (`--no-f820`): only a sound that comes due in the menu's first DUE seconds still belongs to the moment the game stopped at.
+## Bells, gulls, horns and leaves go on being asked for (audio_director's one-shots run while paused), about eight a minute, and
+## all of them started in the same frame on the resume.
+const DUE := 3.0
+static var F820: bool = not OS.get_cmdline_user_args().has("--no-f820")
+static var _since := 0      # ms, when the menu opened
 
 ## menus.open_pause, before it changes anything
 static func opened() -> void:
 	if not ON: return
 	_ts = Engine.time_scale
-	_menu = true
+	_menu = true; _since = Time.get_ticks_msec()
 	_held.clear()
 	for arr in [Snd.pool, Snd.pool3]:
 		for p in arr:
@@ -87,7 +93,9 @@ static func started3(p: AudioStreamPlayer3D) -> void:
 	if not ON or not _menu or not p.playing: return
 	# (stream_paused set on the frame of play() is cleared again when the engine sets the playback up a frame later,
 	# audio308's note: so it is stopped and started from its top as the menu closes)
-	p.stop(); _later.append(p)
+	p.stop()
+	if F820 and Time.get_ticks_msec() - _since > int(DUE * 1000.0): return
+	_later.append(p)
 
 ## Snd._free_player: a sound held under the menu is not free
 static func held(p: Object) -> bool:
