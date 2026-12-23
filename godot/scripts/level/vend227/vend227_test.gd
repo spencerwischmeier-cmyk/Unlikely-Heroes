@@ -68,7 +68,8 @@ func _run() -> void:
 	_ok(maxx <= 0.45, "offset along the counter stays small (max %.2f m)" % maxx)
 	# a bot next to the first vendor: work stops, the vendor ducks
 	var v0: Dictionary = l48[0]
-	var fake := Node3D.new(); fake.add_to_group("bots"); Game.level.add_child(fake)
+	var like := GDScript.new(); like.source_code = "extends Node3D\nvar dead := false\n"; like.reload()      # ears326 asks every bot if it is dead
+	var fake := Node3D.new(); fake.set_script(like); fake.add_to_group("bots"); Game.level.add_child(fake)
 	fake.global_position = (v0.n as Node3D).global_position + Vector3(3, 0, 0)
 	await _wait(1.2)
 	_ok(not v0.work and String(v0.rec.base) == "idle", "work stops with a bot 3 m away (work %s, base %s)" % [v0.work, v0.rec.base])

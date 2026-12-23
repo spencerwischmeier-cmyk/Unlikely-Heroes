@@ -57,7 +57,8 @@ func _run() -> void:
 	R._shot(c + Vector3(2.0, base, 1.0), Vector3(0, 0.1, 1))
 	_check("shots on the column, the floor and walls do not", s.shots == h0 + 1)
 	# bot landing
-	var fake := Node3D.new(); fake.add_to_group("bots"); get_parent().add_child(fake)
+	var like := GDScript.new(); like.source_code = "extends Node3D\nvar dead := false\n"; like.reload()      # ears326 asks every bot if it is dead
+	var fake := Node3D.new(); fake.set_script(like); fake.add_to_group("bots"); get_parent().add_child(fake)
 	var b0: int = s.bots
 	fake.global_position = c + Vector3(-2.2, base + 2.0, 1.0)
 	R._bot_t = 0.0; await _frames(2)

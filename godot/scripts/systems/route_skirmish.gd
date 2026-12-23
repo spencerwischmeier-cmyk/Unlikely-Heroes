@@ -116,6 +116,7 @@ func _tick_active(pl: Node3D) -> void:
 ##   chase  Vesk walks 25 m off the route for 6 s (hornets should follow and keep fighting), then leaves
 ##   save   the game is saved mid-skirmish; the save must remember the skirmish (it never refires)
 func _test() -> void:
+	var bad := ""                # t859: a verdict
 	var pl: Node3D = Game.player
 	var r: Rect2 = active.get("rect", Rect2())
 	var spot: Dictionary = active.get("spot", {})
@@ -160,6 +161,7 @@ func _test() -> void:
 		"save":
 			Game.save()
 			var d = JSON.parse_string(FileAccess.get_file_as_string(Game.SAVE_PATH))
+			if not (d is Dictionary and (d.get("skirmishes", {}) as Dictionary).has(spot.id)): bad = "the save forgot it"
 			print("[skirmish-test] saved mid-skirmish, save remembers it: ", d is Dictionary and (d.get("skirmishes", {}) as Dictionary).has(spot.id))
 			# Continue from that save: the leftovers are gone (bots aren't saved), and walking the route again
 			# must not restart it
@@ -175,10 +177,13 @@ func _test() -> void:
 			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 			pl.global_position = back
 			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
+			if started != 1: bad = "started %d times after Continue" % started
 			print("[skirmish-test] after Continue and walking the route again: started %d time(s) (want 1)" % started)
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 5.0): return
+	if test_mode != "save" and not active.is_empty(): bad = "it did not break off"
 	print("[skirmish-test] %s done, active=%s" % [test_mode, not active.is_empty()])
-	get_tree().quit()
+	print("[skirmish-test] %s" % ("ALL PASS" if bad == "" else "FAILED: " + bad))
+	get_tree().quit(0 if bad == "" else 1)
 
 func _on_floor(p: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 5, 0), p - Vector3(0, 5, 0)); q.collision_mask = 1
