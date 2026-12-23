@@ -6,6 +6,7 @@ extends RefCounted
 ##   - bare()    repair panels were bolted across the ship's cab door and the shack's window. Those two models keep their own skin
 ##   - glass()   the wreck's windows were one flat navy blue: now dusty glass with wiped arcs and a crack
 ##   - the oil tank's and the old blocks' rust stood out in lumps like orange peel: aaa_g1056.gd sets it flatter (kitbash.gdshader)
+##   - the lookout's telescope: its tripod stood upside down (areas/junkyard.gd)
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g1056") and preload("res://scripts/device.gd").tier() == "pc"
 const OWN_SKIN := [[Vector3(33.4, 0, 88.0), Vector2(2.6, 6.0)], [Vector3(-3.0, 0, 98.7), Vector2(3.6, 3.2)]]      # ship and shack: middle (before Spread), half size
