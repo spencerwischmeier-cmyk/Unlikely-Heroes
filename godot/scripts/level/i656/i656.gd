@@ -12,6 +12,7 @@ extends Node
 ##   PROPS    (i761) crates, barrels, carts and market goods tip and settle; its list is in scripts/level/i761/i761.gd
 ## `--no-i656-lamps|light|sacks|wires|props` = off one by one; `--i656-log`; `--i656-test`; `--i656-cost`; `--i656-shots=<prefix>`.
 const REC := preload("res://scripts/level/i656/i656_rec.gd")
+const L882 := preload("res://scripts/level/l882/l882.gd")   # birds on it take off
 const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() moves an instance and its shadow
 const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
 const S435 := preload("res://scripts/level/spike435/spike435.gd")
@@ -245,6 +246,7 @@ func _answer(e: Dictionary, dir: Vector3, power: float, at: Vector3) -> void:
 		e.dir = d; e.live = true; e.wait = false; live.append(e)
 		if e.has("mm"): Fix499.drawn_mm(e.mm)
 	stats.answers += 1
+	L882.tipped(e, at)
 	kicked[e.name] = int(kicked.get(e.name, 0)) + 1
 	var w: Array = e.w
 	if w[0] == "sack" and power > 0.5 and not B394.in_fight(): FX.dust(at, 3, 0.45)
