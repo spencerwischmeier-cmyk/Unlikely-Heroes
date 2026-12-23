@@ -233,6 +233,7 @@ func _cheer_voice(e: Dictionary) -> void:
 			var id: String = pre % [e.sp, i]
 			if not voice_cache.has(id): voice_cache[id] = ResourceLoader.exists(Snd.vpath(id))
 			if voice_cache[id]: ids.append(id)
+	ids = preload("res://scripts/level/l858/l858.gd").fresh(ids)     # l858
 	if ids.is_empty(): return
 	if voice == null:
 		voice = AudioStreamPlayer3D.new(); voice.bus = "World"; voice.unit_size = 7.0; voice.max_distance = 40.0
