@@ -118,12 +118,12 @@ func _pickup(it: Dictionary) -> void:
 	var chime := func():
 		Snd.play("washer_pickup" if it.kind == "washer" else "page_pickup", F290.chime_db(-2.0), 0.0, 0.0)
 		F290.buzz(it.kind)
-	if late > 0.0: get_tree().create_timer(late).timeout.connect(chime)
+	if late > 0.0: get_tree().create_timer(late, not preload("res://scripts/level/f973/f973.gd").ON).timeout.connect(chime)
 	else: chime.call()
 	if not preload("res://scripts/level/dodger496/dodger496.gd").first_find(it.kind, it.id):     # dodger496: the first find has its own line
 		Snd.bark("dodger", "washer" if it.kind == "washer" else "page", 1.0)
 	if it.id != "test": Game.collect(it.kind, it.id)
-	if late > 0.0: get_tree().create_timer(late).timeout.connect(_toast_for.bind(it.kind))
+	if late > 0.0: get_tree().create_timer(late, not preload("res://scripts/level/f973/f973.gd").ON).timeout.connect(_toast_for.bind(it.kind))
 	else: _toast_for(it.kind)
 
 ## Drops pickups that are already collected (after a save is loaded).

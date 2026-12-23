@@ -159,7 +159,7 @@ func setpiece_reset(z: Dictionary) -> void:
 	if active and index < zones.size() and zones[index] == z: active = false
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f973/f973.gd").sec()
 
 func current_id() -> String:
 	return zones[index].id if index >= 0 and index < zones.size() else ""

@@ -291,7 +291,7 @@ func _liberate(a: String, live: bool) -> void:
 				Snd.at("mast_relay_click", (lm.l as Node3D).global_position, -6.0))
 	pending.append([a, live])
 	if live and Game.hud and Game.hud.has_method("toast_small") and AREAS[a].title != "":
-		get_tree().create_timer(3.6).timeout.connect(func(): if Game.hud: Game.hud.toast_small("%s %s BREATHING AGAIN" % [AREAS[a].title, preload("res://scripts/level/text495/text495.gd").area_verb(AREAS[a].title)], Color(0.6, 1.0, 0.7)))
+		get_tree().create_timer(3.6, not preload("res://scripts/level/f973/f973.gd").ON).timeout.connect(func(): if Game.hud: Game.hud.toast_small("%s %s BREATHING AGAIN" % [AREAS[a].title, preload("res://scripts/level/text495/text495.gd").area_verb(AREAS[a].title)], Color(0.6, 1.0, 0.7)))
 
 ## smoke over a dead fire: fewer puffs, paler, a wisp
 func _thin(s: GPUParticles3D) -> void:
