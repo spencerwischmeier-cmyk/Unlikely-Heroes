@@ -11,7 +11,7 @@ static var ON: bool = not OS.get_cmdline_user_args().has("--no-g874") and preloa
 
 ## boughs per tree: the angle they leave the deck at, and how far they turn on the way up (degrees; 0 = +x, 90 = +z).
 ## Sky Tree: the pad comes in at 150, the zipline leaves at 30, the bridge at -90. Lookout Tree: bridge at 90, hooks at 0.
-const SKY := [[-32.0, -8.0], [82.0, -10.0], [196.0, -20.0], [232.0, 6.0]]
+const SKY := [[-8.0, -8.0], [82.0, -10.0], [196.0, -20.0], [232.0, 6.0]]
 const LOOKOUT := [[-46.0, 6.0], [44.0, -12.0], [158.0, 12.0], [226.0, 16.0]]
 
 static func canopies(K, sky: Vector3, sky_r: float, look: Vector3, look_r: float) -> void:
