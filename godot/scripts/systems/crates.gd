@@ -56,6 +56,7 @@ class Crate extends StaticBody3D:
 			mi.position = Vector3(0, size * 0.5, sz * (size * 0.5 + 0.02)); mi.rotation.x = PI / 2; mi.scale = Vector3(1, 0.25, 1)
 			if P505.ON: mi.mesh = P505.cog(snappedf(size * 0.21, 0.001), 0.03); mi.rotation.x = 0.0; mi.scale = Vector3.ONE
 			preload("res://scripts/level/cele533/cele533.gd").badge(mi, size)   # cele533
+			preload("res://scripts/level/g847/g847.gd").badge(mi, size, sz)   # g847: upright
 			add_child(mi)
 
 	func center() -> Vector3:
@@ -78,6 +79,7 @@ class Crate extends StaticBody3D:
 		remove_from_group("targets"); collision_layer = 0
 		var c := center()
 		FX.explosion(c, 0.55 if not big else 0.8, chunk_mats)
+		preload("res://scripts/level/g847/g847.gd").pieces(self, model, size)   # g847
 		FX.puff(c, Color(0.85, 0.75, 0.6))
 		FX.shake(0.3)
 		Snd.at("crate_break" if randf() < 0.5 else "crate_break_2", c, 0, 0.1, 0.0); Snd.at("sprocket_burst", c, -8, 0.1, 0.0)

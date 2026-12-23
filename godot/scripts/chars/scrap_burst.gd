@@ -10,6 +10,7 @@ const SMALL := ["sprocket", "sprocket", "sprocket_small", "bolt", "bolt", "nut",
 const LIFE := 1.9
 const D236 := preload("res://scripts/level/debris236/debris236.gd")   # debris236: each bit lands on the floor under itself
 const C331 := preload("res://scripts/level/cam331/cam331.gd")         # cam331: a thrown model part at the lens is hidden
+const G847 := preload("res://scripts/level/g847/g847.gd")             # g847: a crate's bars and corners lie on the floor, not half in it
 
 static var _meshes := {}      # bit name -> [Mesh, Material]
 static var _unlit := {}       # livery material with its glow on -> the same without (shared)
@@ -104,8 +105,9 @@ func _process(dt: float) -> void:
 		v.y -= 24.0 * dt
 		var gp := n.global_position + v * dt
 		var gy: float = D236.ground(self, p, gp) if D236.ON else ground
-		if gp.y < gy + 0.04 and v.y < 0.0:
-			gp.y = gy + 0.04
+		var low := G847.low(n) if p.has("part") else 0.04
+		if gp.y < gy + low and v.y < 0.0:
+			gp.y = gy + low
 			v.y = -v.y * 0.38
 			v.x *= 0.55; v.z *= 0.55
 			p.spin = p.spin * 0.5
@@ -114,6 +116,7 @@ func _process(dt: float) -> void:
 		n.global_position = gp
 		var sp: Vector3 = p.spin
 		n.rotate_x(sp.x * dt); n.rotate_y(sp.y * dt); n.rotate_z(sp.z * dt)
+		if v.y == 0.0 and p.has("part"): G847.settle(n, dt); p.spin = Vector3.ZERO if n.has_meta(&"g847") else sp
 		if p.life < 0.3: n.scale = Vector3.ONE * p.s0 * maxf(0.01, p.life / 0.3)
 		if p.has("part") and C331.ON: C331.debris_hide(self, p)
 	if alive == 0 and t > 0.2: queue_free()
