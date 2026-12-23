@@ -14,7 +14,13 @@ func _scan() -> void:
 	if K.log_on: print("[keep494] first pass: %s" % K.stats)
 
 func _on_added(n: Node) -> void:
-	if (n is CPUParticles3D or n is GPUParticles3D) and n.get_parent() != FX: _later.call_deferred(n)
+	if (n is CPUParticles3D or n is GPUParticles3D) and n.get_parent() != FX:
+		if F1038: _later_any.call_deferred(n)
+		else: _later.call_deferred(n)
+
+static var F1038: bool = not OS.get_cmdline_user_args().has("--no-f1038")   # f1038: untyped, a freed emitter is skipped (see black481)
+func _later_any(n) -> void:
+	if is_instance_valid(n): _later(n)
 
 ## once its builder has set it up (the same frame, deferred)
 func _later(n: Node) -> void:

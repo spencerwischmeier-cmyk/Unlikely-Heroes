@@ -51,7 +51,15 @@ func _scan() -> void:
 
 ## emitters built later (areas finishing deferred, env airs, env477 ...): looked at once they're set up
 func _on_added(n: Node) -> void:
-	if n is CPUParticles3D and L != null and is_instance_valid(L) and L.is_ancestor_of(n): _one.call_deferred(n)
+	if n is CPUParticles3D and L != null and is_instance_valid(L) and L.is_ancestor_of(n):
+		if F1038: _one_later.call_deferred(n)
+		else: _one.call_deferred(n)
+
+## f1038: untyped, so an emitter freed before the call (Continue on a finished level) is skipped, not an engine error
+## (as save397 does in aniso366). `--no-f1038` = the typed call as before.
+static var F1038: bool = not OS.get_cmdline_user_args().has("--no-f1038")
+func _one_later(p) -> void:
+	if is_instance_valid(p): _one(p)
 
 func _one(p: CPUParticles3D) -> void:
 	if not is_instance_valid(p) or _done.has(p.get_instance_id()): return
