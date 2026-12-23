@@ -94,6 +94,7 @@ func _exit_tree() -> void:
 static var F1005 := not OS.get_cmdline_user_args().has("--no-f1005")
 const G630 := preload("res://scripts/level/g630/g630.gd")
 func _hand_on() -> void:
+	if _fill and _s > 0 and not _need.is_empty(): _kept[_need.back()] = null      # half read (_ahead): read again from its first surface
 	for j: Array in _jobs:
 		if j[3] == null or _made.has(j[0]): continue      # up already
 		_kept[j[0]] = j[1]
