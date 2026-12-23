@@ -16,6 +16,8 @@ static func build(L) -> void:
 		if D506.on(): var n6: Node = D506.new(); n6.name = "Draw506"; L.add_child(n6)
 	var O738 := preload("res://scripts/level/o738/o738.gd")   # o738: small pieces stop casting where their shadow is too small to see
 	if O738.wanted(): var n7: Node = O738.new(); n7.name = "O738"; L.add_child(n7)
+	var O1053 := preload("res://scripts/level/o1053/o1053.gd")   # o1053: single props of many materials cast in one draw
+	if O1053.wanted(): var n8: Node = O1053.new(); n8.name = "O1053"; L.add_child(n8)
 	if Device.tier() == "pc" and fp and not a.has("--no-pop493"):   # pop493: the yard, its life scene and the chaos haze fade too
 		var n4: Node = load("res://scripts/level/pop493/pop493.gd").new(); n4.name = "Pop493"; L.add_child(n4)
 	for s in a:
