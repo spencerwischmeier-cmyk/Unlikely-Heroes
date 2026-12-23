@@ -1227,6 +1227,7 @@ func _physics_process(dt: float) -> void:
 			FX.sparks(to, Color(1, 0.4, 0.25), 8, 4)
 			s.node.queue_free(); shots.remove_at(i); continue
 		s.node.global_position = to
+		preload("res://scripts/level/i656/i656_rec.gd").enemy_flight(s, dt)   # i825: a case or cone it flies through moves
 	# pickups
 	if player:
 		var target := player.global_position + Vector3(0, 0.8, 0)
