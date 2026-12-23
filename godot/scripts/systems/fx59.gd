@@ -29,7 +29,7 @@ var _soft: GradientTexture2D
 var _ringtex: Texture2D
 var _tailtex: GradientTexture2D
 var _mats := {}
-var _shell_mat: StandardMaterial3D
+var _shell_mat: Material
 var _core_mat: StandardMaterial3D
 var _scorch_mat: StandardMaterial3D
 
@@ -55,6 +55,7 @@ func _ready() -> void:
 	_ringtex = _grad(Vector2(0.5, 0.5), Vector2(1.0, 0.5), true, [[0.0, Color(1, 1, 1, 0)], [0.62, Color(1, 1, 1, 0.0)], [0.86, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
 	_tailtex = _grad(Vector2(0.5, 0.0), Vector2(0.5, 1.0), false, [[0.0, Color(1, 1, 1, 0.95)], [1.0, Color(1, 1, 1, 0)]], 4, 32)
 	_shell_mat = _unshaded(Color(0.1, 0.0, 0.03, 0.55), false)
+	if preload("res://scripts/level/g997/g997.gd").ON: _shell_mat = preload("res://scripts/level/g997/g997.gd").shell()     # g997: soft at its edge
 	_core_mat = _unshaded(Color(1.0, 0.97, 0.88, 1.0), false)
 	_core_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	_scorch_mat = _unshaded(Color(0.04, 0.03, 0.03, 0.62), false)

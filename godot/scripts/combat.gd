@@ -889,11 +889,13 @@ func _explode(pos: Vector3, radius: float, dmg: float, wpn: String, scale := 1.0
 static func beam_basis(a: Vector3, b: Vector3, w: float) -> Basis:
 	return Basis(Quaternion(Vector3.UP, (b - a).normalized())).scaled_local(Vector3(w, a.distance_to(b), w))
 
+const G997 := preload("res://scripts/level/g997/g997.gd")
 func _arc_line(a: Vector3, b: Vector3) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = bolt_mesh; mi.material_override = gold_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); mi.global_position = (a + b) * 0.5
 	mi.global_basis = beam_basis(a, b, 0.6)   # lance465
+	if G997.ON: mi.material_override = G997.arc(); mi.global_basis = beam_basis(a, b, G997.WIDE)     # g997: a crooked spark
 	var tw := mi.create_tween(); tw.tween_interval(0.07); tw.tween_callback(mi.queue_free)
 
 ## Wrench swing. `step` is the combo step: 1 and 2 are quick swings in front, 3 is a spinning finisher
