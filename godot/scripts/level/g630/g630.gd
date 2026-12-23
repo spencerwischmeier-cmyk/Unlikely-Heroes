@@ -115,13 +115,23 @@ func dress(g: GeometryInstance3D, m: ArrayMesh) -> void:
 		if src == null and g is MeshInstance3D: src = (g as MeshInstance3D).get_active_material(i)
 		if src == null: src = m.surface_get_material(i)
 		var held := _hold(src, g)
+		if _tell: _say(held if held != null else src, m, i, g)
 		if held == null: continue
+		if _tell: g.set_meta("g630_%d" % i, true)
 		if g.material_override:
 			if m.get_surface_count() == 1: RenderingServer.instance_geometry_set_material_override(g.get_instance(), held.get_rid())
 			return
 		if g is MeshInstance3D: RenderingServer.instance_set_surface_override_material(g.get_instance(), i, held.get_rid())
 		else:                                                          # a MultiMesh has no override per surface
 			RenderingServer.mesh_surface_set_material(m.get_rid(), i, held.get_rid()); _undo.append([m, i, src])
+
+## `--warm500-log`: its scan can't see what is set on the RenderingServer, so the looks drawn from here on are listed in its form
+static var _tell := _args.has("--warm500-log")
+var _told := {}
+func _say(d: Material, m: ArrayMesh, i: int, g: Node) -> void:
+	var W := preload("res://scripts/level/warm500/warm500.gd")
+	var k := "%s @%s" % [W.LOG.key(d), W.layout(m, i)]
+	if not _told.has(k): _told[k] = true; print("[warm500] LATE %.1f s  %s  | rods %s | g630.gd" % [_t, k, g.name])
 
 func _hold(src: Material, g: Node) -> ShaderMaterial:
 	if src == null: return null

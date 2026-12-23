@@ -9,6 +9,8 @@ extends Node
 const Flake := preload("res://scripts/level/flake265/flake265.gd")
 const Islet := preload("res://scripts/level/islet543/islet543.gd")
 const O629 := preload("res://scripts/level/o629/o629.gd")
+const Once := preload("res://scripts/level/o618/once618.gd")
+static var F821: bool = not OS.get_cmdline_user_args().has("--no-f821")
 const FROM := ["void vertex() {\n	lp = VERTEX;",
 	"	float strata = 0.5 + 0.5 * sin(wp.y * 2.3 + n * 4.0);",
 	"	ALBEDO = c;"]
@@ -49,5 +51,6 @@ static func shader(base: Shader) -> Shader:
 	# (these cones are smoother than the islets' faces: the joints would look drawn on, so they are fainter, and the ledges stronger)
 	var rock := src.substr(i, j - i).replace("ledge * 0.3 *", "ledge * 0.55 *").replace("- 0.25 * (1.0", "- 0.08 * (1.0").replace("- crack * 0.2 + grain * 0.12", "- crack * 0.05 + grain * 0.2")
 	code = code.replace("float hash(vec3 p)", rock + "float hash(vec3 p)")
+	if F821: return Once.of(code)      # f821: the very shader o727 has drawn during loading
 	var sh := Shader.new(); sh.code = code
 	return sh

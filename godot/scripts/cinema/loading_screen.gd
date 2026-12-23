@@ -5,7 +5,13 @@ extends CanvasLayer
 ## Look: "porch lights" — a blurred view of the level, SKYHARBOR, a junk tip, and a string of bulbs that light
 ## up with progress. `progress` 0..1 is set by the caller; `done()` fades it out and frees it.
 
+const FRAME := "shader_type canvas_item; void fragment(){ vec2 d = UV - 0.5; COLOR = vec4(0.0, 0.0, 0.0, smoothstep(0.25, 0.75, length(d * vec2(1.0, 1.2))) * 0.8); }"
 var progress := 0.0
+var place := "Vesk's Junkyard  ·  7:58 AM"
+## o730: a screen that another takes over from leaves its tip and how far its bulbs were, so the change can't be seen
+static var _left := { t = -100000, tip = "", to = 0.0 }
+var _from := 0.0
+var _tip := ""
 var _shown := 0.0
 var _root: Control
 var _bulbs: Array = []
@@ -36,8 +42,7 @@ func _ready() -> void:
 		pic.modulate = Color(0.55, 0.55, 0.55)
 		_root.add_child(pic)
 	var vig := ColorRect.new(); vig.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; void fragment(){ vec2 d = UV - 0.5; COLOR = vec4(0.0, 0.0, 0.0, smoothstep(0.25, 0.75, length(d * vec2(1.0, 1.2))) * 0.8); }"
+	var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(FRAME)      # (o727 has drawn it behind the title)
 	var sm := ShaderMaterial.new(); sm.shader = sh; vig.material = sm
 	_root.add_child(vig)
 	var title_f: Font = load("res://fonts/LilitaOne-Regular.ttf")
@@ -49,10 +54,13 @@ func _ready() -> void:
 	t.add_theme_color_override("font_shadow_color", Color(0.42, 0.23, 0.06)); t.add_theme_constant_override("shadow_offset_y", 5)
 	t.add_theme_constant_override("shadow_offset_x", 0)
 	_place(t, Vector2(0.055, 0.66))
-	var s := _text("Vesk's Junkyard  ·  7:58 AM", body_f, 24, cream); _place(s, Vector2(0.058, 0.79))
+	var s := _text(place, body_f, 24, cream); _place(s, Vector2(0.058, 0.79))
 	var tip_h := _text("JUNK TIP", title_f, 22, gold); tip_h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_place(tip_h, Vector2(0.62, 0.075), Vector2(0.325, 0.05))
-	var tip := _text(TIPS[randi() % TIPS.size()], body_f, 20, cream)
+	_tip = TIPS[randi() % TIPS.size()]
+	if Time.get_ticks_msec() - int(_left.t) < 10000: _tip = _left.tip; _from = _left.to; _shown = _from; _a = 1.0      # (the same picture is up already: no fade)
+	_left.t = -100000
+	var tip := _text(_tip, body_f, 20, cream)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_place(tip, Vector2(0.62, 0.12), Vector2(0.325, 0.2))
 	_label = _text("LOADING", sten_f, 22, gold); _label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -72,7 +80,7 @@ func _ready() -> void:
 			b.offset_left = -11; b.offset_right = 11; b.offset_top = -11; b.offset_bottom = 11
 			_root.add_child(b)
 			if lit_one: b.modulate.a = 0.0; _bulbs.append(b)
-	_root.modulate.a = 0.0
+	_root.modulate.a = _a
 
 func _text(s: String, f: Font, size: int, c: Color) -> Label:
 	var l := Label.new(); l.text = s; l.add_theme_font_override("font", f); l.add_theme_font_size_override("font_size", size)
@@ -85,7 +93,7 @@ func _place(c: Control, at: Vector2, size := Vector2(0.6, 0.12)) -> void:
 func _process(dt: float) -> void:
 	_a = move_toward(_a, 0.0 if _closing else 1.0, dt * (2.5 if _closing else 6.0))
 	_root.modulate.a = _a
-	_shown = move_toward(_shown, clampf(progress, 0.0, 1.0), dt * 1.5)
+	_shown = move_toward(_shown, lerpf(_from, 1.0, clampf(progress, 0.0, 1.0)), dt * 1.5)
 	var lit := _shown * N_BULBS
 	var tt := Time.get_ticks_msec() * 0.001
 	for i in N_BULBS:
@@ -93,6 +101,10 @@ func _process(dt: float) -> void:
 		(_bulbs[i] as Control).modulate.a = on * (0.9 + 0.1 * sin(tt * 9.0 + i * 1.7))
 	_label.text = "LOADING" + ".".repeat(int(tt * 2.0) % 4)
 	if _closing and _a <= 0.0: queue_free()
+
+## another loading screen comes up over this one next
+func hand_over() -> void:
+	_left = { t = Time.get_ticks_msec(), tip = _tip, to = _shown }
 
 ## Fill the last bulbs, then fade out (the caller's scene starts from black underneath).
 func done() -> void:

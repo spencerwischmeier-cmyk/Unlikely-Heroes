@@ -84,7 +84,7 @@ func setup(c: Node, b: Node, d: Dictionary) -> void:
 	f_stamp = load("res://fonts/BlackOpsOne-Regular.ttf")
 	if ResourceLoader.exists("res://textures/signs/grudd_icon.png"): icon = load("res://textures/signs/grudd_icon.png")
 	# the freeze frame: the last rendered frame, graded in a shader
-	var img := C.get_viewport().get_texture().get_image()
+	var img: Image = preload("res://scripts/level/f755/f755.gd").frame(C.get_viewport())
 	if img == null or img.is_empty(): img = Image.create(4, 4, false, Image.FORMAT_RGB8)   # headless/dummy renderer has no frame
 	freeze = TextureRect.new()
 	freeze.texture = ImageTexture.create_from_image(img)
@@ -92,7 +92,7 @@ func setup(c: Node, b: Node, d: Dictionary) -> void:
 	freeze.stretch_mode = TextureRect.STRETCH_SCALE
 	freeze.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	freeze.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mat = ShaderMaterial.new(); mat.shader = Shader.new(); mat.shader.code = FREEZE_SHADER
+	mat = ShaderMaterial.new(); mat.shader = preload("res://scripts/level/o618/once618.gd").of(FREEZE_SHADER)      # (o727 has drawn it behind the title)
 	mat.set_shader_parameter("px", Vector2(img.get_width(), img.get_height()))
 	freeze.material = mat
 	add_child(freeze)

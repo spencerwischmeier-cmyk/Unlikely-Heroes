@@ -57,7 +57,7 @@ func _cut(mmi: MultiMeshInstance3D) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; part.name = "%s_%d_%d" % [mmi.name, c.x, c.y]
 		mmi.add_sibling(part)
 		if mmi.name == "UnderLamps":      # their wire guards, too thin to see from further off
-			var g := MultiMeshInstance3D.new(); var gm := m.duplicate() as MultiMesh; g.multimesh = gm; gm.mesh = _caged(mm.mesh)
+			var g := MultiMeshInstance3D.new(); var gm := preload("res://scripts/level/f755/f755.gd").copy(m); g.multimesh = gm; gm.mesh = _caged(mm.mesh)
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.name = "UnderGuards_%d_%d" % [c.x, c.y]
 			g.visibility_range_end = 70.0; mmi.add_sibling(g)
 	mmi.visible = false
