@@ -13,6 +13,12 @@ const NEAR := 30.0            # m
 const MARGIN := 3.0           # m: no flicking to and fro at the border
 const PAIRS := [5, 7, 10, 14, 19]
 const NAME := "Far732"
+## o959 (`--no-o959` = off): a stand-in is one draw but whole, and picks its far version by its nearest corner, so for heavy props (the junkyard's
+## scrap: 75,000 triangles in one draw) it cost far more than the squares it replaced. It now starts where it is light enough:
+const STEPS := [30.0, 45.0, 60.0, 90.0, 130.0, 180.0, 250.0]      # m outside the block; no stand-in at all if none will do
+const WORTH := 4000.0         # triangles for each draw saved: lod500's own rate (its min_tris)
+const PX := 704.0             # pixels of a thing 1 m wide 1 m away, 1080 lines and 75 degrees high
+static var LIGHT := not OS.get_cmdline_user_args().has("--no-o959")
 static var ON := not OS.get_cmdline_user_args().has("--no-o732")
 static var log_on := OS.get_cmdline_user_args().has("--o732-log")
 
@@ -28,7 +34,7 @@ static func strand(len_m: float, wid_m: float) -> Vector2:
 ## `bufs`: their instances, in the same order
 static func join(made: Array[MultiMeshInstance3D], bufs: Array[PackedFloat32Array]) -> void:
 	if not on() or made.size() < 2 or bufs.size() != made.size() or DisplayServer.get_name() == "headless": return      # (the dummy renderer keeps no instances)
-	var blocks := {}
+	var blocks := {}; var vers := _versions(made[0].multimesh.mesh) if LIGHT else []
 	for i in made.size():
 		var n := made[i]
 		var c := n.global_transform * n.get_aabb().get_center()
@@ -39,6 +45,10 @@ static func join(made: Array[MultiMeshInstance3D], bufs: Array[PackedFloat32Arra
 		var ps: PackedInt32Array = blocks[k]
 		if ps.size() < 2: continue
 		var a := made[ps[0]]; var src := a.multimesh
+		var near := NEAR
+		if LIGHT:
+			near = _start(vers, a, ps, made)
+			if near < 0.0: continue
 		var buf := PackedFloat32Array(); var n := 0
 		for p in ps: buf.append_array(bufs[p]); n += made[p].multimesh.instance_count
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -51,8 +61,34 @@ static func join(made: Array[MultiMeshInstance3D], bufs: Array[PackedFloat32Arra
 			if String(p.name).begins_with("instance_shader_parameters/"): far.set(p.name, a.get(p.name))
 		far.multimesh = mm
 		# (a draw distance is measured to the middle of the box)
-		far.visibility_range_begin = (a.global_transform * mm.get_aabb()).size.length() * 0.5 + NEAR
+		far.visibility_range_begin = (a.global_transform * mm.get_aabb()).size.length() * 0.5 + near
 		far.visibility_range_begin_margin = MARGIN
 		a.get_parent().add_child(far)
 		for p in ps: made[p].visibility_parent = made[p].get_path_to(far)
 		if log_on: print("[o732] %s: %d patches, %d pieces, one draw from %.0f m" % [a.get_parent().name + "/" + far.name, ps.size(), n, far.visibility_range_begin])
+
+## [[triangles, [[error in metres, triangles], ...]] a surface] of a mesh
+static func _versions(m: Mesh) -> Array:
+	var out := []
+	for i in m.get_surface_count():
+		var s := RenderingServer.mesh_get_surface(m.get_rid(), i); var wide := 2 if int(s.vertex_count) <= 65536 else 4; var l := []
+		for e in s.get("lods", []): l.append([float(e.edge_length), (e.index_data as PackedByteArray).size() / wide / 3])
+		out.append([(int(s.index_count) if int(s.get("index_count", 0)) > 0 else int(s.vertex_count)) / 3, l])
+	return out
+
+## how far outside its block a stand-in for the squares `ps` starts to be worth it, -1 for never
+static func _start(vers: Array, a: MultiMeshInstance3D, ps: PackedInt32Array, made: Array[MultiMeshInstance3D]) -> float:
+	var n := 0
+	for p in ps: n += made[p].multimesh.instance_count
+	var sc := a.global_basis.get_scale(); var size := maxf(sc.x, maxf(sc.y, sc.z)) / a.lod_bias
+	for d: float in STEPS:
+		var tris := 0
+		for s in vers:
+			var t: int = s[0]
+			for e in s[1]:
+				if e[0] * size / d * PX >= 1.0: break
+				t = e[1]
+			tris += t
+		if float(tris) * n <= WORTH * (ps.size() - 1): return d
+		if log_on and d == STEPS[-1]: print("[o732] no stand-in: %s, %d patches, %d pieces of %d triangles even at %.0f m" % [a.get_parent().name, ps.size(), n, tris, d])
+	return -1.0
