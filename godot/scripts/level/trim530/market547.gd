@@ -12,6 +12,7 @@ const Bags := preload("res://scripts/level/bags514/bags514.gd")
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Device := preload("res://scripts/device.gd")
+const G1076 := preload("res://scripts/level/g1076/g1076.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-market547")
 static var _jobs: Array = []          # pieces waiting for their wall: { T, at, flat, parts = [[mesh, material, place, colour, shadow]] }
@@ -77,9 +78,12 @@ class Fit extends Node:
 	var _need: Array = []
 	var _raw := {}                # mesh id -> [[vertices, indices], ...]
 	var _tri := {}                # mesh id -> TriangleMesh
+	var _clear := {}              # g1076: ids of meshes that are glass all over
+	var _pane := {}               # g1076: mesh id -> TriangleMesh of its glass
 	var _solid: Array = []        # [mesh, material, place, colour, shadow] ready to add
 	var _bent := {}               # material and square -> { mat, v, n, uv, c, i }
 	var _frames := 0
+	var panes := 0                # g1076: bits of stain left off windows
 	var _slow := 0                # usec, the longest frame of its own
 
 	func _ready() -> void:
@@ -114,6 +118,9 @@ class Fit extends Node:
 
 	func _look_at(g: GeometryInstance3D) -> void:
 		if not g.is_visible_in_tree(): return
+		if G1076.ON and g.material_override != null and G1076.glass(g.material_override):
+			if g is MeshInstance3D and (g as MeshInstance3D).mesh: _clear[(g as MeshInstance3D).mesh.get_instance_id()] = true
+			elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and (g as MultiMeshInstance3D).multimesh.mesh: _clear[(g as MultiMeshInstance3D).multimesh.mesh.get_instance_id()] = true
 		if g is MeshInstance3D and (g as MeshInstance3D).mesh: _stand((g as MeshInstance3D).mesh, g.global_transform)
 		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and (g as MultiMeshInstance3D).multimesh.mesh:
 			var mm := (g as MultiMeshInstance3D).multimesh
@@ -144,31 +151,44 @@ class Fit extends Node:
 		for s in m.get_surface_count():
 			if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: continue
 			var ar := m.surface_get_arrays(s)
-			if not ar.is_empty() and ar[Mesh.ARRAY_VERTEX] != null: out.append([ar[Mesh.ARRAY_VERTEX], ar[Mesh.ARRAY_INDEX]])
+			if not ar.is_empty() and ar[Mesh.ARRAY_VERTEX] != null: out.append([ar[Mesh.ARRAY_VERTEX], ar[Mesh.ARRAY_INDEX], G1076.ON and (_clear.has(id) or G1076.glass(m.surface_get_material(s)))])
 		_raw[id] = out
 
 	# ---- in the thread
 	func _work() -> void:
 		for id in _raw:
-			var f := PackedVector3Array()
+			var f := PackedVector3Array(); var glass := PackedVector3Array()
 			for r in _raw[id]:
-				var v: PackedVector3Array = r[0]
-				if r[1] == null: f.append_array(v); continue
-				var ix: PackedInt32Array = r[1]; var from := f.size(); f.resize(from + ix.size())
-				for i in ix.size(): f[from + i] = v[ix[i]]
+				var v: PackedVector3Array = r[0]; var from := f.size()
+				if r[1] == null: f.append_array(v)
+				else:
+					var ix: PackedInt32Array = r[1]; f.resize(from + ix.size())
+					for i in ix.size(): f[from + i] = v[ix[i]]
+				if r[2]: glass.append_array(f.slice(from))
 			if f.is_empty(): continue
 			var tm := TriangleMesh.new()
 			if tm.create_from_faces(f): _tri[id] = tm
+			if glass.is_empty(): continue
+			var gm := TriangleMesh.new()
+			if gm.create_from_faces(glass): _pane[id] = gm
 		_raw = {}
 		for j in jobs: _seat(j)
-		_tri = {}
+		_tri = {}; _pane = {}
 
 	## how far the drawn wall stands out from the wall T at (x, y), INF when there is none
-	func _depth(j: Dictionary, T: Transform3D, x: float, y: float) -> float:
+	func _depth(j: Dictionary, T: Transform3D, x: float, y: float) -> float: return _front(j, T, x, y, _tri)
+
+	## g1076: is the wall drawn at (x, y), `z` out from T, a window? (some panes lie 8 mm before an older plate)
+	func _on_pane(j: Dictionary, T: Transform3D, x: float, y: float, z: float) -> bool:
+		if _pane.is_empty() or z == INF: return false
+		var g := _front(j, T, x, y, _pane)
+		return g != INF and g > z - 0.012
+
+	func _front(j: Dictionary, T: Transform3D, x: float, y: float, tri: Dictionary) -> float:
 		var mid := T * Vector3(x, y, 0); var n := T.basis.z.normalized() * REACH; var best := INF
 		for e in j.near:
-			if not _tri.has(e[0]) or not (e[2] as AABB).has_point(mid): continue
-			var h: Dictionary = (_tri[e[0]] as TriangleMesh).intersect_segment((e[1] as Transform3D).affine_inverse() * (mid + n), (e[1] as Transform3D).affine_inverse() * (mid - n))
+			if not tri.has(e[0]) or not (e[2] as AABB).has_point(mid): continue
+			var h: Dictionary = (tri[e[0]] as TriangleMesh).intersect_segment((e[1] as Transform3D).affine_inverse() * (mid + n), (e[1] as Transform3D).affine_inverse() * (mid - n))
 			if h.is_empty(): continue
 			var z := ((e[1] as Transform3D) * (h.position as Vector3) - mid).dot(n) / REACH
 			if best == INF or z > best: best = z                 # the face nearest to the viewer
@@ -227,13 +247,13 @@ class Fit extends Node:
 	## a stain bent over what is behind it. 0: nothing there, 1: the wall was where it lay, 2: bent
 	func _bend(j: Dictionary, T: Transform3D, xf: Transform3D, mat: Material, col: Color) -> int:
 		var nx := clampi(ceili(xf.basis.x.length() / 0.2), 2, 14); var ny := clampi(ceili(xf.basis.y.length() / 0.2), 2, 20)
-		var back := T.affine_inverse(); var P := PackedVector3Array(); var Z := PackedFloat32Array(); var flat := true
+		var back := T.affine_inverse(); var P := PackedVector3Array(); var Z := PackedFloat32Array(); var flat := true; var on: Array[bool] = []
 		for a in ny + 1:
 			for b in nx + 1:
 				var q := back * (xf * Vector3(float(b) / nx - 0.5, -float(a) / ny, 0))
 				var z := _depth(j, T, q.x, q.y)
 				if z == INF or absf(z) > 0.02: flat = false
-				Z.append(z); P.append(Vector3(q.x, q.y, 0.0 if z == INF else z))
+				Z.append(z); P.append(Vector3(q.x, q.y, 0.0 if z == INF else z)); on.append(_on_pane(j, T, q.x, q.y, z))
 		var at := xf.origin
 		var key := "%d_%d_%d" % [mat.get_instance_id(), floori(at.x / CELL), floori(at.z / CELL)]
 		if not _bent.has(key): _bent[key] = { mat = mat, v = PackedVector3Array(), n = PackedVector3Array(), uv = PackedVector2Array(), c = PackedColorArray(), i = PackedInt32Array() }
@@ -244,6 +264,9 @@ class Fit extends Node:
 				var k := a * w + b; var lo := INF; var hi := -INF
 				for m in [k, k + 1, k + w, k + w + 1]: lo = minf(lo, Z[m]); hi = maxf(hi, Z[m])
 				if hi == INF or hi - lo > 0.3: continue                       # past the edge of the wall, or over a step
+				if on[k] and on[k + 1] and on[k + w] and on[k + w + 1]: panes += 1; continue
+				var c := (P[k] + P[k + w + 1]) * 0.5
+				if not _pane.is_empty() and _on_pane(j, T, c.x, c.y, _depth(j, T, c.x, c.y)): panes += 1; continue
 				got = true
 				for m in [k, k + 1, k + w, k + 1, k + w + 1, k + w]: o.i.append(from + m)
 		if not got: return 0
@@ -255,7 +278,7 @@ class Fit extends Node:
 				var n := (P[r] - P[l]).cross(P[u] - P[d])
 				n = Vector3(0, 0, 1) if n.length_squared() < 1e-9 or Z[k] == INF else n.normalized()
 				if n.z < 0.0: n = -n
-				o.v.append(T * (P[k] + n * 0.018)); o.n.append(T.basis * n); o.uv.append(Vector2(float(b) / nx, float(a) / ny)); o.c.append(col)
+				o.v.append(T * (P[k] + n * 0.018)); o.n.append(T.basis * n); o.uv.append(Vector2(float(b) / nx, float(a) / ny)); o.c.append(Color(col, 0.0) if on[k] else col)
 		return 1 if flat else 2
 
 	# ---- back on the main thread
@@ -276,6 +299,7 @@ class Fit extends Node:
 			root.add_child(mi)
 
 	func _tell() -> void:
+		if G1076.LOG: print("[g1076] %d bits of stain kept off glass (%s)" % [panes, by.get_file()])
 		if OS.get_cmdline_user_args().has("--look46-stats") or G961Log:
 			print("[market547] of %d pieces %d stay, %d moved or bent onto the wall, %d left out; %d meshes read, %d nodes, up after %d frames, longest %.1f ms" % [jobs.size(), stats.stay, stats.move, stats.out, _need.size(), root.get_child_count(), _frames, _slow / 1000.0])
 
