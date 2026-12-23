@@ -166,7 +166,7 @@ func _open(i: int, pause := true) -> void:
 	if fresh:
 		Snd.bark("gizmart", "restock"); hello_cd = 20.0
 		info_text = "NEW STOCK! Gizmart restocks as Skyharbor gets less broken."
-	elif hello_cd <= 0.0: Snd.bark("gizmart", "hello"); hello_cd = 20.0
+	elif hello_cd <= 0.0 and not preload("res://scripts/level/l858/l858.gd").citizen_talks(): Snd.bark("gizmart", "hello"); hello_cd = 20.0     # l858: not over a citizen's thank-you
 	if rows.size() > 0: rows[0].button.grab_focus()
 	E495.opened(self, fresh)
 

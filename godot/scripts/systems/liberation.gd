@@ -554,6 +554,7 @@ func _greet(p: Dictionary, may_speak: bool) -> void:
 		for pre in ["lib_%s_thanks_%d", "panic_%s_cheer_%d"]:
 			var id: String = pre % [who, i]
 			if ResourceLoader.exists(Snd.vpath(id)): ids.append(id)
+	ids = preload("res://scripts/level/l858/l858.gd").fresh(ids)     # l858: after the boss, no fight cries and nothing twice in 150 s
 	if ids.is_empty(): return
 	_say(p, preload("res://scripts/level/repeat271/repeat271.gd").pick_line(ids, ids[rng.randi() % ids.size()]), -2.0)   # repeat271: no line twice in 90 s
 	voice_cd = rng.randf_range(6.0, 11.0)
