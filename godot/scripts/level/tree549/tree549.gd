@@ -4,6 +4,7 @@ extends RefCounted
 ## on a thread, the bridge's ropes from square sticks, and the dome's ribs from boxes. run() goes over the finished pieces
 ## just before the kit's batches are written and gives each a proper shape. Places, sizes, colours, lights and colliders stay
 ## the same, every piece keeps its own node (the camera hides pieces one by one), and nothing draws from the kit's random numbers.
+const G1032 := preload("res://scripts/level/g1032/g1032.gd")
 const Device := preload("res://scripts/device.gd")
 const P532 := preload("res://scripts/level/plot532/plot532.gd")
 const J500 := preload("res://scripts/level/jobs500/jobs500.gd")
@@ -357,7 +358,9 @@ static func _dome(K, holder: Node3D, G) -> void:
 	for c in holder.get_children():
 		if not (c is MeshInstance3D): continue
 		if c.mesh is TorusMesh: c.mesh.rings = 96; c.mesh.ring_segments = 14
-		elif c.mesh is SphereMesh and c.mesh.is_hemisphere: c.mesh.radial_segments = 72; c.mesh.rings = 20
+		elif c.mesh is SphereMesh and c.mesh.is_hemisphere:
+			c.mesh.radial_segments = 72; c.mesh.rings = 20
+			if G1032.on(): c.mesh = G1032.open_dome(c.mesh)      # g1032: without the sheet of glass across its foot
 		elif c.mesh is SphereMesh: c.mesh.radial_segments = 32; c.mesh.rings = 16
 		elif c.mesh is BoxMesh and c.material_override == K.frame_mat: c.mesh = _lintel(c.mesh.size)
 		elif c.mesh is CylinderMesh and is_equal_approx(c.mesh.height, wall) and is_equal_approx(c.mesh.top_radius, r): c.mesh.radial_segments = 72

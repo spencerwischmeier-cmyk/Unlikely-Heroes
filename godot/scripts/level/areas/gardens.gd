@@ -19,6 +19,7 @@ const M := preload("res://scripts/mats.gd")
 const Y := 8.8
 const G749 := preload("res://scripts/level/g749/g749.gd")   # the pond's shore (PC)
 const L582 := preload("res://scripts/level/lily582/lily582.gd")   # lily pads, pond and stump up close (PC)
+const G1032 := preload("res://scripts/level/g1032/g1032.gd")   # g1032: rose arches with their feet in the beds (PC)
 const CONS := Rect2(-50, -50, 19, 14)          # Conservatory Isle
 const DOME := Vector3(-41.5, 8.8, -43)
 const DOME_R := 4.6
@@ -165,6 +166,7 @@ static func _promenade(L: Node3D, K, life) -> void:
 	K.flower_bed(-20.45, -25.5, 0.8, 22.0, Y, 0.55, true, 7.0)
 	# vine arches over the path, lanterns between
 	for z in [-15.2, -24.5, -33.0]:
+		if G1032.on(): G1032.arch(K, Vector3(-23.0, Y, z)); continue      # g1032: hoops standing in the beds
 		K.model("vine_arch", Vector3(-23.0, Y + 0.4, z), 0.0, 0.0, false, 0.85, 5.6)
 	K.garden_lamp(Vector3(-25.55, Y + 0.55, -21.7), 0.0, Color(1.0, 0.8, 0.5), false)
 	K.garden_lamp(Vector3(-20.45, Y + 0.55, -29.3), PI, Color(1.0, 0.8, 0.5), true)
