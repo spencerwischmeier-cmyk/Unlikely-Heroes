@@ -17,11 +17,11 @@ func _test() -> void:
 				if not _clear(from, ct): continue      # (a wall or its own collider stops the shot first)
 				open[k] = int(open.get(k, 0)) + 1
 				await _go(from + d.cross(Vector3.UP) * 6.0)      # (well off the line)
-				var a0 := int(R.kicked.get(k, 0)); var end1: Vector3 = await _fire(cb, from, to)
+				var a0 := int(R.kicked.get(k, 0)); var end1: Vector3 = await _fire(cb, from, to); _why1 = _why
 				if int(R.kicked.get(k, 0)) > a0: moved[k] = int(moved.get(k, 0)) + 1
 				var keep: Array = R.near; R.near = []; R._near_t = 9.0; var end2: Vector3 = await _fire(cb, from, to); R.near = keep; R._near_t = 0.0
 				ends += 1
-				if end1.distance_to(end2) > 0.01: bad += 1
+				if end1.distance_to(end2) > 0.01: bad += 1; print("[i825] %s at %s: ended %s, with the prop off the list %s; %s | %s" % [k, ct, end1, end2, _why1, _why])
 				break
 	for k in open: print("[i825] %s: %d of %d moved" % [k, int(moved.get(k, 0)), open[k]])
 	_check("an enemy's shot moves what it flies through (%d kinds)" % open.size(), not I825.on() or (open.size() > 8 and open.keys().all(func(k): return int(moved.get(k, 0)) == open[k])))
@@ -45,12 +45,16 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1; q.hit_from_inside = true
 	return get_viewport().world_3d.direct_space_state.intersect_ray(q).is_empty()
 
+var _why := ""; var _why1 := ""
 ## fired as a bot does; where it was last seen
 func _fire(cb: Node, from: Vector3, to: Vector3) -> Vector3:
 	for e in R.things: e.cd = 0.0
 	cb.enemy_shot(from, to)
 	var s: Dictionary = cb.shots[-1]; s.life = 0.6; var p := from; var n: Node3D = s.node
+	var steps := 0; var t0 := Engine.get_physics_frames(); var slow := 1.0
 	while is_instance_valid(n) and not n.is_queued_for_deletion() and cb.shots.has(s):
-		p = n.global_position
+		p = n.global_position; steps += 1; slow = minf(slow, Engine.time_scale)
 		if not await F.frame(self, true): break
+	var q := PhysicsRayQueryParameters3D.create(p, p + (s.vel as Vector3) * 0.02); q.collision_mask = 1; var hw := get_viewport().world_3d.direct_space_state.intersect_ray(q)      # what stopped it
+	_why = "on %s, %d steps, %d ticks, slowest %.2f, life %.3f, Vesk %s" % [hw.collider.get_path() if hw else "nothing", steps, Engine.get_physics_frames() - t0, slow, s.life, Game.player.global_position.snapped(Vector3.ONE * 0.01)]
 	return p
