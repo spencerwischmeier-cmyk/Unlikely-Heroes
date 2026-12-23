@@ -86,13 +86,24 @@ func prop(name_: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector
 	if am == null: return
 	var b := Basis.from_euler(Vector3(tilt.x, yaw, tilt.y)).scaled(Vector3.ONE * scale_)
 	var xf := Transform3D(b, pos)
-	if not batch.has(name_): batch[name_] = []
-	batch[name_].append(xf)
+	if not _past_end:
+		if not batch.has(name_): batch[name_] = []
+		batch[name_].append(xf)
 	if collide:
 		var ab: AABB = W515.box.get(name_, am.get_aabb())   # wreck515: the collider stays as it was
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = ab.size * 0.9; cs.shape = sh; cs.position = ab.get_center()
 		sb.add_child(cs); sb.transform = xf; add_child(sb)
+		if _past_end: _drop_later(sb)
+
+## g744: a barricade piece past the end of its bridge isn't drawn, but its solid body stays until the level is dressed: look64 and
+## others look for free ground with dice of their own, and one body less sent half of the plaza's and docks' small things elsewhere
+var _past_end := false
+const DRESSED := 20.0        # s of game time; the last passes that place things are done about 10 s in
+func _drop_later(sb: StaticBody3D) -> void:
+	if not is_inside_tree(): await tree_entered
+	await get_tree().create_timer(DRESSED, false).timeout
+	if is_instance_valid(sb): sb.queue_free()
 
 ## a solid scene prop (not batched), e.g. the skycar or a docks model; returns the node
 func model(path: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector2.ZERO) -> Node3D:
@@ -154,15 +165,14 @@ func barricade(a: Vector3, b: Vector3, rng: RandomNumberGenerator, gap_u := 0.5,
 		if absf(mid - len * gap_u) < gap_w * 0.5 + 1.0: u += 0.8; continue
 		var p := a + dir * mid
 		var pick := i % 4
-		if G744 and mid > len:
-			rng.randf()      # every kind of piece takes one number: what comes after stays as it was
-			break
+		_past_end = G744 and mid > len
 		if pick == 0 or pick == 2: prop("sawhorse", p, yaw + rng.randf_range(-0.15, 0.15), 1.0, Vector2.ZERO, true)
 		elif pick == 1: prop("sandbags", p, yaw + rng.randf_range(-0.1, 0.1), 1.0, Vector2.ZERO, true)
 		else:
 			prop("sandbags", p + Vector3(0, 0, 0), yaw, 0.9, Vector2.ZERO, true)
 			prop("cone", p + dir * 0.9 + Vector3(0.3, 0, 0), 0.0, 1.0, Vector2(0, 1.4) if rng.randf() < 0.4 else Vector2.ZERO)
 		u += 2.1; i += 1
+	_past_end = false
 	# the leftover pile they never got to
 	var pile := a + dir * (len * gap_u) + dir.cross(Vector3.UP) * 2.2
 	prop("sandbags", pile, yaw + 0.4, 0.8)
