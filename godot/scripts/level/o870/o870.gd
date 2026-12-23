@@ -4,7 +4,7 @@ extends RefCounted
 ## first (project memory o772). share() waits as flake265's frame(n, true) does, but only the first PER_FRAME ticks of a drawn frame
 ## count. Down to 30 frames a second nothing changes: such a frame has at most two ticks. For the big searches and builders only; what
 ## counts ticks to tell the time goes on using frame().
-const F := preload("res://scripts/level/flake265/flake265.gd")
+const F := preload("res://scripts/level/o838/o838.gd")      # flake265's frame() for static functions: ends with its node, also as the game closes
 const PER_FRAME := 2
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o870")
 static var _frame := -1       # the drawn frame `_first` belongs to
