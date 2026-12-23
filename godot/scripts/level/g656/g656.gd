@@ -10,6 +10,7 @@ extends RefCounted
 ## changes: Vesk walks the same invisible slopes. No random draws, so no other dressing moves.
 const Device := preload("res://scripts/device.gd")
 const J535 := preload("res://scripts/level/jib535/jib535.gd")
+const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: the nose keeps one stone
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g656") and Device.tier() == "pc" and not Device.lite()
 static var LOG: bool = OS.get_cmdline_user_args().has("--g656-log")
 static var _made := {}
@@ -101,7 +102,7 @@ static func tread(w: float, d: float, k: int) -> Mesh:
 			if p.y > -0.05: p.y -= 0.01
 			if dn < 0.05: p.z += 0.01
 		return p
-	var st := J535._tool(); sweep(st, xs, prof, mod)
+	var st := J535._tool(); sweep(st, xs, prof, mod); st = G811.lip(st, nose)
 	_made[key] = _done(st)
 	return _made[key]
 
