@@ -12,6 +12,9 @@ const MOST := 4
 const GAP := 2
 const TITLE_US := 4000
 const PLAY_US := 1500
+const HOLD_MOST := 16
+const HOLD_US := 120000
+const HOLD_LOOK := 40000
 var w: Node                # warm500
 var busy := true           # still looking
 var first := 0             # how many of warm500's own looks there are: they go first, and don't wait
@@ -27,12 +30,12 @@ func _init(warm: Node) -> void:
 	var hz := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else 60.0
 	_short = maxi(9000, int(1.25e6 / (hz if hz > 1.0 else 60.0)))
 
-## "title", "start" (Continue under way), "load" (a loading screen is up) or "play"
+## "title", "hold" (o730: a press is kept behind the loading screen until this is done), "start" (Continue under way), "load" (a loading screen is up) or "play"
 func _now() -> String:
 	if _bare or Game.main == null: return "title"
 	var m: Node = Game.main.get_node_or_null("Menus")
 	if m == null: return "play"
-	if str(m.get("state")) == "title": return "title"
+	if str(m.get("state")) == "title": return "hold" if w.get_tree().root.has_node("O730") else "title"
 	var cs: Node = Game.main.get_node_or_null("Cutscenes")
 	if cs != null and cs.get("loading") != null and is_instance_valid(cs.get("loading")): return "load"
 	var tr = m.get("title_root")
@@ -43,7 +46,8 @@ func count() -> int:
 	var t := Time.get_ticks_usec(); var took := t - _last if _last > 0 else 1 << 30
 	_last = t
 	var at := _now()
-	_n = mini(_n * 2, MOST) if at in ["title", "load"] and took < _short else 1
+	if at == "hold": _n = mini(_n + 2, HOLD_MOST) if took < HOLD_US else maxi(1, _n / 2)      # (only bulbs to keep moving)
+	else: _n = mini(_n * 2, MOST) if at in ["title", "load"] and took < _short else 1
 	var n := _n
 	if _drawn < first: n = mini(n, first - _drawn)
 	elif at == "start": n = 0
@@ -60,7 +64,7 @@ func look(pop: Node) -> void:
 	var t := Time.get_ticks_usec()
 	while not stack.is_empty():
 		var at := _now()
-		if at == "start" or Time.get_ticks_usec() - t > (w.SLICE_US if _bare else (PLAY_US if at == "play" else TITLE_US)):
+		if at == "start" or Time.get_ticks_usec() - t > (w.SLICE_US if _bare else (PLAY_US if at == "play" else (HOLD_LOOK if at == "hold" else TITLE_US))):
 			w._us += Time.get_ticks_usec() - t
 			if not await FR.frame(w): return
 			t = Time.get_ticks_usec()
