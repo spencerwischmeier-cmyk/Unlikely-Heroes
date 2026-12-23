@@ -24,6 +24,7 @@ extends Node
 ## `--no-atmos497` = off; `--no-atmos497-<smoke|city|laundry|traffic|gulls>`; `--atmos497-log` = census;
 ## (dev) `--atmos497-k=<0..1>` holds k there from the start, `--atmos497-ramp=<s>` shortens the ramp.
 const Device := preload("res://scripts/device.gd")
+const L764 := preload("res://scripts/level/l764/l764.gd")
 const Kit := preload("res://scripts/level/env361/env361_kit.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const A496 := preload("res://scripts/level/atmos496/atmos496.gd")
@@ -321,13 +322,26 @@ func _traffic_apply(snap: bool) -> void:
 	if snap and not _snapped.has("traffic"):
 		_snapped["traffic"] = true
 		_release_all()
-		if k >= 0.25:
+		if k >= 0.25 and L764.ON and _c452 and is_instance_valid(_c452): _come_home = true      # l764: once the city's towers are known (_ships_post)
+		elif k >= 0.25:
 			# a Continue: two already home on their decks, one on its way in
 			for j in 3:
 				var i := _hold()
 				if i < 0: break
 				_fly_home(i, 1.0 if j < 2 else 0.45)
 		_next_in = _rng.randf_range(20.0, 50.0)
+
+## l764: a way home onto deck `d` that is out of view and clear of every tower; empty when 16 tries found none
+var _come_home := false
+func _clear_home(s: Dictionary, d: Array) -> Dictionary:
+	for t in 16:
+		var a := _rng.randf() * TAU
+		var p0: Vector3 = (d[0] as Vector3) + Vector3(cos(a), 0, sin(a)) * float(d[1]) * 0.45 + Vector3(0, 2, 0)
+		var out := Vector3(p0.x - 30, 0, p0.z + 15).normalized().rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6))
+		var w := { node = s.node, kind = s.kind, len = s.len, u = 0.0, p0 = p0, p1 = p0 + Vector3(0, _rng.randf_range(50, 80), 0),
+			p2 = p0 + out * _rng.randf_range(400, 700) + Vector3(0, _rng.randf_range(550, 800), 0) }
+		if not _c452._seen(p0, 900.0) and _c452._pads.stand(_traffic, w, true): return w
+	return {}
 
 ## a shuttle or airship that is not flying: held back from traffic.gd's launches (its wait never runs out)
 func _hold() -> int:
@@ -371,9 +385,15 @@ func _fly_home(i: int, u0: float) -> void:
 		var bx: Array = _c452.call("_boxes")
 		if not bx.is_empty(): p0.y = float(_c452.call("_roof", p0, bx))
 	var out := Vector3(p0.x - 30, 0, p0.z + 15).normalized().rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6))
+	var way := {}
+	if L764.ON and _c452 and is_instance_valid(_c452) and _c452._pads:
+		way = _clear_home(s, d)
+		if way.is_empty(): s.wait = 5.0; return
+		p0 = way.p0
 	var h := { d = di, p0 = p0, p1 = p0 + Vector3(0, _rng.randf_range(50, 80), 0),
 		p2 = p0 + out * _rng.randf_range(400, 700) + Vector3(0, _rng.randf_range(550, 800), 0),
 		dur = _rng.randf_range(28.0, 38.0), u = u0, sit = _rng.randf_range(40.0, 90.0), phase = "in" if u0 < 1.0 else "sit", t = 0.0 }
+	if not way.is_empty(): h.p1 = way.p1; h.p2 = way.p2
 	_held[i] = h
 	var n: Node3D = s.node
 	n.visible = true
@@ -394,6 +414,11 @@ func _ships_post(dt: float) -> void:
 	var ships: Array = _traffic.get("ships")
 	if ships.is_empty(): return
 	var cam := get_viewport().get_camera_3d()
+	if _come_home and _c452 and is_instance_valid(_c452) and _c452._pads:
+		_come_home = false
+		for j in 3:
+			var i := _hold()
+			if i >= 0: _fly_home(i, 1.0 if j < 2 else 0.45)
 	if k > 0.0:
 		# another one comes home now and then (the more recovered, the more often)
 		_next_in -= dt

@@ -30,6 +30,7 @@ var _l70: Node = null
 var _cars: Array = []        # { c: Dictionary, lift: PackedFloat32Array, step: float }
 var _gulls_done := false
 const N_ORB := 144
+const L764 := preload("res://scripts/level/l764/l764.gd")
 const H241 := preload("res://scripts/level/hitch241/hitch241.gd")   # hitch241: detours spread over frames
 
 func _ready() -> void:
@@ -125,12 +126,18 @@ func _gather_chunk() -> bool:
 		elif n is MultiMeshInstance3D:
 			var mm := (n as MultiMeshInstance3D).multimesh
 			if mm == null or mm.mesh == null or mm.mesh is QuadMesh or mm.mesh is ArrayMesh or mm.instance_count > 400: continue
+			if L764.ON and String(n.name) == "Atmos510Beams": continue      # l764: light, not a wall (all traffic went over the searchlights, 250 m up)
 			if _skipped(n): continue
 			var ab: AABB = mm.mesh.get_aabb()
 			for k in mm.instance_count:
 				_add((n as Node3D).global_transform * mm.get_instance_transform(k) * ab, "mm", true)
 	_ni = end
-	return _ni >= _nodes.size()
+	if _ni < _nodes.size(): return false
+	if L764.ON:      # l764: the domes (an ArrayMesh since dome541) and the lighthouses (a shader of their own) are solid too
+		var sw := L.get_node_or_null("SkyWorld")
+		if sw:
+			for t: Transform3D in sw.get_meta("l764_solid", []): boxes.append(t * AABB(-Vector3.ONE, Vector3.ONE * 2.0))
+	return true
 
 func _skipped(n: Node) -> bool:
 	for s in _skip:

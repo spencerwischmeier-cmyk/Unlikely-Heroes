@@ -271,6 +271,8 @@ const FLOCKS := [[Vector3(190, 40, 30), Vector2(55, 38), 6.0, 0.045, 11], [Vecto
 	[Vector3(90, 52, -200), Vector2(70, 45), 7.0, 0.035, 13], [Vector3(-175, 30, 80), Vector2(40, 52), 5.0, -0.05, 8],
 	[Vector3(40, 22, 190), Vector2(60, 40), 4.0, 0.05, 10]]
 const BIRD_SCALE := 2.2
+const B588 := preload("res://scripts/level/flock588/flock588.gd")
+const L764 := preload("res://scripts/level/l764/l764.gd")
 
 func _bird_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -285,6 +287,8 @@ func _bird_mat(sw: Node3D) -> Material:
 		for g in c.get_children():
 			if g is MultiMeshInstance3D:
 				var m = (g as MultiMeshInstance3D).material_override
+				# l764: flock588 gave the birds a new shader, and these flocks were not built any more
+				if L764.ON and B588.on() and m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains("float beat = TIME"): return m
 				if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains("float sp = 9.0 + INSTANCE_CUSTOM.y * 4.0;"): return m
 	return null
 
@@ -293,9 +297,10 @@ func _build_birds(sw: Node3D) -> void:
 	if mat == null:
 		if log_on: print("[atmos495] birds: no SkyWorld bird material, skipped")
 		return
-	var mesh := _bird_mesh()
+	var mesh: Mesh = B588.mesh() if L764.ON and B588.on() else _bird_mesh()
 	var rng := RandomNumberGenerator.new(); rng.seed = 495003
-	for f in FLOCKS:
+	for fi in FLOCKS.size():
+		var f: Array = FLOCKS[fi]
 		var n := Node3D.new(); n.name = "Atmos495Flock"; Fix499.drawn(n); sw.add_child(n)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh
 		mm.instance_count = int(f[4])
@@ -307,7 +312,7 @@ func _build_birds(sw: Node3D) -> void:
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(mi)
-		_flocks.append({ node = n, c = f[0], r = f[1], h = f[2], w = f[3], ph = rng.randf() * TAU })
+		_flocks.append({ node = n, c = (f[0] as Vector3) + L764.up("a%d" % fi), r = f[1], h = f[2], w = f[3], ph = rng.randf() * TAU })
 		stats.birds += mm.instance_count
 	stats.flocks = _flocks.size()
 
