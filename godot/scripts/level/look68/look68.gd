@@ -17,6 +17,7 @@ extends RefCounted
 ## meshes and scrap shader); the phone tier gets fewer pieces, no shadows and no lights. No instance uniforms.
 ##   --no-look68   leave it out        --look68-stats   print counts and timing
 
+const I919 := preload("res://scripts/level/i919/i919.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const Yard546 := preload("res://scripts/level/trim530/yard546.gd")
@@ -182,6 +183,7 @@ static func _flush(parent: Node3D) -> int:
 	var batches := 0
 	for key in _b:
 		var d: Dictionary = _b[key]
+		var kind := str(_mats.find_key(d.mat)); I919.floors(kind, d, _ray)      # i919: no stain without floor under it
 		if G752.paints() and d.mesh is QuadMesh and G752.take(str(_mats.find_key(d.mat)), d.mat, d.mesh, d.xf, d.col): batches += 1; continue     # painted on the walls instead
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = d.mesh; mm.instance_count = d.xf.size()
@@ -196,6 +198,7 @@ static func _flush(parent: Node3D) -> int:
 		Trim.tune(mi, false)
 		parent.add_child(mi)
 		batches += 1
+	I919.report()
 	_b.clear()
 	G752.place(parent)
 	return batches
