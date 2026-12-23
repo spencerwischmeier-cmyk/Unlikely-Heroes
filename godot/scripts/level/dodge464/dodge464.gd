@@ -53,6 +53,7 @@ static func threats(tree: SceneTree, strict := false) -> Array:
 		out.append([boss.call("center"), 1.6])
 		var m: Node3D = boss.get("magnet")
 		if m: out.append([m.global_position, 1.2])
+	elif not strict: out.append_array(preload("res://scripts/level/f855/f855.gd").parts(tree))   # f855: and between its attacks, so he is off it before the next one starts
 	if not strict: out.append_array(preload("res://scripts/level/dodger497/dodger497.gd").extra())   # dodger497: and off the next hook, the landing spot and the rail ahead
 	if not strict: out.append_array(preload("res://scripts/level/dodger498/dodger498.gd").extra())   # dodger498: and off a City Run's next ring
 	return out
