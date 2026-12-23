@@ -235,7 +235,9 @@ func _ping() -> void:
 	if not (Snd.voice_player and Snd.voice_player.playing):
 		if trailed and not R245.level_done(): Snd.voice("dodger_pingTrail_1")   # (roam245: "going in circles" is for the story trail)
 		elif finds > 0: Snd.voice("dodger_pingFind_%d" % (randi() % 2 + 1))
-		elif randf() < 0.5 or uses == 1: Snd.voice("dodger_ping_%d" % (randi() % 3 + 1))
+		elif randf() < 0.5 or uses == 1:
+			var ids: Array = load("res://scripts/level/l1082/l1082.gd").fit(["dodger_ping_1", "dodger_ping_2", "dodger_ping_3"])     # l1082: not "Got 'em marked" with nobody marked
+			Snd.voice(ids[randi() % ids.size()])
 	if Game.hud and Game.hud.has_method("toast_small"):
 		var bits := []
 		if marked > 0: bits.append("%d BOT%s MARKED" % [marked, "" if marked == 1 else "S"])
