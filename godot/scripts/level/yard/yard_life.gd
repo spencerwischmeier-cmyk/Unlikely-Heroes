@@ -226,7 +226,7 @@ func announce(id: String, force := false) -> bool:
 func _pa_line(id: String, path: String, force: bool) -> void:
 	var snd := get_node_or_null("/root/Snd")
 	var g := get_node_or_null("/root/Game")
-	if g and g.input_locked:   # a cutscene has the floor (the Crane Bot's intro introduces itself)
+	if g and g.input_locked or _too_late(id):   # a cutscene has the floor (the Crane Bot's intro introduces itself)
 		if force and snd and snd.has_method("release_hold"): snd.release_hold()
 		return
 	var wait := 4.0
@@ -281,7 +281,14 @@ func _announce_soon(id: String, wait := 10.0) -> void:
 		while left > 0.0 and snd.talking():
 			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.3): return
 			left -= 0.3
-	if not (is_inside_tree() and announce(id, true)) and held: snd.release_hold()
+	if not (is_inside_tree() and not _too_late(id) and announce(id, true)) and held: snd.release_hold()
+
+## f788 (`--no-f788`): the Crane Bot's announcement is for the walk to the arena. Whoever ran there and skipped his entrance heard
+## it over the first attacks, with "Red ring!" waiting behind it.
+func _too_late(id: String) -> bool:
+	if id != "yard_arena_1" or Game.story == null or OS.get_cmdline_user_args().has("--no-f788"): return false
+	var cs: Node = Game.main.get_node_or_null("Cutscenes") if Game.main else null
+	return Game.story.boss_dropped or (cs != null and cs.playing == "crane_intro")
 
 func _once(key: String, f: Callable) -> void:
 	if said.has(key): return
