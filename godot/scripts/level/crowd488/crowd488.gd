@@ -280,6 +280,7 @@ func _tail() -> void:
 		for ci in _soft_by[li]: if ly.walk[ci] != 0: sb[ci] = 1
 		ly["soft488"] = sb
 	_spots()
+	preload("res://scripts/level/l828/l828.gd").grid_done(crowd)
 	var lys: Array = crowd.layers
 	var moved := 0
 	for p in crowd.people:

@@ -20,6 +20,7 @@ extends Node
 
 static var ON := not OS.get_cmdline_user_args().has("--no-life495")
 static var inst: Node = null
+const L828 := preload("res://scripts/level/l828/l828.gd")
 const Device := preload("res://scripts/device.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 const D364 := preload("res://scripts/level/danger364/danger364.gd")
@@ -206,7 +207,7 @@ func _go(c: Node, p: Dictionary) -> Vector2i:
 func _spot_ok(p: Dictionary, at: Vector3, with: Array) -> Vector3:
 	var ly: Dictionary = crowd.layers[p.layer]
 	var cell: Vector2i = crowd._cell(ly, at)
-	if crowd._walk_at(ly, cell) == 0: return Vector3.INF
+	if crowd._walk_at(ly, cell) == 0 or L828.no_stop(ly, cell): return Vector3.INF
 	if not open_body(ly, at) or not clear_of_props(at): return Vector3.INF
 	at.y = crowd._floor_y(ly, at)
 	var w0: Dictionary = with[0]
@@ -226,7 +227,7 @@ func _spot_ok(p: Dictionary, at: Vector3, with: Array) -> Vector3:
 ## blocking, so this keeps a body off props with no collider (dressing, stall fronts, planters)
 func open_body(ly: Dictionary, at: Vector3) -> bool:
 	for o in [Vector3(0.35, 0, 0.35), Vector3(-0.35, 0, 0.35), Vector3(0.35, 0, -0.35), Vector3(-0.35, 0, -0.35)]:
-		if crowd._walk_at(ly, crowd._cell(ly, at + o)) == 0: return false
+		if crowd._walk_at(ly, crowd._cell(ly, at + o)) == 0 or L828.no_stop(ly, crowd._cell(ly, at + o)): return false
 	return true
 
 ## no reactive prop (react44 / react71 / react73: pots, cans, buckets, tufts; decoration with no collision, which moves

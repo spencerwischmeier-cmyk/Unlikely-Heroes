@@ -346,6 +346,7 @@ func water(cx: float, cz: float, w: float, d: float, y: float, flow := Vector2(0
 		m = water_mat.duplicate(); m.set_shader_parameter("flow", flow)
 	var mi := mesh(pm, m, Vector3(cx, y, cz))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group(&"l828_water")      # l828: nobody of the crowd stops in it
 	if I91.on(): I91.reg_water(mi, w, d, absf(w - d) < 0.01 and w < 5.0)   # inter91: wading splashes
 	return mi
 

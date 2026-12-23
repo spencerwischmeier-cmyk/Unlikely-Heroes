@@ -268,6 +268,7 @@ func _tick(dt: float) -> void:
 		var q: Array = _todo.pop_back(); _batch(q[0], q[1]); return
 	if not stats.ready:
 		stats.ready = true
+		load("res://scripts/level/l828/l828.gd")._try()
 		if log_on: print("[i656] ready at frame ", _frames, ": ", counts())
 	_clock += dt
 	var pl = Game.player
