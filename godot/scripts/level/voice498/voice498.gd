@@ -36,11 +36,11 @@ func _process(_dt: float) -> void:
 
 ## a City Run's countdown or course, and a breath after it for the result card and its sting: talk that can wait does
 static func hush() -> bool:
-	return ON and (load(R496P).running() or V176.now() - _run_t < AFTER or preload("res://scripts/level/l858/l858.gd").citizen_talks())     # l858: a citizen near him has the word
+	return ON and (load(R496P).running() or V176.now() - _run_t < AFTER or preload("res://scripts/level/l858/l858.gd").citizen_talks() or preload("res://scripts/level/l978/l978.gd").pa_talks())     # l858: a citizen near him has the word
 
 ## lines61: a pending line that can wait (moments 2: arrivals; chatter 3, idle 4)
 static func l61_waits(p: Dictionary) -> bool:
-	return hush() and (int(p.prio) >= 3 or String(p.key).begins_with("arrive"))
+	return hush() and (int(p.prio) >= 3 or String(p.key).begins_with("arrive")) or preload("res://scripts/level/l978/l978.gd").pa_first(p)     # l978: nor a first-move remark over the PA
 
 ## lines61: the rest of a chatter exchange, now that a fight has broken out
 static func l61_stops(prio: int) -> bool:
@@ -55,7 +55,7 @@ static func citizen_ok() -> bool:
 	if not ON: return true
 	var r := _roam()
 	if r == null: return true
-	if V176.now() < _end or float(r.get("_pa_check")) > 0.0 or _mid_talk(): return false
+	if V176.now() < _end or float(r.get("_pa_check")) > 0.0 or _mid_talk() or preload("res://scripts/level/l978/l978.gd").someone_talks(): return false     # l978: a quiet voice too
 	var pn: Node = Game.level.get_node_or_null("Panic") if Game.level else null
 	var pa: AudioStreamPlayer3D = pn.get("pa_player") if pn else null
 	return pa == null or not pa.playing or Game.player == null or pa.global_position.distance_to(Game.player.global_position) > PA_FAR
