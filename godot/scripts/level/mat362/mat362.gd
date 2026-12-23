@@ -46,6 +46,7 @@ func _ready() -> void:
 			if got == null: return
 			await _pass(got[0], true)
 		else: await _pass(Game.level.find_children("*", "GeometryInstance3D", true, false))
+		if at > 1.0 and preload("res://scripts/level/o801/o801.gd").baking: preload("res://scripts/level/o801/o801.gd").write(); get_tree().quit()
 	if log_on: print("[mat362] done: %s (%d materials looked at)" % [counts, done.size()])
 	while is_inside_tree():
 		await get_tree().create_timer(1.0, false).timeout
@@ -117,8 +118,8 @@ func _fix(b: StandardMaterial3D, n: Node) -> void:
 		b.roughness = 0.74; b.metallic_specular = 0.35; counts.plastic += 1; what = "plastic"
 	elif plain and is_equal_approx(b.roughness, 1.0) and b.metallic == 0.0 and is_equal_approx(b.metallic_specular, 0.5) and b.albedo_color.get_luminance() > 0.12:
 		b.roughness = 0.86; b.metallic_specular = 0.42; counts.default += 1; what = "default"
-	var avg := _avg(b.albedo_texture)
 	var c := b.albedo_color
+	var avg := _avg(b.albedo_texture) if _may_clip(c) else Color(1, 1, 1)
 	var l := 0.2126 * _lin(c.r * avg.r) + 0.7152 * _lin(c.g * avg.g) + 0.0722 * _lin(c.b * avg.b)
 	if l > BRIGHT_MAX:
 		var k := pow(BRIGHT_TO / l, 1.0 / 2.2)          # scale in sRGB so the hue stays put
@@ -136,7 +137,7 @@ func _fix_sh(m: ShaderMaterial, n: Node) -> void:
 		if c == null:
 			return
 		var col: Color = c if c is Color else Color(c.x, c.y, c.z)
-		var avg := _avg(m.get_shader_parameter(e[2]) if e[2] != "" else null)
+		var avg := _avg(m.get_shader_parameter(e[2]) if e[2] != "" else null) if _may_clip(col) else Color(1, 1, 1)
 		var l := 0.2126 * _lin(col.r * avg.r) + 0.7152 * _lin(col.g * avg.g) + 0.0722 * _lin(col.b * avg.b)
 		if l > BRIGHT_MAX:
 			var k := pow(BRIGHT_TO / l, 1.0 / 2.2)
@@ -148,13 +149,21 @@ func _fix_sh(m: ShaderMaterial, n: Node) -> void:
 
 static func _lin(c: float) -> float: return c / 12.92 if c <= 0.04045 else pow((c + 0.055) / 1.055, 2.4)
 
+## o801: a texture only darkens the paint, so a colour that isn't too bright by itself needs no look at its texture
+static func _may_clip(c: Color) -> bool:
+	return not preload("res://scripts/level/o801/o801.gd").ON or 0.2126 * _lin(c.r) + 0.7152 * _lin(c.g) + 0.0722 * _lin(c.b) > BRIGHT_MAX
+
 var tavg := {}
 func _avg(t: Texture2D) -> Color:
 	if t == null: return Color(1, 1, 1)
 	if tavg.has(t): return tavg[t]
 	var c := Color(1, 1, 1)
 	var img := t.get_image()
-	if img:
+	const O801 := preload("res://scripts/level/o801/o801.gd")
+	var known: Variant = O801.average(img) if img else null
+	if known != null: c = known
+	elif img:
+		var whole := img
 		img = preload("res://scripts/level/mem500/mem500.gd").raw(img)
 		img = img.duplicate(); img.resize(16, 16, Image.INTERPOLATE_BILINEAR)
 		var acc := Vector3.ZERO
@@ -162,5 +171,6 @@ func _avg(t: Texture2D) -> Color:
 			for x in 16:
 				var p := img.get_pixel(x, y); acc += Vector3(p.r, p.g, p.b)
 		acc /= 256.0; c = Color(acc.x, acc.y, acc.z)
+		if O801.baking: O801.note(whole, c, t.resource_path)
 	tavg[t] = c
 	return c

@@ -85,7 +85,9 @@ func _awnings(r: Node) -> void:
 func _ships_setup() -> void:
 	for k in L.islands: _rects.append(L.islands[k])
 	var lists: Array = []
-	for c in get_tree().root.find_children("*", "Node3D", true, false):
+	var named: Array = (get_tree().root.find_children("RouteLife", "Node3D", true, false) + get_tree().root.find_children("Traffic", "Node3D", true, false)) if preload("res://scripts/level/o801/o801.gd").ON \
+		else get_tree().root.find_children("*", "Node3D", true, false)      # o801
+	for c in named:
 		if not (c.name == "RouteLife" or c.name == "Traffic"): continue
 		var sc = c.get_script()
 		if sc == null: continue
