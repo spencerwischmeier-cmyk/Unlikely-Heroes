@@ -19,6 +19,7 @@ const PAUSE := 0.3              # s before the same prop throws chips again. Its
 const EVERY := 8                 # frames between two meshes read
 static var _tris := {}           # a kind's name -> its triangles (TriangleMesh), read once
 static var _todo: Array = []
+static var _job: Array = []      # the one being built: [task, name, { tm, ok }]
 const NEAR := 0.3                # m between a shot's path and the hit that ended it
 static var _hits: Array = []     # the last hits on the world: [place, physics tick, answered as one of these props already]
 static var _mine := false
@@ -69,8 +70,13 @@ static func list(things: Array) -> void:
 		seen[e.name] = true; _todo.append([e.name, e.mm.mesh if e.has("mm") else e.mi.mesh])
 
 static func read(frame: int) -> void:
+	if not _job.is_empty():                                  # the last one's search tree, built on another thread (9 ms for the rugs)
+		if not WorkerThreadPool.is_task_completed(_job[0]): return
+		WorkerThreadPool.wait_for_task_completion(_job[0])
+		if _job[2].ok: _tris[_job[1]] = _job[2].tm
+		_job = []
 	if _todo.is_empty() or frame % EVERY != 0: return
 	var k: Array = _todo.pop_back(); var f: PackedVector3Array = M319.faces(k[1])
 	if f.size() < 3: return
-	var tm := TriangleMesh.new()
-	if tm.create_from_faces(f): _tris[k[0]] = tm
+	var o := { tm = TriangleMesh.new(), ok = false }
+	_job = [WorkerThreadPool.add_task(func(): o.ok = o.tm.create_from_faces(f)), k[0], o]
