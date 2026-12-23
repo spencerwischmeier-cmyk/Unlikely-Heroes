@@ -28,6 +28,7 @@ extends Node
 ## `--beat-tour=<dir>` (stills, with --no-bots): stands Vesk at each beat's `view` ([pos, yaw] or a list of them),
 ## saves <dir>/<id>_<n>.png after a moment and quits (`--beat-tour-only=<id>`: one beat; `--beat-tour-map`: plans too).
 
+const F850 := preload("res://scripts/level/f850/f850.gd")
 const P32 := preload("res://scripts/polish32.gd")
 const S495 := preload("res://scripts/level/story495/story495.gd")
 var beats: Array = []
@@ -161,18 +162,21 @@ func _process(dt: float) -> void:
 
 ## Fire a beat now (also for tests): its start action, then its cutscene or its talk.
 func fire(b: Dictionary) -> void:
+	var cut: String = b.get("cut", "")
+	var scene: bool = cut != "" and _cut_plays(cut)
 	_data()["beat:" + b.id] = true
+	if scene: F850.began(b.id)      # f850: the game closed during the scene: it is still due
 	Game.save()
 	if _log: print("[beat] %s fires (cut %s)" % [b.id, b.get("cut", "-")])
 	busy = true
 	var start = b.get("start")
 	if start is Callable: start.call()
-	var cut: String = b.get("cut", "")
-	if cut != "" and _cut_plays(cut):
+	if scene:
 		Game.cutscene_started.emit(cut)
 		while true:
 			var done: String = await Game.cutscene_finished
 			if done == cut: break
+		F850.ended()
 	else:
 		await talk(b.get("talk", []), float(b.get("gap", 0.35)), b)
 	busy = false
