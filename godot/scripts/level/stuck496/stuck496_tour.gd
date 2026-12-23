@@ -35,7 +35,7 @@ func _go() -> void:
 	var ms := _arg("--stuck496-map")
 	if ms != "\u0000": _map(ms); get_tree().quit(); return
 	if _arg("--stuck498-drop") != "\u0000": await _drops(_arg("--stuck498-drop")); get_tree().quit(); return
-	if args.has("--stuck498-check"): await _crates(L); get_tree().quit(); return
+	if args.has("--stuck498-check"): await _crates(L); return
 	var id := _arg("--stuck496-tour")
 	if id == "list":
 		for k in L.islands: print("[s496] island %s %s y %.1f" % [k, L.islands[k], float(L.heights.get(k, 0.0))])
@@ -44,17 +44,24 @@ func _go() -> void:
 	_release_all()
 	get_tree().quit()
 
-## `--stuck498-check` (with --stuck496-tour=list): every supply crate with a filler beside it is smashed; its fillers must be gone 0.25 s later, the rest up
+## `--stuck498-check` (with --stuck496-tour=list): every supply crate with a filler beside it is smashed; its fillers must be gone 0.25 s later, the rest up.
+## t715: Vesk stands by each crate in turn as it goes, and only the fillers within NEAR of him count for it: since o610 the far ones, which nobody
+## but him can touch, are looked at less often. `--stuck498-break` (dev) keeps one filler from ever being looked at: the check must fail (exit code 1).
+const NEAR := 10.0           # m (o610's own promise)
 func _crates(L) -> void:
 	var s497 = L.get_node("Stuck497")
-	var mine: Array = []; var rest: Array = []; var cr := {}
+	var mine: Array = []; var rest: Array = []; var cr := {}; var by := {}      # by: crate -> its fillers
 	for e in s497._kept:
 		var c := [e[1], e[3]].filter(func(o): return o is CR.Crate)
 		if c.is_empty(): rest.append(e[0])
 		else:
 			mine.append(e[0])
-			for o in c: cr[o.get_instance_id()] = o
+			for o in c:
+				cr[o.get_instance_id()] = o
+				if not by.has(o.get_instance_id()): by[o.get_instance_id()] = []
+				by[o.get_instance_id()].append(e[0])
 	var up := func(a: Array) -> int: return a.filter(func(cs): return not cs.disabled).size()
+	var was_down: int = rest.size() - int(up.call(rest))
 	print("[s498] %d crates, fillers beside them %d up of %d, others %d up of %d" % [cr.size(), up.call(mine), mine.size(), up.call(rest), rest.size()])
 	# who meets the filler layer: every mask that holds it, and rays down through each filler as enemies, shots and cameras cast them
 	var S = load("res://scripts/level/snag320/snag320.gd"); var st: Array = [get_tree().root]; var who: Array = []; var other := 0
@@ -91,10 +98,24 @@ func _crates(L) -> void:
 	mask = p.collision_mask
 	took.sort_custom(func(a, b): return a[0] > b[0])
 	print("[s498] floor taken, m2: total %.1f, most %s" % [took.reduce(func(t, e): return t + e[0], 0.0), took.slice(0, 12)])
-	for o in cr.values(): o.smash()
-	for i in 30: if not await _frame(): return
-	var n: int = up.call(mine)
-	print("[s498] 0.25 s after smashing them: %d up of %d, others %d up of %d: %s" % [n, mine.size(), up.call(rest), rest.size(), "PASS" if n == 0 and mine.size() > 0 else "FAIL"])
+	if args.has("--stuck498-break"): s497._kept = s497._kept.filter(func(e): return e[0] != mine[0])
+	var late := {}; var near := {}      # fillers (one between two crates counts once)
+	for id in cr:
+		if not is_instance_valid(cr[id]): continue
+		var at: Vector3 = cr[id].global_position
+		_place(at + Vector3(0, 2.0, 0), 0.0)
+		for i in 15: if not await _frame(): return
+		cr[id].smash()              # (it is freed by the time we look)
+		for i in 15: if not await _frame(): return
+		for cs in by[id]:
+			if cs.global_position.distance_to(at) > NEAR: continue
+			near[cs] = true
+			if not cs.disabled: late[cs] = _s(cs.global_position)
+	var far: int = mine.filter(func(cs): return not cs.disabled and not late.has(cs)).size()
+	var down: int = rest.size() - int(up.call(rest))
+	var ok := late.is_empty() and not near.is_empty() and down == was_down
+	print("[s498] %d crates smashed with him beside them; 0.25 s later %d of their %d fillers near him still up %s; further off still up %d; others down %d of %d: %s" % [cr.size(), late.size(), near.size(), late.values().slice(0, 5), far, down, rest.size(), "PASS" if ok else "FAIL"])
+	get_tree().quit(0 if ok else 1)
 
 ## `--stuck498-drop=<file>` (lines x,y,z,height, one a gap; with --stuck496-tour=list): he is let go over each gap and 0.4 m to four sides of it,
 ## stick held toward the gap; where he comes to rest he hops with the stick to eight sides: TRAP = none of them gets him 0.8 m away

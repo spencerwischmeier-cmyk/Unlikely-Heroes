@@ -15,8 +15,6 @@ extends Node
 ## PC_GAP or more apart are safe there; pairs that look the same and faces turned down are left out too.
 ## `--zfight240-nodraw` (g643) draws nothing meanwhile: the GL renderer still holds the multimeshes, and a cloud box gets there far sooner.
 ## `--zfight240-tris` (g643) prints a triangle of each piece of a pair.
-## `--zfight240-order` (g994) lists see-through pieces over each other whose order can change with the camera.
-## `--zfight240-inside` (g994) also lists two paints in one plane inside ONE piece.
 ## `--zfight240-quit` quits after the report.
 
 const MIN_AREA := 0.01
@@ -36,7 +34,6 @@ var near_pt := Vector3.INF
 var tv: PackedVector3Array = []     # 3 per triangle
 var tsrc: PackedInt32Array = []     # source piece index
 var tn: PackedVector3Array = []     # unit normal
-var tk: PackedInt32Array = []       # g994: which look it has inside its piece (surface, paint)
 var srcs: Array = []                # [name, node path, transparent, kind]
 var route: PackedVector3Array = []
 var stats := {}
@@ -125,12 +122,7 @@ func _collect() -> void:
 		if _a.has("--zfight240-count"): continue
 		var si := srcs.size()
 		srcs.append([_name(g), g, tr == 1, "mm" if g is MultiMeshInstance3D else "mesh", _prio(g, mesh)])
-		var paint := _paints(g, mesh, f.size() / 3)      # g994
-		var mm2: MultiMesh = (g as MultiMeshInstance3D).multimesh if g is MultiMeshInstance3D else null
-		var xi := -1
 		for xf: Transform3D in xfs:
-			xi += 1
-			var tint := (mm2.get_instance_color(xi).to_rgba32() & 0xf0f0f000) >> 8 if mm2 and mm2.use_colors else 0
 			if absf(xf.basis.determinant()) < 1e-6: continue
 			var w := xf * f
 			var k := 0
@@ -141,7 +133,6 @@ func _collect() -> void:
 				var ar := cr.length() * 0.5
 				if ar < MIN_AREA: continue
 				tv.append(a); tv.append(b2); tv.append(c)
-				tk.append((paint[k / 3 - 1] if paint.size() else 0) ^ tint)
 				tsrc.append(si); tn.append(-cr / (ar * 2.0))   # (Godot's front faces wind clockwise)
 
 ## -1 skip, 0 opaque, 1 transparent
@@ -156,19 +147,9 @@ func _skip(g: GeometryInstance3D, mesh: Mesh) -> int:
 			var f := String((m as ShaderMaterial).shader.resource_path).get_file()
 			for k in SKIP_SHADERS: if f.contains(k): return -1
 		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: tr = 1
-		if m is ShaderMaterial and (m as ShaderMaterial).shader and _blends((m as ShaderMaterial).shader): tr = 1      # g994
 	var nm := String(g.name).to_lower()
 	for k in SKIP_NAMES: if nm.contains(k): return -1
 	return tr
-
-## g994: a shader that draws see-through (sorted, no depth written), not one that only cuts holes
-static var _bl := {}
-static func _blends(sh: Shader) -> bool:
-	var id := sh.get_instance_id()
-	if not _bl.has(id):
-		var c := sh.code
-		_bl[id] = RegEx.create_from_string("\\bALPHA\\s*[*]?=").search(c) != null and not c.contains("ALPHA_SCISSOR") and not c.contains("ALPHA_HASH") and not c.contains("depth_prepass_alpha")
-	return _bl[id]
 
 static func _prio(g: GeometryInstance3D, mesh: Mesh) -> int:
 	var m: Material = g.material_override
@@ -243,7 +224,7 @@ func _pairs() -> Dictionary:
 		var s0 := tsrc[arr[0]]; var one := true
 		for i in arr:
 			if tsrc[i] != s0: one = false; break
-		if one and not inside: continue
+		if one: continue
 		# 2D axes in the plane; each triangle is rasterised into RES-sized cells (cell centres inside it, or its
 		# centroid's cell when it is smaller than a cell). A cell that a triangle of another piece already holds
 		# is an overlap of RES^2 m^2 between the two pieces (counted in one plane bucket only).
@@ -277,16 +258,6 @@ func _cell(cells: Dictionary, k: Vector2i, i: int, bucket: int, tdb: PackedInt32
 	var j: int = cells.get(k, -1)
 	if j < 0: cells[k] = i; return 0
 	var sa: int = tsrc[i]; var sb: int = tsrc[j]
-	if inside and maxi(tdb[i], tdb[j]) == bucket:
-		if sa == sb and tk[i] != tk[j] and not srcs[sa][2]: _own_pair(i, j)
-		elif sa != sb and not cells.has(Vector3i(k.x, k.y, 1)): cells[Vector3i(k.x, k.y, 1)] = i      # the second piece there: a third one meets it too
-		var j2: int = cells.get(Vector3i(k.x, k.y, 1), -1)
-		if j2 >= 0 and j2 != i and tsrc[j2] == sa and tk[j2] != tk[i] and not srcs[sa][2]: _own_pair(i, j2)
-		elif j2 >= 0 and j2 != i and tsrc[j2] != sa: _meet(i, j2, bucket, tdb, out)
-	return _meet(i, j, bucket, tdb, out)
-
-func _meet(i: int, j: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) -> int:
-	var sa: int = tsrc[i]; var sb: int = tsrc[j]
 	if sa == sb or maxi(tdb[i], tdb[j]) != bucket: return 0
 	if srcs[sa][2] and srcs[sb][2] and srcs[sa][4] != srcs[sb][4]: return 0    # see-through pair in a fixed order
 	if tn[i].dot(tn[j]) < 0.9995: return 0
@@ -298,7 +269,6 @@ func _meet(i: int, j: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) 
 		var at := (tv[i * 3] + tv[i * 3 + 1] + tv[i * 3 + 2]) / 3.0
 		e = { close = 0.0, near = 0.0, w = _weight(at), at = at, gap = gap, n = 0, nrm = tn[i], ti = i, tj = j }
 		out[ck] = e
-	if srcs[sa][2] and srcs[sb][2]: e.srt = float(e.get("srt", 0.0)) + RES * RES      # g994: same order number, see _report_order
 	if gap <= GAP_NEAR: e.close += RES * RES
 	else: e.near += RES * RES
 	e.gap = minf(e.gap, gap); e.n += 1
@@ -316,58 +286,6 @@ func _meet(i: int, j: int, bucket: int, tdb: PackedInt32Array, out: Dictionary) 
 			e.pc = float(e.get("pc", 0.0)) + ov
 			if ov > float(e.get("pmax", 0.0)): e.pmax = ov; e.pi = i; e.pj = j
 	return 1
-
-## g994 (`--zfight240-inside`): two paints (surface, vertex or instance colour) in one plane inside ONE piece
-var inside := _a.has("--zfight240-inside")
-var own := {}      # piece -> { m2, at, max, i, j }
-func _own_pair(i: int, j: int) -> void:
-	if tn[i].dot(tn[j]) < 0.9995 or absf(tn[i].dot(tv[i * 3]) - tn[i].dot(tv[j * 3])) > PC_GAP: return
-	var pk := (mini(i, j) << 24) | maxi(i, j)
-	if pc_seen.has(pk): return
-	pc_seen[pk] = true
-	var n := tn[i]
-	var ax := Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT
-	var u := n.cross(ax).normalized(); var v := n.cross(u)
-	var p := []; var q := []
-	for c in 3:
-		p.append(Vector2(tv[i * 3 + c].dot(u), tv[i * 3 + c].dot(v))); q.append(Vector2(tv[j * 3 + c].dot(u), tv[j * 3 + c].dot(v)))
-	var ov := _overlap(p, q)
-	if ov < 0.002 or n.y < -0.7: return
-	var e: Dictionary = own.get(tsrc[i], { m2 = 0.0, max = 0.0, n = 0 })
-	e.m2 += ov; e.n += 1
-	if ov > e.max: e.max = ov; e.i = i; e.j = j
-	own[tsrc[i]] = e
-
-func _report_own() -> void:
-	var ks := own.keys(); ks.sort_custom(func(a, b): return own[a].m2 > own[b].m2)
-	var m2 := 0.0
-	for k in ks: m2 += own[k].m2
-	print("[zfight240] inside: %d pieces, %.1f m2" % [ks.size(), m2])
-	for k in ks.slice(0, top_n):
-		var e: Dictionary = own[k]; var i: int = e.i
-		print("[zfight240] inside %.3f at %s largest %.3f in %d places n %s paints %06x %06x | %s %s" % [e.m2, ((tv[i * 3] + tv[i * 3 + 1] + tv[i * 3 + 2]) / 3.0).snapped(Vector3.ONE * 0.01), e.max, e.n, tn[i].snapped(Vector3.ONE * 0.01), tk[i] & 0xffffff, tk[e.j] & 0xffffff, srcs[k][0], (srcs[k][1] as Node).get_path()])
-
-## one number per triangle of the mesh (get_faces() order): its surface and the paint of its corners. Empty = all the same
-func _paints(g: GeometryInstance3D, mesh: Mesh, n: int) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	if not inside or not (mesh is ArrayMesh): return out
-	var looks := {}
-	for s in mesh.get_surface_count():
-		if (mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return PackedInt32Array()
-		var m: Material = g.material_override
-		if m == null and g is MeshInstance3D: m = (g as MeshInstance3D).get_surface_override_material(s)
-		if m == null: m = mesh.surface_get_material(s)
-		if not looks.has(m): looks[m] = looks.size() + 1
-		var base: int = int(looks[m]) << 24
-		var ar := mesh.surface_get_arrays(s)
-		var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX] if ar[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		var col: PackedColorArray = ar[Mesh.ARRAY_COLOR] if ar[Mesh.ARRAY_COLOR] != null else PackedColorArray()
-		var cnt := (ix.size() if ix.size() else (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
-		for t2 in cnt:
-			var c := 0
-			if col.size(): c = (col[ix[t2 * 3] if ix.size() else t2 * 3].to_rgba32() & 0xf0f0f000) >> 8
-			out.append(base | c)
-	return out if out.size() == n else PackedInt32Array()
 
 ## area of the overlap of two 2D triangles (Sutherland-Hodgman)
 func _overlap(a: Array, b: Array) -> float:
@@ -447,26 +365,6 @@ func _report(pairs: Dictionary) -> void:
 				print("[zfight240] near-pt %s gap %.1f mm %.2f/%.2f m2 | %s | %s" % [(pairs[k].at as Vector3).snapped(Vector3.ONE * 0.1), pairs[k].gap * 1000.0, pairs[k].close, pairs[k].near, srcs[int(ab[0])][0], srcs[int(ab[1])][0]])
 
 	if _a.has("--zfight240-pc"): _report_pc(pairs)
-	if _a.has("--zfight240-order"): _report_order(pairs)
-	if inside: _report_own()
-
-## g994 (`--zfight240-order`): see-through pieces over each other with the same order number. They are drawn by how
-## far their middles are, so the upper one can change as the camera moves.
-func _report_order(pairs: Dictionary) -> void:
-	var rows: Array = []
-	var m2 := 0.0
-	for k in pairs:
-		var e: Dictionary = pairs[k]
-		if float(e.get("srt", 0.0)) < 0.1 or (e.nrm as Vector3).y < -0.7: continue
-		var ab: PackedStringArray = String(k).split("|")
-		var A: Array = srcs[int(ab[0])]; var B: Array = srcs[int(ab[1])]
-		m2 += e.srt
-		rows.append([e.srt * e.w, e, A, B])
-	rows.sort_custom(func(a, b): return a[0] > b[0])
-	print("[zfight240] order: %d pairs, %.1f m2" % [rows.size(), m2])
-	for q in rows.slice(0, top_n):
-		var e: Dictionary = q[1]
-		print("[zfight240] order %.2f at %s gap %.2f mm %.2f m2 prio %d | %s %s | %s %s" % [q[0], (e.at as Vector3).snapped(Vector3.ONE * 0.1), e.gap * 1000.0, e.srt, q[2][4], q[2][0], (q[2][1] as Node).get_path(), q[3][0], (q[3][1] as Node).get_path()])
 
 const PC_GAP := 0.0005
 var pc := _a.has("--zfight240-pc")

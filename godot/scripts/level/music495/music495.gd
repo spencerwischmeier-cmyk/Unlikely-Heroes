@@ -89,7 +89,7 @@ static func theme(area: String, def: String) -> String:
 	if live: return fight
 	live = true
 	var z := _zone()
-	if fight == "" or z != end_zone or Time.get_ticks_msec() - end_ms > SAME_FIGHT * 1000.0:
+	if fight == "" or z != end_zone or preload("res://scripts/level/f939/f939.gd").ms() - end_ms > SAME_FIGHT * 1000.0:
 		fight = def if def != last or not ALT.has(area) else String(ALT[area])
 	last = fight; end_zone = z
 	return fight
@@ -141,7 +141,7 @@ func _process(dt: float) -> void:
 func _step(dt: float) -> void:
 	var d = Snd.director
 	if d == null or not is_instance_valid(d): return
-	if live and not d.combat: live = false; end_ms = Time.get_ticks_msec()
+	if live and not d.combat: live = false; end_ms = preload("res://scripts/level/f939/f939.gd").ms()
 	var t: String = Snd.track
 	on_t += dt
 	if t != was:

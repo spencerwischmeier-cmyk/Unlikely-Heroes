@@ -21,6 +21,7 @@ static func mat(key: String) -> Material:
 		"yellow": m = M.paint(Color(0.95, 0.68, 0.12), true)
 		"yellow_obj": m = M.paint(Color(0.95, 0.68, 0.12))
 		"red": m = M.paint(Color(0.78, 0.2, 0.16), true)
+		"red_off": m = M.paint(Color(0.3, 0.07, 0.05), true)     # g781: a warning beacon that is off
 		"cream": m = M.paint(Color(0.9, 0.86, 0.76), true)
 		"rust": m = M.worn("paint", Color(0.62, 0.38, 0.24), 0.2, 0.5, 0.75, 0.0)
 		"deck": m = M.worn("deck", Color(0.78, 0.74, 0.68), 0.14, 0.45, 0.6, 0.0)
@@ -249,6 +250,7 @@ static func loudspeaker(parent: Node, pos: Vector3, yaw := 0.0, h := 5.5) -> Nod
 	cy(beacon, Vector3.ZERO, 0.18, 0.35, "glow_red", Vector3.ZERO, 10)
 	bx(beacon, Vector3(0.13, 0, 0), Vector3(0.1, 0.3, 0.3), "chrome")
 	omni(n, Vector3(0, h + 0.3, 0), Color(1, 0.2, 0.12), 1.6, 7.0)
+	n.add_to_group("g781_speaker")     # g781: dark once the city is free
 	T550.speaker(n, h)
 	return n
 

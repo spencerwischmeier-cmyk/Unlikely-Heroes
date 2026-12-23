@@ -13,6 +13,7 @@ extends Node
 ## sliding or in the air the step clock is held full, so the next footstep comes a stride after he is back on his feet.
 ## Hook (one line in audio_director.surface()): Step204.surface_at(player).
 
+const I830 := preload("res://scripts/level/i830/i830.gd")   # i830: worn steel is still steel
 const GroundPass := preload("res://scripts/level/ground/ground.gd")
 ## what a look should sound like (anything not listed: no opinion)
 const EXPECT := {
@@ -20,7 +21,7 @@ const EXPECT := {
 	"ground:planks": "wood", "ground:tread": "metal", "ground:concrete": "concrete", "ground:side": "stone", "ground:sandstone": "stone",
 	"ground:timber": "wood", "ground:curb": "stone", "tex:wood": "wood", "tex:deck": "metal", "tex:paint": "metal", "tex:rubber": "metal", "tex:brass": "metal",
 	"tex:hazard": "metal", "tex:planks": "wood", "tex:cobble": "stone", "tex:concrete": "concrete", "tex:flagstone": "stone",
-	"tex:junk": "gravel", "tex:tread": "metal", "tex:terracotta": "tile", "tex:sandstone": "stone", "tex:grass": "grass", "tex:leaf": "grass",
+	"tex:junk": "gravel", "tex:tread": "metal", "tex:terracotta": "tile", "tex:sandstone": "stone", "tex:plaster": "stone", "tex:limestone": "stone", "tex:grass": "grass", "tex:leaf": "grass",
 }
 
 
@@ -115,7 +116,7 @@ static func _key(m: Material) -> String:
 	if style_of.has(m): return "ground:" + style_of[m]
 	if m is BaseMaterial3D:
 		var t: Texture2D = (m as BaseMaterial3D).albedo_texture
-		if t and t.resource_path != "": return "tex:" + t.resource_path.get_file().get_basename().replace("_albedo", "")
+		if t and t.resource_path != "": return "tex:" + I830.name(t.resource_path.get_file().get_basename().replace("_albedo", ""))
 		return "plain"
 	if m is ShaderMaterial:
 		var sh: Shader = (m as ShaderMaterial).shader

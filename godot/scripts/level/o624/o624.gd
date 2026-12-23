@@ -59,6 +59,17 @@ func _run() -> void:
 		if not is_inside_tree(): return
 	_rays.clear()
 
+## o731: the same parts made with the level, before the title (the models stay with _run); _run then finds them made
+static func draw_all() -> void:
+	if not ON: return
+	var w: Node = new()
+	for step in w._parts():
+		if String(step[0]).ends_with(".glb"): continue
+		var t0 := Time.get_ticks_usec()
+		(step[1] as Callable).call()
+		if LOG: print("[o624] with the level: %s %.1f ms" % [step[0], (Time.get_ticks_usec() - t0) / 1000.0])
+	w.free()
+
 func _parts() -> Array:
 	var out: Array = [["worn paint", _paint]]
 	for s in [-1.0, 1.0]:

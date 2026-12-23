@@ -146,7 +146,7 @@ func on_hit(amount: float, point: Vector3, mult: float) -> void:
 func _shed() -> void:
 	var c: Vector3 = boss.center() + Vector3(randf_range(-0.9, 0.9), 0.5, randf_range(-0.9, 0.9))
 	FX.explosion(c, 0.45)
-	ScrapBurst.burst(boss.get_parent(), c, 1.0, boss.skin_mats, 5)
+	ScrapBurst.burst(boss.get_parent(), c, 1.0, boss.G931.paint(boss, boss.skin_mats), 5)
 	FX.stop(0.05); FX.shake(0.6)
 	Snd.at("boss_armor_clang", c, 2.0, 0.1, 0.05); Snd.at("explode_small", c, -2.0, 0.1, 0.05)
 	boss.rock_v += Vector2(-1.6, randf_range(-1.2, 1.2))
@@ -381,4 +381,4 @@ func on_dying() -> void:
 
 func on_dead() -> void:
 	if Snd.has_voice("bp_vesk_clockout"):
-		get_tree().create_timer(0.9, true, false, true).timeout.connect(Game.say.bind("bp_vesk_clockout", true))
+		get_tree().create_timer(0.9, not preload("res://scripts/level/f939/f939.gd").ON, false, true).timeout.connect(Game.say.bind("bp_vesk_clockout", true))

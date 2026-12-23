@@ -41,9 +41,10 @@ static func let_go() -> void:
 	if _job != null: _jobs.append(_job)
 	_job = null
 
-static func end(L: Node3D, root: Node3D, areas: Array) -> void:
+## `by`: the pass whose pieces these are (its _add and _flush put them up)
+static func end(L: Node3D, root: Node3D, areas: Array, by := Fit.Look46) -> void:
 	if _jobs.is_empty() and _late.is_empty(): return
-	var f := Fit.new(); f.name = "Market547"; f.jobs = _jobs; f.late = _late; f.make = make_one; f.root = root; f.areas = areas
+	var f := Fit.new(); f.name = "Market547"; f.jobs = _jobs; f.late = _late; f.make = make_one if by == Fit.Look46 else (func() -> bool: return false); f.by = by; f.root = root; f.areas = areas
 	_jobs = []; _late = []
 	L.add_child(f)
 
@@ -58,10 +59,12 @@ class Fit extends Node:
 	const REACH := 0.6            # how far in front of or behind the collider's face a drawn wall is looked for
 	const SLICE := 1500           # usec a frame
 	const CELL := 24.0            # bent stains are joined per square of this size
+	static var G961Log: bool = OS.get_cmdline_user_args().has("--g961-log")
 	const Look46 := "res://scripts/level/look46/look46.gd"
 	var jobs: Array = []
 	var late: Array = []
 	var make: Callable            # make_one
+	var by := Look46              # g961: or look68
 	var root: Node3D
 	var areas: Array = []
 	var stats := { stay = 0, move = 0, out = 0 }
@@ -174,7 +177,7 @@ class Fit extends Node:
 	func _seat(j: Dictionary) -> void:
 		var T: Transform3D = j.T; var back := T.affine_inverse(); var go = Transform3D()
 		if not (j.at as Array).is_empty(): go = _place(j, T)
-		if go == null: stats.out += 1; return
+		if go == null: stats.out += 1; _where(j, "out", T); return
 		var any := false; var moved: bool = (go as Transform3D) != Transform3D()
 		for p in j.parts:
 			var by: Transform3D = go
@@ -184,7 +187,12 @@ class Fit extends Node:
 				var how := _bend(j, T, xf, p[1], p[3])
 				any = any or how > 0; moved = moved or how > 1
 			else: _solid.append([p[0], p[1], xf, p[3], p[4]]); any = true
-		stats["out" if not any else ("move" if moved else "stay")] += 1
+		var how2 := "out" if not any else ("move" if moved else "stay")
+		stats[how2] += 1; _where(j, how2, T * (go as Transform3D))
+
+	## `--g961-log`
+	func _where(j: Dictionary, how: String, T: Transform3D) -> void:
+		if j.has("tag") and G961Log: print("[g961] ", j.tag, " ", (j.T as Transform3D).origin.snappedf(0.01), " n ", (j.T as Transform3D).basis.z.snappedf(0.1), " ", how, " by ", (T.origin - (j.T as Transform3D).origin).snappedf(0.01), " parts ", j.parts.size(), " at ", (j.parts[0][2] as Transform3D).origin.snappedf(0.01))
 
 	## the place of a stiff piece on its wall: slid sideways if it must, moved out or in, tilted with the wall. null: no wall
 	func _place(j: Dictionary, T: Transform3D):
@@ -253,7 +261,7 @@ class Fit extends Node:
 	# ---- back on the main thread
 	func _put_up() -> void:
 		if not is_instance_valid(root): return
-		var L46: Script = load(Look46)
+		var L46: Script = load(by)
 		for f: Callable in late: f.call()
 		for p in _solid: L46._add(p[0], p[1], p[2], p[3], p[4])
 		L46._flush(root)
@@ -268,7 +276,7 @@ class Fit extends Node:
 			root.add_child(mi)
 
 	func _tell() -> void:
-		if OS.get_cmdline_user_args().has("--look46-stats"):
+		if OS.get_cmdline_user_args().has("--look46-stats") or G961Log:
 			print("[market547] of %d pieces %d stay, %d moved or bent onto the wall, %d left out; %d meshes read, %d nodes, up after %d frames, longest %.1f ms" % [jobs.size(), stats.stay, stats.move, stats.out, _need.size(), root.get_child_count(), _frames, _slow / 1000.0])
 
 # ------------------------------------------------------------------ paper

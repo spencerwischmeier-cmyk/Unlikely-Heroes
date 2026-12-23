@@ -15,6 +15,7 @@ extends RefCounted
 ## The area grade is the "market" entry in systems/area_mood.gd.
 ##   --no-market      skip all of it (and the market grade), for before/after shots
 
+const G901 := preload("res://scripts/level/g901/g901.gd")
 const M := preload("res://scripts/mats.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
@@ -53,7 +54,7 @@ static func kit(name_: String) -> Dictionary:
 		_collect(scn, Transform3D.IDENTITY, by_mat, order, out.marks)
 		var am := ArrayMesh.new()
 		for m in order:
-			var st: SurfaceTool = by_mat[m]
+			var st: SurfaceTool = preload("res://scripts/level/g932/g932.gd").jars(path, am.get_surface_count(), by_mat[m])   # g932: pots and jars the right way out (PC)
 			st.commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, _mat(m))
 			preload("res://scripts/level/draw506/draw506.gd").keep(am, st, _mat(m))   # draw506
@@ -145,10 +146,11 @@ static func flush() -> void:
 		mi.visibility_range_end = 220.0 if big else 80.0
 		# small goods are a lot of little triangles: the shadow pass skips them (SSAO grounds them)
 		if not big and not name_.begins_with("mk_hand") and not name_.begins_with("mk_cargo") and not name_.begins_with("mk_hover") and not name_.begins_with("mk_parasol") and not name_.begins_with("mk_crate_wall") and not name_.begins_with("mk_lamp"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not G901.casts(mi, name_): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # (g901: they do on the PC)
 		mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mi)
+		if name_ == "mk_crate_spill": Chaos.G811.note(name_, mi, xfs)      # g811: loose things keep out of it
 		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 

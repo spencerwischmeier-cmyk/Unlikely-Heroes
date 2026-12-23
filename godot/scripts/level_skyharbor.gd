@@ -14,6 +14,7 @@ extends Node3D
 ## Debug: `-- --at=<spot>` starts at a named spot (see debug_spots).
 
 const G553 := preload("res://scripts/level/guard553/guard553.gd")
+const F785 := preload("res://scripts/level/f785/f785.gd")      # the dock turbines' speed (PC)
 const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
@@ -73,6 +74,7 @@ var glow_warm := M.glow(Color(1.0, 0.63, 0.19), 3.0)
 func _ready() -> void:
 	preload("res://scripts/level/seam501/seam501.gd").warm()   # seam501: whole roller and work crew bodies before anyone spawns
 	preload("res://scripts/level/g645/g645.gd").warm()   # g645: their paint and metal up close
+	preload("res://scripts/level/g753/g753.gd").warm()   # g753: the Crane Bot's shell, the same
 	Y501.lips_reset()
 	_build()
 	_debug_start()
@@ -427,7 +429,9 @@ func _build() -> void:
 	# each area is built at its original coordinates, tagged, and pushed out from the plaza by Spread.apply()
 	# (scripts/level/layout/spread.gd); the routes between areas are built after that (areas/w_routes.gd)
 	preload("res://scripts/level/smooth500/smooth500.gd").warm(self)   # smooth500: rounded props lose their chipped shading before anything copies them
+	preload("res://scripts/level/crease746/crease746.gd").warm()   # crease746: the same for seven models with flat sides
 	preload("res://scripts/level/flush515/flush515.gd").warm()   # flush515: no two paints fighting for the same face inside a model
+	preload("res://scripts/level/o893/o893.gd").warm()      # o893: far versions for the dock robots and trusses
 	Spread.reset()
 	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self); Game.mem_mark("level junkyard")
 	Spread.begin(self, "plaza"); _build_plaza(); Spread.end(self); Game.mem_mark("level plaza")
@@ -814,6 +818,10 @@ func _debug_start() -> void:
 func _build_city() -> void:
 	pass
 
+const O775 := preload("res://scripts/level/o775/o775.gd")     # o775: idle work left out
+var _spin_near: Array = []      # the swing hooks near enough the lens to see their rings turn
+var _spin_t := 0
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	for m in movers:
@@ -822,13 +830,21 @@ func _physics_process(dt: float) -> void:
 		var u: float = preload("res://scripts/level/ridefeel391/ridefeel391.gd").u(m)   # ridefeel391: smootherstep legs for rides that hold at stops (else the cosine)
 		m.body.position = m.a.lerp(m.b, u)
 	for b in bouncers:
+		if O775.ON and b.squash == 0.0 and b.get("flat", false): continue
+		b.flat = b.squash == 0.0
 		b.squash = maxf(0.0, b.squash - dt * 5)
 		b.node.scale = Vector3(1 + b.squash * 0.15, 1 - b.squash * 0.3, 1 + b.squash * 0.15)
-	for h in hooks:
+	if O775.ON:
+		_spin_t -= 1
+		if _spin_t <= 0:
+			_spin_t = 30
+			var cam := get_viewport().get_camera_3d()
+			_spin_near = hooks.filter(func(h): return cam == null or (h as Node3D).global_position.distance_squared_to(cam.global_position) < 110.0 * 110.0)
+	for h in (_spin_near if O775.ON else hooks):
 		var ring: Node3D = h.get_meta("ring")
 		ring.rotate_y(dt)
 	for tb in turbines:
-		tb.rotor.rotate_object_local(Vector3.FORWARD, tb.spin * dt)
+		F785.turn(tb, dt)
 	if dish_pivot:
 		dish_pivot.rotation.y = lerp_angle(dish_pivot.rotation.y, dish_target.x, 1.0 - exp(-2.0 * dt))
 		dish_pivot.rotation.x = lerpf(dish_pivot.rotation.x, dish_target.y, 1.0 - exp(-2.0 * dt))

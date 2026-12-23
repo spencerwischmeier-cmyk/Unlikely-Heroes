@@ -17,6 +17,9 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const I919 := preload("res://scripts/level/i919/i919.gd")
+const G935 := preload("res://scripts/level/g935/g935.gd")   # the notice boards' places (PC)
+const G960 := preload("res://scripts/level/g960/g960.gd")   # fittings have their wall behind them (PC)
 const G936 := preload("res://scripts/level/g936/g936.gd")
 const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
@@ -131,6 +134,8 @@ static func _tex(kind: String) -> Texture2D:
 static func _decal(kind: String) -> Material:
 	var k := "decal_" + kind
 	if _mats.has(k): return _mats[k]
+	var g810 := preload("res://scripts/level/g810/g810.gd").mark(kind)      # paving patches and grates (PC)
+	if g810: _mats[k] = g810; return g810
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _tex(kind)
 	m.vertex_color_use_as_albedo = true
@@ -186,6 +191,8 @@ static func _flush(parent: Node3D) -> int:
 	var batches := 0
 	for key in _b:
 		var d: Dictionary = _b[key]
+		var kind := str(_mats.find_key(d.mat)); I919.floors(kind, d, _ray)      # i919: no stain without floor under it
+		if I919.walls(kind, d): batches += 1; continue      # i919: painted on the walls instead
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
 		mm.mesh = d.mesh; mm.instance_count = d.xf.size()
 		for i in d.xf.size():
@@ -199,6 +206,7 @@ static func _flush(parent: Node3D) -> int:
 		parent.add_child(mi)
 		batches += 1
 	_b.clear()
+	I919.G752.place(parent)
 	return batches
 
 static func _tf(pos: Vector3, size := Vector3.ONE, rot := Vector3.ZERO) -> Transform3D:
@@ -261,7 +269,7 @@ static func build(L: Node3D) -> void:
 	if L.get_world_3d() == null: return
 	_space = L.get_world_3d().direct_space_state
 	var t0 := Time.get_ticks_msec()
-	_box = BoxShape3D.new(); _b.clear(); _n = 0; _placed.clear()
+	_box = BoxShape3D.new(); _b.clear(); _n = 0; _placed.clear(); G960.at.clear()
 	_scale = 0.6 if Device.phone() else 1.0
 	_rng.seed = 6464
 	_root = Node3D.new(); _root.name = "Look64"; L.add_child(_root)
@@ -307,6 +315,7 @@ static func build(L: Node3D) -> void:
 		print("[look272] buried wall spots skipped %d, pieces left out %d" % [L272.stats.buried, L272.stats.dropped])
 	var batches := _flush(_root)
 	L272.dump(_root); L272.still(_root)
+	preload("res://scripts/level/g810/g810.gd").feet(L, areas.filter(func(e): return e[0] == "docks").map(func(e): return e[1]), _space)      # grime at the containers' feet (PC)
 	if OS.get_cmdline_user_args().has("--look64-stats"):
 		print("[look64] floors/walls/edges/rails ", counts, " | ", n, " pieces in ", batches, " batches, ",
 			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, air582 ", Air582.stats, ", ", Time.get_ticks_msec() - t0, " ms")
@@ -358,7 +367,7 @@ static func _scan(r: Rect2) -> Dictionary:
 					if hh.is_empty(): break
 					hgt += 1.0
 				if hgt >= 2.0:
-					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt, air = Air582.no_wall(w.collider) })
+					walls.append({ p = w.position, n = wn, fy = p.y, h = hgt, air = Air582.no_wall(w.collider) or G960.open(w.collider) })
 				else:
 					var beyond: Vector3 = w.position - wn * 1.6
 					if _ray(beyond + Vector3(0, 0.5, 0), beyond + Vector3(0, -1.5, 0)).is_empty():
@@ -400,13 +409,15 @@ static func _dress(sc: Dictionary) -> void:
 			var w := _rng.randf_range(2.0, 3.6)
 			var tone := _rng.randf()
 			var c2 := Color(0.95, 0.9, 0.8, 0.30) if tone < 0.4 else (Color(0.3, 0.28, 0.27, 0.22) if tone < 0.75 else Color(0.7, 0.45, 0.32, 0.2))
-			_add(_flat(), _decal("slab"), _tf(p + Vector3(0, 0.036, 0), Vector3(w, 1, w * _rng.randf_range(0.6, 1.0)), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), c2)
+			var relaid: bool = not plaza and preload("res://scripts/level/g810/g810.gd").on()
+			if relaid: c2 = preload("res://scripts/level/g810/g810.gd").stone(tone)
+			_add(_flat(), _decal("slab810" if relaid else "slab"), _tf(p + Vector3(0, 0.036, 0), Vector3(w, 1, w * _rng.randf_range(0.6, 1.0)), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), c2)
 			caps.slab -= 1; _note("slab", p)
 		elif roll < 0.86 and caps.crack > 0 and not _near("crack", p, 3.0):
 			_add(_flat(), _decal("crack"), _tf(p + Vector3(0, 0.04, 0), Vector3(2.4, 1, 2.4), Vector3(0, yaw, 0)), Color(0.1, 0.09, 0.09, 0.4))
 			caps.crack -= 1; _note("crack", p)
 		elif roll < 0.92 and caps.grate > 0 and not _near("grate", p, 6.0):
-			_add(_flat(), _decal("grate"), _tf(p + Vector3(0, 0.05, 0), Vector3(0.8, 1, 0.55), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), Color(0.05, 0.05, 0.06, 1.0))
+			_add(_flat(), _decal("grate"), _tf(p + Vector3(0, 0.05, 0), Vector3(0.8, 1, 0.55), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), Color.WHITE if preload("res://scripts/level/g810/g810.gd").on() else Color(0.05, 0.05, 0.06, 1.0))
 			_add(_flat(), _decal("blot"), _tf(p + Vector3(0, 0.044, 0), Vector3(1.6, 1, 1.2), Vector3(0, yaw, 0)), Color(0.12, 0.14, 0.16, 0.5))
 			caps.grate -= 1; _note("grate", p)
 		elif caps.salt > 0 and roll >= 0.92 and not _near("saltf", p, 5.0):
@@ -425,10 +436,12 @@ static func _dress(sc: Dictionary) -> void:
 		var ex: Array[RID] = []
 		for sb in _root.find_children("*", "StaticBody3D", true, false): ex.append((sb as StaticBody3D).get_rid())
 		bur = L272.buried_walls(_space, walls, ex)
+	var boards := []      # g935: they are hung last, clear of the rest
 	for i in order:
 		var w: Dictionary = walls[i]
 		L272.drop = (not bur.is_empty() and bool(bur[i])) or bool(w.air)
 		if L272.drop: L272.stats.buried += 1
+		var drop: bool = L272.drop
 		var p: Vector3 = w.p; var n: Vector3 = w.n; var fy: float = w.fy; var h: float = w.h
 		if _by_label(p, 2.4) or _kept(p): continue
 		var wp := Vector3(p.x, fy, p.z)
@@ -448,7 +461,7 @@ static func _dress(sc: Dictionary) -> void:
 		elif wcaps.conduit > 0 and h >= 2.6 and roll < 0.54 and not _near("conduit", wp, 5.5) and not _by_label(wp, 3.0):
 			_conduit(T, minf(h, 3.6)); wcaps.conduit -= 1; _note("conduit", wp); dressed = true
 		elif wcaps.notice > 0 and roll < 0.6 and not _near("notice", wp, 6.0) and not _by_label(wp, 3.0):
-			_notice(T); wcaps.notice -= 1; _note("notice", wp); dressed = true
+			_notice(T, boards); wcaps.notice -= 1; _note("notice", wp); dressed = true
 		elif roll > 0.62 and roll <= 0.8 and not _near("furn", wp, 3.6) and not _by_label(wp, 3.6):
 			var done := false
 			if plaza:
@@ -463,6 +476,7 @@ static func _dress(sc: Dictionary) -> void:
 				elif k2 == 2 and wcaps.barrel > 0: done = _barrels(T, wp, n); wcaps.barrel -= int(done)
 				elif wcaps.planter > 0: done = _planter(T, wp, n); wcaps.planter -= int(done)
 			if done: _note("furn", wp)
+		L272.drop = drop      # g960 may have left a fitting out
 		# wear on every wall
 		if wcaps.streak > 0 and not dressed and _rng.randf() < 0.5 and not _near("streak", wp, 1.8):
 			var len := _rng.randf_range(1.4, minf(h, 3.6))
@@ -477,6 +491,7 @@ static func _dress(sc: Dictionary) -> void:
 		if wcaps.kerb > 0 and h >= 2.4 and not _near("kerb", wp, 2.6) and not _by_label(wp, 2.0):
 			_kerb(T)
 			wcaps.kerb -= 1; _note("kerb", wp)
+	for b: Callable in boards: b.call()
 	# ---- the floor away from walls: lamp posts, bollards (plaza), nothing in the open (docks keep lanes clear)
 	if plaza:
 		var lamps := int(5 * S); var bolls := int(12 * S)
@@ -534,6 +549,7 @@ static func _dress(sc: Dictionary) -> void:
 
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float) -> void:
+	T = G960.hold("pipe", T, [Vector2(-0.12, 0.4), Vector2(0.12, 0.4), Vector2(-0.12, hp - 0.1), Vector2(0.12, hp - 0.1)], _space)
 	var m := TK.mat("iron")
 	if Wire606.on(): Wire606.drain(_k(), T, hp)
 	else: _add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
@@ -550,6 +566,7 @@ static func _pipe(T: Transform3D, hp: float) -> void:
 ## a flower box on brackets under a window height, with a painted sill over it
 static func _window_box(T: Transform3D, h: float) -> void:
 	var y := clampf(1.25 + _rng.randf() * 0.6, 1.2, h - 1.4)
+	T = G960.hold("sill", T, [Vector2(-0.52, y), Vector2(0.52, y), Vector2(-0.56, y + 1.03), Vector2(0.56, y + 1.03)], _space)
 	var cols := [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.8, 0.5, 0.95), Color(0.98, 0.95, 0.9)]
 	if Trim530.on(): Trim530.window_box(_k(), T, y)
 	else:
@@ -566,6 +583,9 @@ static func _window_box(T: Transform3D, h: float) -> void:
 
 static func _shutters(T: Transform3D, h: float) -> void:
 	var y := clampf(1.9, 1.6, h - 1.1)
+	var pts := func(q: float) -> Array: return [Vector2(-0.48, q - 0.6), Vector2(0.48, q - 0.6), Vector2(-0.8, q + 0.72), Vector2(0.8, q + 0.72)]
+	y = G960.lower(T, y, 1.5, pts, _space)
+	T = G960.hold("shutter", T, pts.call(y), _space)
 	var c: Color = [Color(0.2, 0.55, 0.58), Color(0.75, 0.32, 0.25), Color(0.3, 0.4, 0.6), Color(0.85, 0.7, 0.3)][(int(absf(T.origin.x * 2.0 + T.origin.z)) + 1) % 4]
 	if Trim530.on(): Trim530.shutters(_k(), T, y, c); return
 	for s in [-1, 1]:
@@ -575,6 +595,7 @@ static func _shutters(T: Transform3D, h: float) -> void:
 
 static func _wall_lamp(T: Transform3D) -> void:
 	var y := 2.5
+	T = G960.hold("lamp", T, [Vector2(0, y - 0.05), Vector2(0, y + 0.2)], _space)
 	if Wire606.on(): Wire606.wall_lamp(_k(), T, y)
 	else:
 		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y + 0.1, 0.15), Vector3(0.06, 0.06, 0.3)))
@@ -585,6 +606,7 @@ static func _wall_lamp(T: Transform3D) -> void:
 
 static func _vent(T: Transform3D) -> void:
 	var y := 0.9 + _rng.randf() * 0.8
+	T = G960.hold("vent", T, [Vector2(-0.33, y - 0.23), Vector2(0.33, y - 0.23), Vector2(-0.33, y + 0.23), Vector2(0.33, y + 0.23)], _space)
 	if Trim530.on(): Trim530.vent(_k(), T, y)
 	else:
 		_add(TK.box_mesh(), TK.mat("iron"), T * _tf(Vector3(0, y, 0.14), Vector3(0.7, 0.5, 0.28)), Color.WHITE, true)
@@ -593,6 +615,9 @@ static func _vent(T: Transform3D) -> void:
 
 static func _conduit(T: Transform3D, hp: float) -> void:
 	var x := _rng.randf_range(-0.5, 0.5); T = G936.aside(T, x)
+	var pts := func(q: float) -> Array: return [Vector2(x - 0.2, 0.85), Vector2(x + 0.2, 0.85), Vector2(x - 0.12, q - 0.17), Vector2(x + 1.33, q - 0.17)]
+	hp = G960.lower(T, hp, 2.3, pts, _space)
+	T = G960.hold("conduit", T, pts.call(hp), _space)
 	if Trim530.on(): Trim530.fuse_box(_k(), T, x, Color(0.34, 0.4, 0.42))
 	else:
 		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.34, 0.4, 0.42), true)
@@ -601,15 +626,25 @@ static func _conduit(T: Transform3D, hp: float) -> void:
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x - 0.12, 2.2, 0.06), Vector3(0.05, 2.2, 0.05)), Color(0.12, 0.12, 0.13))
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x + 0.7, hp - 0.2, 0.06), Vector3(0.05, 1.3, 0.05), Vector3(0, 0, PI / 2)), Color(0.12, 0.12, 0.13))
 
-static func _notice(T: Transform3D) -> void:
+static func _notice(T: Transform3D, later: Array) -> void:
 	var x := _rng.randf_range(-0.6, 0.6); T = G936.aside(T, x)
+	var roll := []      # each note: sideways, turn
+	for i in 4: roll.append([_rng.randf_range(-0.05, 0.05), _rng.randf_range(-0.12, 0.12)])
+	var hang := _hang_notice.bind(T, x, roll, L272.drop)
+	if G935.ON: later.append(hang)
+	else: hang.call()
+
+static func _hang_notice(T: Transform3D, x0: float, roll: Array, drop: bool) -> void:
+	L272.drop = drop
+	var x := x0 if drop else G935.board_x(T, x0, G960.at if G960.ON else _placed, _space)
+	if is_nan(x): return
 	if Trim530.on(): Trim530.board(_k(), T, x)
 	else:
 		_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(x, 1.6, 0.03), Vector3(0.9, 0.7, 0.05)), Color.WHITE, true)
 	var cols := [Color(0.96, 0.9, 0.7), Color(0.95, 0.6, 0.45), Color(0.6, 0.82, 0.85)]
 	for i in 4:
-		var c: Color = cols[(i + int(absf(x * 10.0))) % 3]
-		var at := _tf(Vector3(x - 0.3 + (i % 2) * 0.3 + _rng.randf_range(-0.05, 0.05), 1.7 - (i / 2) * 0.3, 0.07), Vector3.ONE if Trim530.on() else Vector3(0.24, 0.26, 0.01), Vector3(0, 0, _rng.randf_range(-0.12, 0.12)))
+		var c: Color = cols[(i + int(absf(x0 * 10.0))) % 3]
+		var at := _tf(Vector3(x + G935.note_x(i % 2, roll[i][0]), 1.7 - (i / 2) * 0.3, 0.07), Vector3.ONE if Trim530.on() else Vector3(0.24, 0.26, 0.01), Vector3(0, 0, roll[i][1]))
 		_add(Trim530.paper() if Trim530.on() else TK.box_mesh(), _tint(), T * at, c)
 
 ## a low kerb strip along the wall foot, painted in hazard or soft pastel

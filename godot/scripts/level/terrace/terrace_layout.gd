@@ -14,6 +14,7 @@ extends RefCounted
 const V496 := preload("res://scripts/level/vfix496/vfix496_props.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const G656 := preload("res://scripts/level/g656/g656.gd")   # g656: ribbed brass edge trim (PC)
+const G902 := preload("res://scripts/level/g902/g902.gd")   # g902: updraft fans whose blades read (PC)
 const Life := preload("res://scripts/level/terrace/terrace_life.gd")
 const MODELS := "res://models/terrace/"
 
@@ -209,7 +210,7 @@ static func _bazaar(L: Node3D) -> void:
 	TK.sail((a + d) / 2, mid, (c + d) / 2 + Vector3(0, -0.3, 0), d, TK.CLOTH.plum, 0.35)
 	TK.post(Vector3(-65, 0, 42.8), 7.4, 0.12, "wood_dark")
 	TK.solid(Vector3(-65, 1.0, 42.8), Vector3(0.4, 2.0, 0.4))
-	TK.lantern_string(a + Vector3(0, -1.2, 0), Vector3(-76.75, 5.2, 30.4), 0.6)
+	TK.lantern_string(a + Vector3(0, -1.2, 0), TK.G904.string_end(Vector3(-76.75, 5.2, 30.4)), 0.6)
 	TK.lantern_string(b + Vector3(0, -1.2, 0), Vector3(-56, 4.4, 30.4), 0.5)
 	TK.lantern_string(d + Vector3(0, -1.0, 0), c + Vector3(0, -1.0, 0), 1.1)
 	TK.lantern_string(c + Vector3(0, -1.0, 0), Vector3(-50.5, 4.4, 47.0), 0.8)
@@ -373,21 +374,24 @@ static func _loft(L: Node3D) -> void:
 
 ## an updraft fan: housing, spinning rotor, glowing core and rising wind streaks; lifts Vesk while he holds jump
 static func _fan(pos: Vector3, r: float, top: float, vmax: float, accel: float, standable := false) -> void:
-	TK.add(TK.cyl_mesh(20), TK.mat("iron"), TK.tf(pos + Vector3(0, 0.2, 0), Vector3(r * 2 + 0.4, 0.4, r * 2 + 0.4)))
-	TK.add(TK.cyl_mesh(20), TK.mat("cyan"), TK.tf(pos + Vector3(0, 0.27, 0), Vector3(r * 2 - 0.1, 0.3, r * 2 - 0.1)), false)
+	var spin := [0.36, 0.45]      # the rotor's height and its blades' tilt
+	if G902.ON: spin = G902.body(TK, pos, r, standable)
+	else:
+		TK.add(TK.cyl_mesh(20), TK.mat("iron"), TK.tf(pos + Vector3(0, 0.2, 0), Vector3(r * 2 + 0.4, 0.4, r * 2 + 0.4)))
+		TK.add(TK.cyl_mesh(20), TK.mat("cyan"), TK.tf(pos + Vector3(0, 0.27, 0), Vector3(r * 2 - 0.1, 0.3, r * 2 - 0.1)), false)
 	var tor := TorusMesh.new(); tor.inner_radius = r; tor.outer_radius = r + 0.28; tor.rings = 24; tor.ring_segments = 8
 	TK.add(tor, TK.mat("brass"), TK.tf(pos + Vector3(0, 0.42, 0), Vector3(1, 1.4, 1)))
-	for i in 4:
+	for i in (0 if G902.ON else 4):
 		TK.add(TK.box_mesh(), TK.mat("iron"), TK.tf(pos + Vector3(0, 0.48, 0), Vector3(r * 2, 0.06, 0.08), Vector3(0, i * PI / 4, 0)), false)
-	var rotor := Node3D.new(); rotor.position = pos + Vector3(0, 0.36, 0); TK.root.add_child(rotor)
+	var rotor := Node3D.new(); rotor.position = pos + Vector3(0, spin[0], 0); TK.root.add_child(rotor)
 	for i in 5:
-		var bl := MeshInstance3D.new(); bl.mesh = TK.box_mesh(); bl.material_override = TK.mat("teal")
-		bl.basis = Basis(Vector3.UP, i * TAU / 5) * Basis(Vector3.RIGHT, 0.45) * Basis.from_scale(Vector3(r * 0.95, 0.04, 0.42))
+		var bl := MeshInstance3D.new(); bl.mesh = TK.box_mesh(); bl.material_override = G902.blade(TK)
+		bl.basis = Basis(Vector3.UP, i * TAU / 5) * Basis(Vector3.RIGHT, spin[1]) * Basis.from_scale(Vector3(r * 0.95, 0.04, 0.42))
 		bl.position = Basis(Vector3.UP, i * TAU / 5) * Vector3(r * 0.48, 0, 0)
 		rotor.add_child(bl)
 	var hub := MeshInstance3D.new(); hub.mesh = TK.sphere_mesh(); hub.material_override = TK.mat("brass"); hub.scale = Vector3(0.5, 0.3, 0.5)
 	rotor.add_child(hub)
-	if standable: TK.solid(pos + Vector3(0, 0.2, 0), Vector3(r * 2 + 0.3, 0.4, r * 2 + 0.3))
+	if standable: TK.solid(pos + Vector3(0, 0.2, 0), Vector3(r * 2 + 0.3, 0.4, r * 2 + 0.3)).set_meta(&"step_set", "metal")     # i786: an iron grate
 	# a column of rising air and wind streaks
 	var col := CylinderMesh.new(); col.top_radius = r * 1.05; col.bottom_radius = r * 0.9; col.height = top - pos.y - 0.4
 	col.cap_top = false; col.cap_bottom = false; col.radial_segments = 20
@@ -447,7 +451,7 @@ static func _glide_gap(L: Node3D) -> void:
 		_fan(Vector3(-51, 2.0, z), 1.9, 6.8, 1.6, 26.0)
 		TK.add(TK.rock_mesh(3), TK.mat("rock"), TK.tf(Vector3(-51, -2.2, z), Vector3(5.2, 8.4, 5.2), Vector3(0, z, 0)))
 		TK.rock(Vector3(-51, 1.4, z), Vector3(5.0, 1.4, 5.0), z * 3.0, 1)
-		TK.moss(Vector3(-51, 2.0, z), 2.2)
+		TK.moss(Vector3(-51, 2.0, z), 2.2, 2.1 if G902.ON else 0.0)
 	life.ambience("terrace_fan", Vector3(-51, 2.0, -8.7), -8.0, 5.0, 30.0)
 
 # ------------------------------------------------------------------ Wash Nook (x -61..-51, z 55..60, y -3.2)
@@ -456,7 +460,8 @@ static func _wash_nook(L: Node3D) -> void:
 	for x in [-60.4, -51.6]: TK.post(Vector3(x, y, 59.4), 3.0, 0.08, "wood_dark")
 	TK.laundry(Vector3(-60.4, y + 2.9, 59.4), Vector3(-51.6, y + 2.9, 59.4), 0.5)
 	TK.add(TK.cyl_mesh(14), TK.mat("wood_dark"), TK.tf(Vector3(-59.4, y + 0.45, 56.4), Vector3(1.4, 0.9, 1.4)))   # wash tub
-	TK.add(TK.cyl_mesh(14), TK.mat("cyan"), TK.tf(Vector3(-59.4, y + 0.86, 56.4), Vector3(1.2, 0.04, 1.2)), false)
+	if G902.ON: TK.add(TK.cyl_mesh(14), G902.water(TK), TK.tf(Vector3(-59.4, y + 0.89, 56.4), Vector3(1.2, 0.04, 1.2)), false)   # it lay under the tub's lid
+	else: TK.add(TK.cyl_mesh(14), TK.mat("cyan"), TK.tf(Vector3(-59.4, y + 0.86, 56.4), Vector3(1.2, 0.04, 1.2)), false)
 	TK.solid(Vector3(-59.4, y + 0.45, 56.4), Vector3(1.3, 0.9, 1.3))
 	TK.goods_heap(Vector3(-52.4, y, 56.0), 0.0, 0.8)
 	TK.rail_fence(Vector3(-61, y, 60), Vector3(-51, y, 60))

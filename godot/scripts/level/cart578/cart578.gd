@@ -125,7 +125,7 @@ static func _parasol(b: T.Build) -> void:
 	for s in 5: b.clear(s)
 	b.lathe(WOOD, [Vector2(0.034, 0.1), Vector2(0.034, 1.2)], 18); b.lathe(WOOD, [Vector2(0.028, 1.2), Vector2(0.028, 2.6)], 18)
 	b.lathe(BRASS, [Vector2(0.036, 1.14), Vector2(0.041, 1.145), Vector2(0.041, 1.225), Vector2(0.036, 1.23)], 18)
-	V._turned(b, IRON, [Vector2(0.29, 0.0), Vector2(0.29, 0.045), Vector2(0.27, 0.07), Vector2(0.2, 0.09), Vector2(0.1, 0.1), Vector2(0.06, 0.12)], 32)
+	V._turned(b, IRON, ([Vector2(0.0, 0.0)] if preload("res://scripts/level/g932/g932.gd").ON else []) + [Vector2(0.29, 0.0), Vector2(0.29, 0.045), Vector2(0.27, 0.07), Vector2(0.2, 0.09), Vector2(0.1, 0.1), Vector2(0.06, 0.12)], 32)   # g932: its underside, it lies tipped over
 	b.lathe(IRON, [Vector2(0.05, 0.1), Vector2(0.05, 0.26), Vector2(0.036, 0.265)], 18); b.bolt(IRON, Vector3(0, 0.2, 0.05), Vector3.BACK, 0.016)
 	b.lathe(WOOD, [Vector2(0.03, 1.86), Vector2(0.055, 1.865), Vector2(0.055, 1.915), Vector2(0.03, 1.92)], 18)
 	V._ball(b, BRASS, Vector3(0, 2.65, 0), 0.06)

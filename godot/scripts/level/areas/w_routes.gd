@@ -16,7 +16,6 @@ const W557 := preload("res://scripts/level/works557/works557.gd")
 const M := preload("res://scripts/mats.gd")
 const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
 const T721 := preload("res://scripts/level/truss721/truss721.gd")     # truss721: the gangway's steel frames (PC)
-const G967 := preload("res://scripts/level/g967/g967.gd")     # g967: broken slabs at the gap (PC)
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495
 const G656 := preload("res://scripts/level/g656/g656.gd")   # g656: the halt's ramp (PC)
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
@@ -252,12 +251,11 @@ static func _scrapline(L, rng: RandomNumberGenerator) -> void:
 			var x := -3.2 + k * 2.1 + rng.randf_range(-0.3, 0.3)
 			var chunk: MeshInstance3D = L.box(Vector3(x, -0.35, z0 + e[1] * rng.randf_range(0.2, 0.7)), Vector3(1.8, 0.5, rng.randf_range(0.6, 1.4)), M.deck(Color(0.8, 0.78, 0.76)), false)
 			chunk.rotation = Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.2, 0.2))
-			G967.broken(chunk)
 		for x in ([] if R554.on() else [-0.75, 0.75]):
 			var dangle: MeshInstance3D = L.box(Vector3(x, -1.1, z0 - e[1] * 0.9), Vector3(0.12, 0.1, 2.6), steel, false)
 			dangle.rotation.x = e[1] * 0.9
 	var fallen: MeshInstance3D = L.box(Vector3(-1.5, -5.5, 69.5), Vector3(7, 0.6, 5), M.deck(Color(0.78, 0.76, 0.74)), false)
-	fallen.rotation = Vector3(0.7, 0.2, 0.25); G967.broken(fallen)
+	fallen.rotation = Vector3(0.7, 0.2, 0.25)
 	# the derailed tram, on its side across half the north span, burning
 	C.prop("tram_car", Vector3(-1.0, 1.3, 83), 0.1, 1.0, Vector2(0, PI / 2))
 	C.box_collider(Vector3(-2.5, 1.3, 83), Vector3(3.0, 2.6, 8.0), 0.1)

@@ -17,6 +17,8 @@ static var _s := 256
 static func tex(kind: String) -> Dictionary:
 	if _cache.has(kind): return _cache[kind]
 	_s = 128 if Device.phone() else 256
+	var f735: Dictionary = preload("res://scripts/level/o735/o735.gd").plat(kind)     # o735: the same pictures as files, compressed (PC)
+	if not f735.is_empty(): _cache[kind] = f735; return f735
 	var c244 := L244c.cached(kind, _s)   # load244: drawn on an earlier run (same recipe, same pixels)
 	if not c244.is_empty(): _cache[kind] = c244; return c244
 	if _gn == null:

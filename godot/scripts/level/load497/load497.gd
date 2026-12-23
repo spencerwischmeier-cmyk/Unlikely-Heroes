@@ -30,7 +30,7 @@ func add(mesh: Mesh, xf: Transform3D) -> void:
 ## hand the work to the worker threads, wait for it without holding up a frame; false when `n` left the tree
 func run(n: Node) -> bool:
 	if jobs.is_empty(): return true
-	const F := preload("res://scripts/level/flake265/flake265.gd")
+	const F := preload("res://scripts/level/o838/o838.gd")      # o838: said at once when `n` leaves, so finish() still runs when the game closes
 	_faces.resize(_surf.size()); out.resize(jobs.size())
 	for step: Array in [[_read, _surf.size()], [_find, jobs.size()]]:
 		_task = WorkerThreadPool.add_group_task(step[0], step[1], -1, false, "load497")
