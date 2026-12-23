@@ -147,11 +147,21 @@ func _thin() -> void:
 		_gone(a); removed += 1
 	if _log: print("[calm172] litter near the route: ", loose.size(), " loose pieces, removed ", removed, " (luggage ", lug_removed, "/", lug_total, "), stalls removed ", wrecks.size())
 
+## g962 (`--no-g962` = off): the scatter pass lights its small fires on a heap of rubble. The thinning (here and plaza178's,
+## which uses _gone too) took the heap from under the plaza's, and the fire and its scorch mark were left on bare paving. Is a fire burning on this heap?
+static var G962 := not OS.get_cmdline_user_args().has("--no-g962")
+func _burning(group: Node, at: Vector3) -> bool:
+	for f in group.get_children():   # chaos.gd lays one scorch mark, half a metre under the flames, for each fire, beside the heaps
+		var d := f as Decal
+		if d and d.is_visible_in_tree() and d.texture_albedo is GradientTexture2D and Vector2(d.global_position.x - at.x, d.global_position.z - at.z).length() < 0.7 and absf(d.global_position.y - at.y) < 1.5: return true
+	return false
+
 ## remove one piece (a chaos instance or a reactive prop)
 func _gone(a: Dictionary) -> void:
 	if a.has("mmi"):
 		var mmi: MultiMeshInstance3D = a.mmi
 		var xfs: Array = mmi.get_meta("xfs", [])
+		if G962 and String(mmi.name).begins_with("Chaos_rubble") and _burning(mmi.get_parent(), mmi.global_transform * (xfs[a.i] as Transform3D).origin): return
 		S495.litter_gone(mmi, a.i)     # stuck495: its solid box goes with it
 		var o: Vector3 = (xfs[a.i] as Transform3D).origin
 		var t := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), o)
