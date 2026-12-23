@@ -129,4 +129,4 @@ func _close() -> void:
 
 func _end() -> void:
 	print("[sitfight493-test] %s (%d of %d trials failed, %d run) sitfight493 %s, stats %s" % ["ALL PASS" if fails == 0 and n_trial >= trials else "FAILED", fails, trials, n_trial, "on" if preload("res://scripts/level/sitfight493/sitfight493.gd").ON else "off", str(preload("res://scripts/level/sitfight493/sitfight493.gd").stats)])
-	get_tree().quit()
+	get_tree().quit(0 if fails == 0 and n_trial >= trials else 1)

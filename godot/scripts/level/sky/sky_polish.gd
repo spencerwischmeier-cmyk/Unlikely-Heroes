@@ -104,8 +104,9 @@ func _self_test() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 		for x in _birds: if x.t >= 0.0: flown += 1
 	print("[skp-test] gulls %d, flown %d" % [_birds.size(), flown])
-	print("[skp-test] done")
-	get_tree().quit()
+	var left := [KEY_BOARD, KEY_CARDS, KEY_RADIO].filter(func(k): return not _keys().has(k))      # t859: a verdict, not only a log
+	print("[skp-test] %s" % ("ALL PASS: every find paid" if left.is_empty() else "FAIL: never paid %s" % [left]))
+	get_tree().quit(0 if left.is_empty() else 1)
 
 func _keys() -> Array:
 	var out := []

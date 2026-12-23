@@ -58,7 +58,7 @@ func _run() -> void:
 				if i >= 60: proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 			_check("%s_roof" % z.id)
 	_report()
-	get_tree().quit(0)
+	get_tree().quit(1 if _failed else 0)
 
 func _check(spot: String) -> void:
 	spots += 1
@@ -119,6 +119,7 @@ func _name(a: AudioStreamPlayer3D) -> String:
 	var rp := a.stream.resource_path.get_file().get_basename()
 	return rp if rp != "" else "loop:" + String(a.get_parent().name)
 
+var _failed := false
 func _report() -> void:
 	var s := 0.0
 	for x in proc: s += float(x)
@@ -137,6 +138,7 @@ func _report() -> void:
 		if counts.THROUGH_FULL * 100 > blocked: bad.append("%d of %d blocked heard clear" % [counts.THROUGH_FULL, blocked])
 		if counts.OVER * 50 > audible: bad.append("%d of %d muffled with a clear line" % [counts.OVER, audible])
 		if counts.WARN_HEAVY > 0: bad.append("%d warnings heavy" % counts.WARN_HEAVY)
+		_failed = not bad.is_empty()
 		var res := "[occl363] TEST %s %s" % ["PASS" if bad.is_empty() else "FAIL", ", ".join(bad)]
 		print(res); summ = res + "\n" + summ
 	if out != "":

@@ -62,6 +62,7 @@ func _build() -> void:
 func _hide_test() -> void:
 	var L272 := preload("res://scripts/level/look272/look272.gd")
 	var D := preload("res://scripts/level/env477/areas/e477_depot.gd")
+	var bare := 0
 	for ab in D.tarped:
 		var items: Array = L272.pieces_for(ab)
 		var mine := 0
@@ -70,3 +71,7 @@ func _hide_test() -> void:
 		L272.set_hidden(items, true)
 		print("[env477] hide-test ", ab.get_center().snapped(Vector3.ONE * 0.1), ": ", items.size(), " pieces hide, ", mine, " of them env477's")
 		L272.set_hidden(items, false)
+		if mine == 0: bare += 1
+	var ok := not D.tarped.is_empty() and bare == 0      # t859: a verdict and an end (it ran until it was stopped)
+	print("[env477] hide-test %s: %d containers, %d whose tarp stays behind" % ["ALL PASS" if ok else "FAILED", D.tarped.size(), bare])
+	get_tree().quit(0 if ok else 1)

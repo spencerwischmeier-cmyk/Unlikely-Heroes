@@ -95,12 +95,14 @@ func _habit(r: Dictionary, h: String) -> void:
 	await _secs(2.4 if h != "sit" else 4.4)
 	var a := _hand(r, "Right"); var b := _hand(r, "Left")
 	_ok(r.w > 0.95, "%s: is under way (w %.2f)" % [nm, r.w])
-	_ok(maxf(a.distance_to(a0), b.distance_to(b0)) > 0.12, "%s: a hand moved %.2f m" % [nm, maxf(a.distance_to(a0), b.distance_to(b0))])
-	if h in ["counter", "broom"]:
+	var held: bool = W652.g652_has(r)      # g652 has the broom: a rest stops the sweeping, hands stay on the shaft
+	if held: await _held(r, nm)
+	else: _ok(maxf(a.distance_to(a0), b.distance_to(b0)) > 0.12, "%s: a hand moved %.2f m" % [nm, maxf(a.distance_to(a0), b.distance_to(b0))])
+	if h in ["counter", "broom"] and not held:
 		for i in 2:
 			var d: float = (a if i == 0 else b).distance_to(r.mod.arms[i].v)
 			_ok(d < 0.25, "%s: %s hand is %.2f m from what it holds" % [nm, ["right", "left"][i], d])
-	if h == "broom": _ok(String((r.it.ap as AnimationPlayer).current_animation) == "idle", "%s: stands still in %s (was %s)" % [nm, r.it.ap.current_animation, clip])
+	if h == "broom" and not held: _ok(String((r.it.ap as AnimationPlayer).current_animation) == "idle", "%s: stands still in %s (was %s)" % [nm, r.it.ap.current_animation, clip])
 	if h == "sit":
 		var s: Node3D = r.stool
 		var top := s.global_position
@@ -113,9 +115,27 @@ func _habit(r: Dictionary, h: String) -> void:
 		await _secs(0.25)
 		if r.h == "" and not r.turned: break
 	_back(r, nm)
-	if h == "broom":
+	if held:
+		var z := (r.n as Node3D).position
+		await _secs(1.5)
+		_ok((r.n as Node3D).position.distance_to(z) > 0.1 or float(r.p.lane.y) - float(r.p.lane.x) < 0.3, "%s: sweeps on (%.2f m)" % [nm, (r.n as Node3D).position.distance_to(z)])
+	elif h == "broom":
 		await _secs(1.5)
 		_ok(String((r.it.ap as AnimationPlayer).current_animation) != "idle" or clip == "idle", "%s: walks on in %s (rest %.2f, held by life77 %s %s, x %.2f, near %s)" % [nm, r.it.ap.current_animation, r.rest, W._reacting(r), (r.n as Node).get_meta("c77", {}).get("kind", ""), r.p.x, r.near])
+
+## the broom's head on the floor, both hands on the shaft, and he stands still
+func _held(r: Dictionary, nm: String) -> void:
+	var g = (r.n as Node3D).get_meta("g652m"); var br: Node3D = (r.p.piv as Node3D).get_child(0)
+	_watch(g)
+	var z := (r.n as Node3D).position
+	await _secs(0.4)
+	var y := br.global_position.y - (r.root as Node3D).global_position.y
+	_ok(y > -0.05 and y < 0.2, "%s: the brush is on the floor (%.2f m over it)" % [nm, y])
+	_ok((r.n as Node3D).position.distance_to(z) < 0.02, "%s: stands still" % nm)
+	for i in 2:
+		var h: Vector3 = seen[g.get_instance_id()].get(["Left", "Right"][i], Vector3.INF)
+		var d: float = h.distance_to((g.marks[i] as Node3D).global_position)
+		_ok(d < 0.25, "%s: %s hand is %.2f m from the shaft" % [nm, ["left", "right"][i], d])
 
 func _back(r: Dictionary, nm: String) -> void:
 	_ok(r.h == "" and r.w <= 0.0 and r.sat == "", "%s: ended" % nm)

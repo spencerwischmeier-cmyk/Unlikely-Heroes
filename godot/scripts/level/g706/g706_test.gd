@@ -68,4 +68,4 @@ func _ready() -> void:
 	for i in 60: g._after(); await get_tree().process_frame
 	print("[g706-test] cost with no bot about: mean %d us" % [g.us / g._n])
 	print("[g706-test] cost, a sweep with six hornets: mean %d us, worst %d us a frame, %d pieces at once" % sweep)
-	print("[g706-test] ", g.stats, " worst ", g.most, " us"); print("[g706-test] ", "ALL PASS" if bad == 0 else "FAILED %d" % bad)
+	print("[g706-test] ", g.stats, " worst ", g.most, " us"); print("[g706-test] ", "ALL PASS" if bad == 0 else "FAILED %d" % bad); get_tree().quit(1 if bad else 0)

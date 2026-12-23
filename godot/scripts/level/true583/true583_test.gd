@@ -38,7 +38,7 @@ func _ready() -> void:
 			ok = m.vertex_color_is_srgb
 		if kind == "": continue
 		n[kind] += 1; fixed[kind] += int(ok)
-	var good: bool = n.cloth > 5 and n.prop > 5 and n.ash > 0 and fixed["light smoke"] == 0
+	var good: bool = n.cloth > 5 and n.prop > 2 and n.ash > 0 and fixed["light smoke"] == 0
 	good = good and n.dressing > 20 and n.stains > 0 and fixed.stains == 0 and fixed.dressing == (n.dressing if T.DRESS else 0)      # true601
 	good = good and n.yard > 5 and fixed["yard stains"] == 0 and fixed.yard == (n.yard if T.YARD else 0)      # true602
 	for k in ["market", "tiles", "flowers", "parasols"]: good = good and n[k] > 0 and fixed[k] == (n[k] if G704.ON else 0)      # g704

@@ -21,6 +21,10 @@ extends Node
 ## `--no-atmos495` = off; `--no-atmos495-<high|smoke|birds>`; `--atmos495-log` = census.
 const Device := preload("res://scripts/device.gd")
 const Fix499 := preload("res://scripts/level/fix499/fix499.gd")
+const B588 := preload("res://scripts/level/flock588/flock588.gd")
+## t859 (`--no-t859`): flock588 gave the SkyWorld birds a new shader, the search for the old one below found nothing and these
+## flocks were left out without a word. They fly with flock588's bird now.
+static func t859() -> bool: return B588.on() and not OS.get_cmdline_user_args().has("--no-t859")
 const A4 := preload("res://scripts/level/env402/env402_air.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const F := preload("res://scripts/level/flake265/flake265.gd")
@@ -289,11 +293,11 @@ func _bird_mat(sw: Node3D) -> Material:
 	return null
 
 func _build_birds(sw: Node3D) -> void:
-	var mat := _bird_mat(sw)
+	var mat: Material = B588.material() if t859() else _bird_mat(sw)
 	if mat == null:
 		if log_on: print("[atmos495] birds: no SkyWorld bird material, skipped")
 		return
-	var mesh := _bird_mesh()
+	var mesh := B588.mesh() if t859() else _bird_mesh()
 	var rng := RandomNumberGenerator.new(); rng.seed = 495003
 	for f in FLOCKS:
 		var n := Node3D.new(); n.name = "Atmos495Flock"; Fix499.drawn(n); sw.add_child(n)

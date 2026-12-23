@@ -108,7 +108,7 @@ func _run() -> void:
 			voices.append(nv)
 		_twins([c], all3)
 	_report()
-	get_tree().quit()
+	get_tree().quit(1 if _failed else 0)
 
 ## the listener (the camera) does not follow Vesk while his physics is off: put it behind him, as in play
 func _cam() -> void:
@@ -193,6 +193,7 @@ func _twins(arr: Array, all3: Array) -> void:
 					a.global_position.snapped(Vector3.ONE), b.get_parent().name, b.global_position.snapped(Vector3.ONE), a.global_position.distance_to(b.global_position), d * 1000.0]
 				if not rows.has(row): rows.append(row)
 
+var _failed := false
 func _report() -> void:
 	var lines: PackedStringArray = []
 	var bad: PackedStringArray = []
@@ -240,6 +241,7 @@ func _report() -> void:
 	print(summ)
 	if OS.get_cmdline_user_args().has("--machsnd357-test"):
 		if rows.size() > 0: bad.append("%d twins" % rows.size())
+		_failed = not bad.is_empty()
 		var res := "[machsnd357] TEST %s %s" % ["PASS" if bad.is_empty() else "FAIL", ", ".join(bad)]
 		print(res); summ = res + "\n" + summ
 	for l in lines: if not l.begins_with("still"): print("[machsnd357] " + l)
