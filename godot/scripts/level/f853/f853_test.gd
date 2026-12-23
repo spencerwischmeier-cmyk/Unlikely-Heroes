@@ -37,6 +37,12 @@ func _go() -> void:
 	await _ticks(120 * 14)
 	P = Game.player
 	_still(Game.main)
+	await _all()
+	for k in rows: print("[f853] SUM %s %s" % [k, rows[k]])
+	print("[f853] done")
+	get_tree().quit()
+
+func _all() -> void:
 	var part := _arg("--f853-part", "0/1").split("/")
 	var i := -1
 	var done := -1
@@ -46,9 +52,6 @@ func _go() -> void:
 		if only != "" and not (str(i) in only.split(",")): continue
 		done += 1
 		if done % int(part[1]) == int(part[0]): await _ledge(i, e)
-	for k in rows: print("[f853] SUM %s %s" % [k, rows[k]])
-	print("[f853] done")
-	get_tree().quit()
 
 ## ledges high enough to need the pull, spread over the level: the candidates in a fixed shuffled order, 10 m apart
 func _pick(n: int) -> Array:
@@ -74,9 +77,13 @@ func _key(down: bool) -> void:
 		if x is InputEventKey:
 			var e: InputEventKey = x.duplicate(); e.pressed = down; Input.parse_input_event(e); return
 
+func _fwd(on: bool) -> void:
+	if on: Input.action_press("move_forward")
+	else: Input.action_release("move_forward")
+
 ## one climb; press = tick of the third press after the first jump (-1 none). Returns what happened, in ticks from the first jump
 func _climb(e: Dictionary, back: float, second: int, press: int) -> Dictionary:
-	_key(false); Input.action_release("move_forward")
+	_key(false); _fwd(false)
 	var yaw := atan2(e.into.x, e.into.z)
 	P.global_position = e.low - e.into * back + Vector3(0, 0.05, 0); P.velocity = Vector3.ZERO
 	P.cam.yaw = yaw; P.face_yaw = yaw; P.respawn_pos = P.global_position
@@ -86,7 +93,7 @@ func _climb(e: Dictionary, back: float, second: int, press: int) -> Dictionary:
 	await _ticks(24)
 	var y0 := P.global_position.y
 	var r := { off = 0.0, high = 0.0, catch_ = -1, top = -1, kick = -1, jump = -1, fail = P.global_position.distance_to(e.low - e.into * back) > 0.4 }
-	Input.action_press("move_forward")
+	_fwd(true)
 	var last_t: float = P.ledge_t
 	var end: int = maxi(press, 90) + AFTER
 	for i in end:
@@ -100,10 +107,10 @@ func _climb(e: Dictionary, back: float, second: int, press: int) -> Dictionary:
 		if r.kick < 0 and P.kick_n != Vector3.ZERO: r.kick = i
 		var on: bool = P.grounded and P.global_position.y > e.lip.y - 0.15
 		if on and r.top < 0: r.top = i; r.off = (P.global_position - e.lip).dot(e.into)
-		if on: Input.action_release("move_forward")
+		if on: _fwd(false)
 		if r.top >= 0 and r.jump < 0 and not P.grounded and P.jumps == 1 and P.velocity.y > 5.0: r.jump = i
 		if r.jump >= 0 and i > r.jump + 2 or (press < 0 and r.top >= 0 and i > r.top + 8): break
-	_key(false); Input.action_release("move_forward")
+	_key(false); _fwd(false)
 	return r
 
 func _ledge(n: int, e: Dictionary) -> void:
