@@ -157,7 +157,8 @@ func _process(dt: float) -> void:
 		var t: Dictionary = tw[int(b.t)]
 		var share := clampf(float(t.v) / maxf(0.01, float(t.goal)), 0.0, 1.0)      # how far this tower's windows have gone out
 		var target := smoothstep(0.1, 0.7, share)
-		b.a = move_toward(float(b.a), target, dt / 1.5)
+		# (f757: after a Continue the towers are dark at once, and their beams already on)
+		b.a = target if float(b.a) == 0.0 and share >= 1.0 and preload("res://scripts/level/f757/f757.gd").resumed() else move_toward(float(b.a), target, dt / 1.5)
 		if float(b.a) > 0.002:
 			any = true; n_on += 1
 			_place(i, _clock)
