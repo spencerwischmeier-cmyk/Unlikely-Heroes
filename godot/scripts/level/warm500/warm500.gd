@@ -132,6 +132,7 @@ func _run() -> void:
 	_want(load("res://scripts/level/air150/air150.gd").bird_mat(), load("res://scripts/level/air150/air150.gd").bird_mesh(), layout(load("res://scripts/level/air150/air150.gd").bird_mesh(), 0))
 	for m in preload("res://scripts/level/g646/g646.gd").looks(): _want(m, PlaneMesh.new(), PRIM)        # the puddles, far and near
 	if preload("res://scripts/level/i658/i658.gd").on(): var q658: QuadMesh = preload("res://scripts/level/i658/i658.gd")._dot(); _want(q658.material, q658, PRIM)        # i658's drops
+	if L.has_node(^"G877"): preload("res://scripts/level/g877/g877.gd").warm(self)        # props that fade out in the distance
 	var turn = O698.new(self) if _o631 != null and O698.ON else null
 	_turn = turn
 	if turn != null:
