@@ -37,6 +37,7 @@ var _props: Dictionary = {}          # RID -> bool (true: prop), filled as bodie
 var _meshes: Dictionary = {}         # RID -> Array of GeometryInstance3D (cached) for props that got in the way
 var _q := PhysicsShapeQueryParameters3D.new()
 var _ball := SphereShape3D.new()
+const W723 := preload("res://scripts/level/w723/w723.gd")
 var _rq := PhysicsRayQueryParameters3D.new()
 var _fx: Array[RID] = []
 var _t := 0.0
@@ -68,7 +69,7 @@ func excl(dt: float, rig: Node3D, base: Array[RID]) -> Array[RID]:
 	_t = 0.2; base_n = base.size()
 	_q.transform = Transform3D(Basis(), rig.pitch_node.global_position)
 	_q.exclude = base
-	var hits := rig.get_world_3d().direct_space_state.intersect_shape(_q, 64)
+	var hits := rig.get_world_3d().direct_space_state.intersect_shape(_q, 160 if W723.F758 else 64)      # f758: 67-72 bodies on the mast's crown, and a prop left out counts as a wall
 	merged.clear(); preload("res://scripts/level/phys498/phys498.gd").refills += 1     # phys498: (the lists are filled again in place)
 	merged.append_array(base)
 	_budget = 6

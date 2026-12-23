@@ -3,6 +3,7 @@ extends Node
 ##   `--f758=<file>` beside `--traverse[=...]`: every spell under 0.6 m on the routes, and the places he stood on (2 m apart) into <file>.
 ##   `--f758-spin=<file>[,<file>...] --no-bots` : at each of those places he turns once round looking level, once looking up, jumping now
 ##      and then. `--f758-roam`: instead he runs, turns and jumps at random within 4 m of each place. `--f758-part=i/n` takes every n-th place. A place is listed when the lens comes under 0.6 m, worst first.
+##   `--f758-count` with `--f758-spin=`: only counts the bodies cam92 has to sort round each place (its list stopped at 64), and quits.
 const NEAR := 0.6
 const EACH := 6.0         # s at a place
 const ST := preload("res://scripts/level/traversal_test.gd")
@@ -81,6 +82,7 @@ func _turn(dt: float) -> void:
 	if Game.story: (Game.story as Node).process_mode = Node.PROCESS_MODE_DISABLED
 	wait -= dt
 	if wait > 0.0: return
+	if OS.get_cmdline_user_args().has("--f758-count"): _count(); return
 	t += dt
 	if i < 0 or t >= EACH:
 		if i >= 0 and now.d < NEAR: found.append(now)
@@ -132,4 +134,16 @@ func _end() -> void:
 	found.sort_custom(func(a, b): return a.d < b.d)
 	for f in found: print("[f758] PLACE %.2f m, under 0.6 for %.2f s, under 0.3 for %.2f s, %s: %s" % [f.d, f.t, f.t3, f.who, f.s])
 	print("[f758] places %d, listed %d | frames %d, under 0.6 m %d, under 0.3 m %d | lens steps over 0.3 m %d, over 0.6 m %d" % [places.size(), found.size(), frames, under[0], under[1], steps[0], steps[1]])
+	set_process(false); get_tree().quit()
+
+func _count() -> void:
+	var q := PhysicsShapeQueryParameters3D.new(); var b := SphereShape3D.new(); b.radius = preload("res://scripts/level/cam92/cam92.gd").R
+	q.shape = b; q.collision_mask = 1; q.exclude = Game.cam._ex0 if "_ex0" in Game.cam else []
+	var most := 0; var over := 0
+	for p in places:
+		q.transform = Transform3D(Basis(), Vector3(p[0], p[1] + 1.55, p[2]))
+		var n: int = Game.player.get_world_3d().direct_space_state.intersect_shape(q, 512).size()
+		most = maxi(most, n)
+		if n > 64: over += 1; print("[f758] %d bodies at %s, %s" % [n, Vector3(p[0], p[1], p[2]).snapped(Vector3.ONE * 0.1), p[3]])
+	print("[f758] places %d, over 64 bodies %d, most %d" % [places.size(), over, most])
 	set_process(false); get_tree().quit()
