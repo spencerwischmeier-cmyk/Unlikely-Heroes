@@ -6,6 +6,7 @@ extends Node3D
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
 const Rest736 := preload("res://scripts/level/o736/rest736.gd")
+const G967 := preload("res://scripts/level/g967/g967.gd")
 const H352 := preload("res://scripts/level/hinge352/hinge352.gd")
 const B198 := preload("res://scripts/level/boss198/boss198.gd")   # boss198: crate drops wait for a gap in the boss's attacks
 
@@ -104,7 +105,7 @@ func add_trolley(pos: Vector3, body: Node3D, w: float, drop: float) -> void:
 	preload("res://scripts/level/pen551/pen551.gd").trolley(K.bx(n, Vector3(0, -0.1, 0), Vector3(2.0, 0.8, 1.6), "dark"), K.bx(n, Vector3(0, 0.36, 0), Vector3(2.1, 0.14, 1.7), "hazard"))
 	K.cy(n, Vector3(0, -0.2, 0.82), 0.22, 0.12, "glow_amber", Vector3(PI / 2, 0, 0))
 	var cables := []
-	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+	for c in ([] if G967.ON and pos.z > -66.0 else [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]):   # g967: none over the walkway
 		var cb := K.cy(self, Vector3.ZERO, 0.035, 1.0, "cable")
 		cables.append([cb, Vector3(c.x * w * 0.42, 0.3, c.y * w * 0.42)])
 	trolleys.append({ node = n, body = body, cables = cables, base = pos })
@@ -386,6 +387,7 @@ func _process(dt: float) -> void:
 	_machines(dt)
 
 func _pose_trolleys(_dt: float) -> void:
+	var world := G967.space(self)   # g967: look_at_from_position wants world places
 	for tr in trolleys:
 		var b: Node3D = tr.body
 		if not is_instance_valid(b): continue
@@ -394,8 +396,8 @@ func _pose_trolleys(_dt: float) -> void:
 		else: n.position = Vector3(tr.base.x, tr.base.y, b.position.z)
 		for cc in tr.cables:
 			var cb: MeshInstance3D = cc[0]; var off: Vector3 = cc[1]
-			var top := n.position + Vector3(off.x * 0.3, -0.4, off.z * 0.3)
-			var bot: Vector3 = b.position + off
+			var top := world * (n.position + Vector3(off.x * 0.3, -0.4, off.z * 0.3))
+			var bot: Vector3 = world * (b.position + off)
 			cb.look_at_from_position((top + bot) * 0.5, top, Vector3.RIGHT)
 			cb.rotate_object_local(Vector3.RIGHT, PI / 2)
 			cb.scale = Vector3(1, top.distance_to(bot), 1)
