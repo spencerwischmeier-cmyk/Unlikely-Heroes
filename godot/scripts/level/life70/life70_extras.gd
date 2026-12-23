@@ -19,6 +19,7 @@ const LANES := [
 const FLAGS := [[Vector3(82, 4, -14.5), Color(0.2, 0.62, 0.78)], [Vector3(92.5, 6, -44.5), Color(0.95, 0.72, 0.2)],
 	[Vector3(12.5, 8, -55.5), Color(0.9, 0.32, 0.28)], [Vector3(36.8, 3, -52.5), Color(0.95, 0.72, 0.2)],
 	[Vector3(-16.5, 0, -109.5), Color(0.9, 0.32, 0.28)], [Vector3(16.5, 0, -109.5), Color(0.2, 0.62, 0.78)]]
+const L764 := preload("res://scripts/level/l764/l764.gd")
 const FLOCKS := [[Vector3(-27, 12, -40), 9.0, 1.0], [Vector3(58, 10, -34), 10.0, -0.8]]
 
 var cars: Array = []
@@ -86,7 +87,7 @@ func _make_flocks() -> void:
 				ws.append(piv)
 			preload("res://scripts/level/drop536/drop536.gd").gull(body, [ws[0].get_child(0), ws[1].get_child(0)])   # drop536
 			n.visible = false
-			gulls.append({n = n, wl = ws[0], wr = ws[1], c = fl[0], r = fl[1] * (0.85 + 0.15 * k), dir = fl[2], ph = k * 2.1 + fi, ys = k * 0.9})
+			gulls.append({n = n, wl = ws[0], wr = ws[1], c = (fl[0] as Vector3) + L764.up("g%d" % fi), r = fl[1] * (0.85 + 0.15 * k), dir = fl[2], ph = k * 2.1 + fi, ys = k * 0.9})
 
 func _make_flags() -> void:
 	for f in FLAGS:

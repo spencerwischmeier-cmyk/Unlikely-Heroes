@@ -20,6 +20,7 @@ extends Node
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-craft452")
 const P496 := preload("res://scripts/level/perf496/perf496.gd")
 const F615 := preload("res://scripts/level/first615/first615.gd")
+const L764 := preload("res://scripts/level/l764/l764.gd")
 const GAP := 9.0          # m kept behind the car ahead in the same slot
 const LOOK := 26.0        # m ahead a car looks for one in its slot
 const SLOT_SIDE := 2.4
@@ -212,6 +213,17 @@ func _seen(p: Vector3, far: float) -> bool:
 	if cam.is_position_behind(p): return false
 	return get_viewport().get_visible_rect().grow(80).has_point(cam.unproject_position(p))
 
+var _pads: L764.Pads = null      # l764: clear ways up for the take-off ships
+var _pad_i := 0
+func _ready_pads(ships: Array) -> void:
+	if _pads == null: _pads = L764.Pads.new(L, sky208); if _log: print("[l764] pads ", _pads.stats)
+	elif _pad_i < ships.size():      # the ones that were on their way before the city was known, one a frame
+		var s: Dictionary = ships[_pad_i]; _pad_i += 1
+		if s.u < 1.0 and not s.get("home", false) and not _seen(s.node.position, 500.0) and not _pads.clear(traffic, s): _hold(s)
+
+func _hold(s: Dictionary) -> void:
+	s.u = 1.0; s.wait = 1.0; (s.node as Node3D).visible = false
+
 var _real: Array = []
 ## spike498: starts the worker thread's lists once, takes them over when they are done
 var _setup: S498.Setup = null
@@ -225,6 +237,7 @@ func _setup_done() -> bool:
 	if S498.CHECK: S498.check("boxes", _real == real_boxes(L, sky208.get("boxes")))
 	return true
 
+const R495 := preload("res://scripts/level/roam495/roam495.gd")
 func _boxes() -> Array:
 	if sky208 == null or not is_instance_valid(sky208): return []
 	var st = sky208.get("stats")
@@ -255,6 +268,9 @@ func _ships() -> void:
 		if P496.THREAD: _lift496(boxes)
 		else: _lift_lanes(boxes)
 	_lift_step(get_process_delta_time())
+	if L764.ON:
+		if not boxes.is_empty(): _ready_pads(ships)
+		elif sky208 and is_instance_valid(sky208): traffic.ship_t = maxf(traffic.ship_t, 0.5)      # no launches before the city is known
 	for i in ships.size():
 		var s: Dictionary = ships[i]
 		var u0: float = _u.get(i, s.u)
@@ -262,10 +278,15 @@ func _ships() -> void:
 		if not (s.u < u0 - 0.5 or (s.u < 0.02 and u0 >= 1.0)): continue
 		# a launch this frame
 		stats.relaunch += 1
+		if _pads:
+			var t0 := Time.get_ticks_usec()
+			var ok := _pads.launch(traffic, s, _seen.bind(500.0), R495.coming_home())
+			if _log: print("[l764] launch %s %s %d us %s" % [s.kind, "home" if R495.coming_home() else "out", Time.get_ticks_usec() - t0, _pads.stats])
+			if not ok: _hold(s); _u[i] = s.u; continue
 		var tries := 0
-		while _seen(s.p0, 500.0) and tries < 8:
+		while _pads == null and _seen(s.p0, 500.0) and tries < 8:
 			traffic._launch(s); tries += 1; stats.repick += 1
-		if not boxes.is_empty():
+		if _pads == null and not boxes.is_empty():
 			var y := _roof(s.p0, boxes)
 			if y > (s.p0 as Vector3).y + 0.1:
 				var dy: float = y - (s.p0 as Vector3).y
@@ -344,26 +365,61 @@ static func _lift_calc(job: Array) -> Array:
 				if p.x < b.position.x - 6.0 or p.x > b.end.x + 6.0 or p.z < b.position.z - 6.0 or p.z > b.end.z + 6.0: continue
 				if p.y < b.position.y - 4.0 or p.y > b.end.y + 4.5: continue
 				want = maxf(want, b.end.y + 4.5 - p.y)
+			if want > 0.0 and L764.ON:      # up there it may meet another one (a dome on the tower it clears)
+				for pass_ in 3:
+					var was := want
+					for b: AABB in hi:
+						if p.x < b.position.x - 6.0 or p.x > b.end.x + 6.0 or p.z < b.position.z - 6.0 or p.z > b.end.z + 6.0: continue
+						if p.y + want >= b.position.y - 4.0 and p.y + want < b.end.y + 4.5: want = b.end.y + 4.5 - p.y
+					if want == was: break
 			need[i] = want
 			if want > 0.0: any = true
 		if not any: continue
-		# ease: a lift spreads to its neighbours at 1 in 3 (both ways round the loop)
-		for pass_ in 2:
-			for i in range(n * 2):
-				var a := i % n; var b2 := (i + 1) % n
-				need[b2] = maxf(need[b2], need[a] - 4.0 / 3.0)
-			for i in range(n * 2, 0, -1):
-				var a := i % n; var b2 := (i - 1 + n) % n
-				need[b2] = maxf(need[b2], need[a] - 4.0 / 3.0)
-		# and round off the ramps (no kink where a lift starts), never below what clears the building
-		var raw := need.duplicate()
-		for pass_ in 4:
-			var sm := PackedFloat32Array(); sm.resize(n)
-			for i in n:
-				sm[i] = (need[(i - 2 + n) % n] + need[(i - 1 + n) % n] + need[i] + need[(i + 1) % n] + need[(i + 2) % n]) / 5.0
-			for i in n: need[i] = maxf(sm[i], raw[i])
+		if L764.ON and (pts[0] as Vector3).y < 0.0:      # the low lane under the islands
+			var low := _dip(pts, hi, need)
+			for i in n: if low[i] > 0.0: need[i] = 0.0
+			need = _lift_ease(need); low = _lift_ease(low)
+			for i in n: need[i] -= low[i]
+		else: need = _lift_ease(need)
 		out.append({ li = li, pts = pts, need = need, bi = l[1] })
 	return [out, job[2]]
+
+static func _lift_ease(need: PackedFloat32Array) -> PackedFloat32Array:
+	var n := need.size()
+	# ease: a lift spreads to its neighbours at 1 in 3 (both ways round the loop)
+	for pass_ in 2:
+		for i in range(n * 2):
+			var a := i % n; var b2 := (i + 1) % n
+			need[b2] = maxf(need[b2], need[a] - 4.0 / 3.0)
+		for i in range(n * 2, 0, -1):
+			var a := i % n; var b2 := (i - 1 + n) % n
+			need[b2] = maxf(need[b2], need[a] - 4.0 / 3.0)
+	# and round off the ramps (no kink where a lift starts), never below what clears the building
+	var raw := need.duplicate()
+	for pass_ in 4:
+		var sm := PackedFloat32Array(); sm.resize(n)
+		for i in n:
+			sm[i] = (need[(i - 2 + n) % n] + need[(i - 1 + n) % n] + need[i] + need[(i + 1) % n] + need[(i + 2) % n]) / 5.0
+		for i in n: need[i] = maxf(sm[i], raw[i])
+	return need
+
+## l764: how far down each point of a lane goes to pass under what is in its way, 0 where over it is the shorter way (or the
+## cloud sea is too near)
+const SEA := -62.0
+static func _dip(pts: Array, hi: Array, need: PackedFloat32Array) -> PackedFloat32Array:
+	var low := PackedFloat32Array(); low.resize(pts.size())
+	for i in pts.size():
+		if need[i] <= 0.0: continue
+		var p: Vector3 = pts[i]
+		var y := p.y
+		for pass_ in 3:      # down there it may meet another one
+			var was := y
+			for b: AABB in hi:
+				if p.x < b.position.x - 6.0 or p.x > b.end.x + 6.0 or p.z < b.position.z - 6.0 or p.z > b.end.z + 6.0: continue
+				if y > b.position.y - 4.5 and y <= b.end.y + 4.5: y = b.position.y - 4.6
+			if y == was: break
+		if y > SEA and p.y - y < need[i]: low[i] = p.y - y
+	return low
 
 func _lift_out(got: Array) -> void:
 	_lifts = got[0]
