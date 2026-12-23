@@ -224,7 +224,7 @@ func _batches() -> void:
 		for n in all:
 			if S504.ON:
 				if S504.due(t0):
-					if not await S504.F.frame(self, true): return
+					if not await preload("res://scripts/level/o870/o870.gd").share(self): return
 					t0 = Time.get_ticks_usec()
 				if not is_instance_valid(n) or not n.is_inside_tree(): continue
 			var o := n as MeshInstance3D
