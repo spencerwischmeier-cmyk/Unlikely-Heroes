@@ -33,6 +33,9 @@ var parks := 0
 var resumes := 0
 var handed := 0
 
+const O737 := preload("res://scripts/level/o737/o737.gd")      # o737: loops too faint to hear, one-shots nobody can hear
+var quiet: O737 = O737.new()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--audio308-margin="): MARGIN = float(a.substr(18))
@@ -84,18 +87,18 @@ func _process(_dt: float) -> void:
 		var far := a.global_position.distance_to(c) - a.max_distance
 		if parked.has(id):
 			if CHECK:
-				if far < MARGIN or not a.playing: a.bus = old_bus.get(id, a.bus); old_bus.erase(id); parked.erase(id); resumes += 1
+				if (far < MARGIN and not quiet.stays(a, far)) or not a.playing: a.bus = old_bus.get(id, a.bus); old_bus.erase(id); parked.erase(id); resumes += 1
 			elif not a.stream_paused:
 				# the owner called play() itself, or the tree came out of a pause (the engine un-pauses every player
 				# then): let it go; one that keeps being restarted (an owner that polls `playing`) is left alone
 				parked.erase(id); handed += 1; a.set_physics_process_internal(true)
-				if Engine.get_process_frames() - last_pause > STRIDE * 2:
+				if Engine.get_process_frames() - last_pause > STRIDE * 2 and (a.playing or not O737.ON):     # (o737: stopped by its owner is no restart)
 					backs[id] = int(backs.get(id, 0)) + 1
 					if backs[id] >= 3: own[id] = true
 				if DEBUG: print("[audio308] handed back %s playing=%s paused_tree=%s far=%.1f t=%d" % [a.get_path(), a.playing, get_tree().paused, far, Engine.get_process_frames()])
-			elif far < MARGIN and not (get_tree().paused and not a.can_process() and preload("res://scripts/level/pause457/pause457.gd").ON):   # pause457: not under the pause menu (the resume un-pauses it)
+			elif far < MARGIN and not quiet.stays(a, far) and not (get_tree().paused and not a.can_process() and preload("res://scripts/level/pause457/pause457.gd").ON):   # pause457: not under the pause menu (the resume un-pauses it)
 				a.stream_paused = false; a.set_physics_process_internal(true); parked.erase(id); resumes += 1
-		elif far > MARGIN and a.playing and loops(a.stream):
+		elif a.playing and (far > MARGIN or quiet.faint(a, far)) and loops(a.stream):
 			# a player only just started (play() this frame or last) gets its playback set up by the engine a frame
 			# later, which clears stream_paused again: wait until it has played SETTLE frames out of range
 			var f0: int = seen.get(id, -1)
@@ -104,8 +107,15 @@ func _process(_dt: float) -> void:
 				seen.erase(id); parked[id] = a; parks += 1
 				if CHECK: old_bus[id] = a.bus; a.bus = &"A308Probe"
 				else: a.stream_paused = true; a.set_physics_process_internal(false)   # its per-tick panning too
+				if far <= MARGIN: quiet.parked_near(a)
+		elif O737.ON and far > MARGIN and a.playing: quiet.one_shot(a, far)
 		else:
 			seen.erase(id)
+	for id in quiet.wake(parked, c):     # o737: a faint loop parked in range is looked at every frame, so a rising volume is heard at once
+		if CHECK: parked[id].bus = old_bus.get(id, parked[id].bus); old_bus.erase(id)
+		else: parked[id].stream_paused = false; parked[id].set_physics_process_internal(true)
+		parked.erase(id); resumes += 1
+	if CHECK: quiet.check(c)
 	if dead:
 		players = players.filter(func(p): return is_instance_valid(p) and p.is_inside_tree())
 		for id in parked.keys(): if not is_instance_valid(parked[id]): parked.erase(id)
