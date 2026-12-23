@@ -197,9 +197,10 @@ static func flush() -> void:
 			mi.visibility_range_end_margin = 10.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			# the small dressing (rails, flowers) skips the shadow pass; the structure casts
-			if path.contains("flowers") or path.contains("rail_") or path.contains("post") or path.contains("parapet") \
+			if (path.contains("flowers") or path.contains("rail_") or path.contains("post") or path.contains("parapet") \
 					or path.contains("pennant") or path.contains("head") or path.contains("arm") or path.contains("signal") or path.contains("garden_lamp") \
-					or path.contains("queue") or path.contains("poster") or path.contains("mk_"):
+					or path.contains("queue") or path.contains("poster") or path.contains("mk_")) \
+					and not preload("res://scripts/level/g1029/g1029.gd").casts(path):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 			preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
