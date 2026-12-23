@@ -52,8 +52,10 @@ static func model(d: MeshInstance3D) -> String:
 	if d.mesh == null or not d.is_visible_in_tree(): return ""
 	var p := d.mesh.resource_path
 	if p == "":                    # reshaped in code: only the piece's own name is left
-		if not String(d.get_parent().name).ends_with("cable_spool"): return ""
-		p = "res://models/docks/cable_spool.glb"
+		var own := String(d.get_parent().name)
+		if own.ends_with("cable_spool"): p = "res://models/docks/cable_spool.glb"
+		elif own == "crates" and not OS.get_cmdline_user_args().has("--no-i826"): p = "res://models/docks/crates.glb"      # i826: the Market Terrace's pile
+		else: return ""
 	p = p.get_slice("::", 0)
 	return p if MODELS.has(p) and _still(d) else ""
 
