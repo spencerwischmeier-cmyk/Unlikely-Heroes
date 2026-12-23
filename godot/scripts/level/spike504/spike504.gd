@@ -14,6 +14,7 @@ extends RefCounted
 ## `--spike504-check` does the old search too, in the frame the new one ends, and prints any difference; `--spike504-log`
 ## prints how long each took.
 const F := preload("res://scripts/level/flake265/flake265.gd")
+const O838 := preload("res://scripts/level/o838/o838.gd")      # o838: the wait ends when the game closes
 const O638 := preload("res://scripts/level/o638/o638.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-spike504")
 static var CHECK := OS.get_cmdline_user_args().has("--spike504-check")
@@ -77,7 +78,7 @@ static func _tidy(owner: Node, out: Array, physics: bool, slice: int) -> bool:
 			if is_instance_valid(n) and n.is_inside_tree(): keep.append(n)
 			k += 1
 			if k % 256 == 0 and Time.get_ticks_usec() - t0 > slice:
-				if not await F.frame(owner, physics): return false
+				if not await O838.frame(owner, physics): return false
 				t0 = Time.get_ticks_usec()
 		out[i] = keep
 	return true
@@ -94,7 +95,7 @@ static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: boo
 			for i in classes.size(): out[i].append_array(b.find_children("*", classes[i], true, false))
 			if Time.get_ticks_usec() - t0 > slice:
 				worst = maxi(worst, Time.get_ticks_usec() - t0)
-				if not await F.frame(owner, physics): return false
+				if not await O838.frame(owner, physics): return false
 				if not is_instance_valid(L): return false
 				frames += 1; t0 = Time.get_ticks_usec()
 				if not is_instance_valid(a): break

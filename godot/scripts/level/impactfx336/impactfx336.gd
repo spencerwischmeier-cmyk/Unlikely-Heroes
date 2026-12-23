@@ -63,7 +63,7 @@ static func index_slices(n: Node) -> void:
 	var found: Variant = await preload("res://scripts/level/load501/load501.gd").walk(Game.level, _look, n)
 	if found == null: return
 	var all: Array = found
-	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
+	if preload("res://scripts/level/load498/load498.gd").ON and not await preload("res://scripts/level/o838/o838.gd").frame(n): return
 	var k := 0
 	var ts := Time.get_ticks_usec()
 	for gi in all:
@@ -85,7 +85,7 @@ static func index_slices(n: Node) -> void:
 				if not _grid.has(key): _grid[key] = []
 				(_grid[key] as Array).append(rec if SHARE else [bb.grow(0.15), cl, v])
 		if preload("res://scripts/level/load498/load498.gd").due(ts, k % 800 == 0):
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(n): return
+			if not await preload("res://scripts/level/o838/o838.gd").frame(n): return
 			ts = Time.get_ticks_usec()
 	ready = true
 	print("[impactfx336] index %d meshes, %d cells" % [all.size(), _grid.size()])
