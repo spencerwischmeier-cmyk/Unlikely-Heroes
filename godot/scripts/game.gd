@@ -99,7 +99,16 @@ const FRESH := {
 }
 var data := FRESH.duplicate(true)
 ## `--save=<name>` keeps this run's progress in user://<name>.json instead (tests running side by side).
-var SAVE_PATH := _save_path()
+## (o771: a save may still be on its way to the disk, so whoever asks where the file is waits for it first)
+var SAVE_PATH := _save_path():
+	get: O771.flush(); return SAVE_PATH
+	set(v): SAVE_PATH = v; _path = v
+var _path := _save_path()
+const O771 := preload("res://scripts/level/o771/o771.gd")
+
+## o771: the way out of the game: what was saved is on the disk, and anything saved from here on is written on the spot
+func _exit_tree() -> void:
+	O771.flush(); O771.ON = false
 
 static func _save_path() -> String:
 	for a in OS.get_cmdline_user_args():
@@ -213,7 +222,7 @@ func say(id: String, interrupt := false) -> float:
 	return Snd.voice(id, interrupt)
 
 func save() -> void:
-	preload("res://scripts/level/save207/save207.gd").write(SAVE_PATH, data)     # save207: side file + swap, wallet as of a quit now
+	preload("res://scripts/level/save207/save207.gd").write(_path, data)     # save207: side file + swap, wallet as of a quit now
 
 func load_save() -> bool:
 	if not FileAccess.file_exists(SAVE_PATH): return false

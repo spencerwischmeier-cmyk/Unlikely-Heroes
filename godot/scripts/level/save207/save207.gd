@@ -23,6 +23,8 @@ extends Node
 ##    game closed while writing it) falls back to the last good copy: on desktop the save is written to a side file
 ##    first and then swapped in (the web build writes as before, its storage sync works per file).
 const S495 := preload("res://scripts/level/save495/save495.gd")   # save495: gaps found later (its own file, `--no-save495`)
+const O771 := preload("res://scripts/level/o771/o771.gd")   # o771: the disk part on a worker
+const O771L := preload("res://scripts/level/o771/o771_log.gd")   # (dev timer, `--o771-log=`)
 const CUTS := ["shift", "broadcast", "outro"]
 
 static var _earned := 0          # sprockets the running story fight has paid so far
@@ -73,26 +75,21 @@ static func payload(data: Dictionary) -> Dictionary:
 	return d
 
 static func write(path: String, data: Dictionary) -> void:
-	var text := JSON.stringify(payload(data), "\t")
+	O771L.mark("begin")
+	var d := payload(data)
+	O771L.mark("payload")
+	var text := JSON.stringify(d, "\t")
+	O771L.mark("text")
 	if not on() or OS.has_feature("web"):
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		if f: f.store_string(text)
 		return
-	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		f = FileAccess.open(path, FileAccess.WRITE)
-		if f: f.store_string(text)
-		return
-	f.store_string(text); f.close()
-	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
-	if err != OK:     # (some systems won't rename over a file)
-		var g := FileAccess.open(path, FileAccess.WRITE)
-		if g: g.store_string(text)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+	O771.put(path, text)
+	O771L.mark("disk"); O771L.done(text.length())
 
 ## the save as a dictionary, or null: the file, else the side file a cut-short write left
 static func read(path: String) -> Variant:
+	O771.flush()     # o771: a save still on its way to the disk
 	for p in [path, path + ".tmp"]:
 		if not FileAccess.file_exists(p): continue
 		var d = JSON.parse_string(FileAccess.get_file_as_string(p))
