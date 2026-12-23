@@ -67,6 +67,7 @@ func _ready() -> void:
 		var k := InputEventKey.new(); k.physical_keycode = KEY_E; InputMap.action_add_event("interact", k)
 		var j := InputEventJoypadButton.new(); j.button_index = JOY_BUTTON_Y; InputMap.action_add_event("interact", j)
 	_build_ui()
+	preload("res://scripts/level/a799/a799.gd").attach(self)   # a799: subtitles while the shop is open
 	_place_kiosks.call_deferred()
 	if OS.get_cmdline_user_args().has("--rich"): Game.add_nuts.call_deferred(2000)
 	if OS.get_cmdline_user_args().has("--shop-open"):
