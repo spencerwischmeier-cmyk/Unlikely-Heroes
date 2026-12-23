@@ -162,6 +162,7 @@ func _run() -> void:
 	done = true
 
 func _others_done() -> bool:
+	if L.has_node(^"Warm500"): return false      # still drawing the looks (it frees itself; a PC's very first launch takes long)
 	for k in ["Zone585", "O641", "O740", "G778"]:
 		var w := L.get_node_or_null(k)
 		if w and not w.done: return false
