@@ -154,7 +154,7 @@ func _patch_all() -> void:
 		var t0 := Time.get_ticks_usec()
 		for m in mats:
 			if preload("res://scripts/level/first506/first506.gd").S504.due(t0):
-				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+				if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 				t0 = Time.get_ticks_usec()
 			_try(m)
 		return
@@ -162,12 +162,12 @@ func _patch_all() -> void:
 	if S498.ON and _frames >= 90:      # spike498: the second pass's search a slice a frame
 		var w := S498.Walk.new(L, "GeometryInstance3D")
 		while not w.step():
-			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
+			if not await preload("res://scripts/level/o870/o870.gd").frame(self): return
 			if L == null or not is_instance_valid(L): return
 		all = w.out
 	else: all = L.find_children("*", "GeometryInstance3D", true, false)
 	for gi in all:
-		if (preload("res://scripts/level/hitch241/hitch241.gd").busy()) and not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return   # hitch241: spread over frames
+		if (preload("res://scripts/level/hitch241/hitch241.gd").busy()) and not await preload("res://scripts/level/o870/o870.gd").frame(self): return   # hitch241: spread over frames
 		if not is_instance_valid(gi): continue
 		var g := gi as GeometryInstance3D
 		if g.material_override: _try(g.material_override)

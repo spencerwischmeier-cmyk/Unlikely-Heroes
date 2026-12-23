@@ -87,6 +87,7 @@ static func hold_title(menus: Node, fade: Callable) -> void:
 		if cs and str(cs.get("playing")) not in ["", "<null>"]: break   # a cut-off cutscene resumes (save207): show it, don't cover it
 		var left := _builders_done(Game.level)
 		var ticks := Engine.get_physics_frames() - f0
+		if preload("res://scripts/level/g780/g780.gd").waiting(): left.append("freed areas")   # g780
 		if ticks >= HOLD_MIN_TICKS and left.is_empty(): break
 		if Time.get_ticks_msec() - t0 > HOLD_MAX * 1000.0:
 			if hold_log: print("[boot299] title hold cap: still building %s" % str(left))

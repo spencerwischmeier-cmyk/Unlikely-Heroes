@@ -7,6 +7,7 @@ extends Node
 ## test at the plaza had a third of the stalls of plain vsync). Godot falls back to plain vsync where the
 ## driver has no mailbox mode.
 func _ready() -> void:
+	preload("res://scripts/level/o729/o729.gd").start.call_deferred(self)   # o729: a frame limit while a menu is up
 	if OS.has_feature("web") or DisplayServer.get_name() == "headless": return
 	if DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_ENABLED:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)

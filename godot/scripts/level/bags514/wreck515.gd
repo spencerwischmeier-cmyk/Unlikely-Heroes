@@ -6,10 +6,12 @@ extends RefCounted
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const Bags := preload("res://scripts/level/bags514/bags514.gd")
 const Device := preload("res://scripts/device.gd")
+const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: the counter is a broken frame, not a block
 const Sack607 := preload("res://scripts/level/sack607/sack607.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-wreck515")
 
+const G873 := preload("res://scripts/level/g873/g873.gd")
 static var _key := ""                          # load614: the part being shaped
 static var box := {}                              # prop -> its old outside box: chaos.gd sizes some colliders from the mesh
 
@@ -33,7 +35,7 @@ static func dress(root: Node, name_: String) -> void:
 		match name_:
 			"stall_wreck":
 				if k.begins_with("aw"): _swap(mi, func(h): return _cloth(h, n))
-				elif k == "counter": _swap(mi, func(h): return _boards(h, 5, 0.03))
+				elif k == "counter": _swap(mi, func(h): return G811.counter(h, Bags._st(), _plank) if G811.ON else _boards(h, 5, 0.03))
 				elif k.begins_with("crate"): _swap(mi, func(h): return _boards(h, 3, 0.022))
 				elif k.begins_with("fruit"):
 					_use(mi, _fruit())
@@ -46,6 +48,7 @@ static func dress(root: Node, name_: String) -> void:
 				if k.begins_with("chunk"): _swap(mi, func(h): return _broken(h, n))
 				else: _swap(mi, func(h): return _bar(h, n))
 			"sawhorse":
+				if G873.wanted(): G873.stand(mi, k)
 				if k.begins_with("stripe"): _use(mi, _stripe())
 				elif k == "lamp": _use(mi, Look501._lathe("w_lamp", [0.066, -0.05, 0.07, -0.045, 0.07, 0.0, 0.062, 0.035, 0.045, 0.062, 0.02, 0.078, 0.0, 0.08], 18))
 				elif k == "lamp_base": _use(mi, Look501._lathe("w_lamp_b", [0.05, -0.03, 0.07, -0.026, 0.07, 0.012, 0.076, 0.016, 0.076, 0.028, 0.066, 0.03], 18))

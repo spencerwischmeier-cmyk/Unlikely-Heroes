@@ -115,7 +115,7 @@ func _tick(e: Dictionary, cp: Vector3) -> void:
 	# the running loop
 	var p: AudioStreamPlayer3D = e.p
 	if not near or not e.on:
-		if p != null and is_instance_valid(p) and p.playing:
+		if p != null and is_instance_valid(p) and preload("res://scripts/level/o737/o737.gd").on(p):     # o737
 			var lv: float = Snd.fade_db(p, -60.0, dt * 90.0)
 			if lv <= -59.5: p.stop()
 		return
@@ -125,7 +125,7 @@ func _tick(e: Dictionary, cp: Vector3) -> void:
 	var u := clampf(float(e.v) / full, 0.08, 1.0)
 	# a further 3 dB under talk: a steady drone masks speech more than the one-shots do (mix233/duck284)
 	var want: float = float(k[1]) + 20.0 * log(u) / log(10.0) * 0.6 - 3.0 * float(Snd.duck)
-	if not p.playing:
+	if not preload("res://scripts/level/o737/o737.gd").on(p):     # o737
 		p.volume_db = -40.0
 		p.play(randf() * maxf(p.stream.get_length() - 0.3, 0.0))
 	Snd.fade_db(p, want, dt * 60.0)

@@ -53,7 +53,7 @@ func _process(dt: float) -> void:
 	var d = Snd.director
 	# combat_t counts up from the last bot's end while the fight theme holds on
 	if phase == "count" and d != null and is_instance_valid(d) and d.combat and d.combat_t > 0.0 and not (Game.story != null and Game.story.get("active")):
-		d.combat_t = 60.0; d.last_clear_t = Time.get_ticks_msec() / 1000.0     # (and no "phew" sting under the 3-2-1)
+		d.combat_t = 60.0; d.last_clear_t = preload("res://scripts/level/f939/f939.gd").sec()     # (and no "phew" sting under the 3-2-1)
 	for n in JINGLES:
 		var at: float = Snd.last.get(n, -9.0)
 		if at == last[n]: continue

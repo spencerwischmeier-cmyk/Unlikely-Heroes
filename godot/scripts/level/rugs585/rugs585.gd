@@ -112,7 +112,7 @@ static func _lamp(b: T.Build) -> void:
 		V._tube(b, IRON, curl, 0.008, 8)
 		var f := _at(x * 0.6, 0, 0)
 		V._tube(b, IRON, [f * Vector3(0, 3.5, 0), f * Vector3(0, 3.36, 0)], 0.009, 10)
-		V._turned(b, BRASS, [Vector2(0.0, 3.37), Vector2(0.02, 3.365), Vector2(0.03, 3.345), Vector2(0.07, 3.325), Vector2(0.115, 3.295), Vector2(0.14, 3.262), Vector2(0.14, 3.25), Vector2(0.12, 3.24), Vector2(0.0, 3.24)], 26, f)
+		V._turned(b, BRASS, preload("res://scripts/level/g932/g932.gd").up([Vector2(0.0, 3.37), Vector2(0.02, 3.365), Vector2(0.03, 3.345), Vector2(0.07, 3.325), Vector2(0.115, 3.295), Vector2(0.14, 3.262), Vector2(0.14, 3.25), Vector2(0.12, 3.24), Vector2(0.0, 3.24)]), 26, f)   # g932
 		b.lathe(GLOW, [Vector2(0.0, 2.912), Vector2(0.092, 2.912), Vector2(0.1, 2.95), Vector2(0.1, 3.19), Vector2(0.092, 3.24)], 24, f)
 		b.lathe(BRASS, [Vector2(0.0, 2.84), Vector2(0.02, 2.845), Vector2(0.05, 2.862), Vector2(0.12, 2.87), Vector2(0.12, 2.905), Vector2(0.105, 2.915), Vector2(0.0, 2.915)], 24, f)
 		for i in 6:

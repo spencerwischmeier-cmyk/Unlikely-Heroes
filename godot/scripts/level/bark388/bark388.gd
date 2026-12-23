@@ -24,7 +24,7 @@ const V176 := preload("res://scripts/level/voice176/voice176.gd")
 static var heard := {}          # line id -> time it started
 static var ev := {}             # kill / hit / ko -> time
 static var _hooked := false
-static func now() -> float: return Time.get_ticks_msec() / 1000.0
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 static func _hook() -> void:
 	if _hooked: return
