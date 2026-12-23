@@ -18,6 +18,7 @@ uniform float grime = 0.7;
 uniform float streaks = 0.7;
 uniform float bevel = 0.035;            // metres of rounded edge
 uniform float hazard = 0.0;             // 1 = yellow/black diagonal stripes (world space)
+uniform vec3 round_at = vec3(0.0);       // g1030: middle (x, z) and number of the stripes round a ring; 0 = straight stripes
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float g812 = 0.0;               // 1 = the worn edge is as wide as the piece allows (g812.gd)
 uniform float g876 = 0.0;               // 1 = thin plates keep a thin worn edge, undersides and dark paint no white specks
@@ -76,6 +77,7 @@ void fragment() {
 	vec3 pc = paint.rgb;
 	if (hazard > 0.5) {
 		float s = fract((wpos.x + wpos.y + wpos.z) * 1.4);
+		if (round_at.z > 0.0) { vec2 o = wpos.xz - round_at.xy; s = fract(atan(o.y, o.x) / TAU * round_at.z + length(o) * 1.4); }
 		pc = mix(vec3(0.95, 0.68, 0.12), vec3(0.06, 0.06, 0.07), step(0.5, s));
 	}
 	pc *= 0.84 + 0.28 * n1;
