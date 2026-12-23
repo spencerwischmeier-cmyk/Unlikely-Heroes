@@ -124,12 +124,9 @@ func _glints() -> void:
 		var spk := _sparkle(); best.add_child(spk); _glint_nodes.append(spk); glints += 1
 	if OS.get_cmdline_user_args().has("--reach418-debug"): print("[reach418] glints %d of %d" % [glints, GLINT.size()])
 
-const O952 := preload("res://scripts/level/o952/o952.gd")
-var _hosts := {}
 func _steps() -> void:
-	var hosts := _hosts
 	for e in STEPS:
-		var h: Node = O952.child(get_parent(), e[0], hosts)
+		var h: Node = get_parent().find_child(e[0], true, false)
 		if h == null or not ("sprockets" in h): continue
 		for sp in h.sprockets:
 			var nd = sp.get("node", sp.get("n"))
@@ -161,8 +158,7 @@ static func _sparkle() -> CPUParticles3D:
 var _frames := 0
 func _physics_process(_dt: float) -> void:
 	_frames += 1
-	if O952.ON and _frames > 40 and _frames < 50 and _frames - 41 < STEPS.size(): O952.child(get_parent(), STEPS[_frames - 41][0], _hosts)      # one area looked up a tick, ready for 50
-	if _frames == 50: _steps(); _hosts.clear()   # (after place310's own moves at 40)
+	if _frames == 50: _steps()   # (after place310's own moves at 40)
 	var cb = Game.combat
 	if cb == null or Game.player == null or cb.pickups.is_empty(): return
 	if _ex.is_empty(): _ex = [Game.player.get_rid()]

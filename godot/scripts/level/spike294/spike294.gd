@@ -66,7 +66,7 @@ static var _chaos_on := false
 static func chaos_groups(L: Node) -> Array:
 	if not _chaos_on or not is_instance_valid(_chaos_root) or _chaos_root != L:
 		_chaos_on = true; _chaos_root = L
-		_chaos = preload("res://scripts/level/boot299/boot299.gd").kept(L, "chaos").duplicate() if preload("res://scripts/level/o952/o952.gd").ON and preload("res://scripts/level/boot299/boot299.gd").ON else L.find_children("Chaos_*", "Node3D", true, false)
+		_chaos = L.find_children("Chaos_*", "Node3D", true, false)
 		var tree := L.get_tree()
 		if tree and not tree.node_added.is_connected(_chaos_added): tree.node_added.connect(_chaos_added)
 	if _chaos.any(func(n): return not is_instance_valid(n) or not n.is_inside_tree()):

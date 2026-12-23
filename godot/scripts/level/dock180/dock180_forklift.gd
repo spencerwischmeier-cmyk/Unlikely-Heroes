@@ -77,7 +77,6 @@ func _on() -> bool:
 	return true
 
 func _blocked(p: Vector2) -> bool:
-	if _gone: return false      # (the level is going: run out quickly, nothing is kept)
 	for c in _circles:
 		if p.distance_to(Vector2(c[0], c[1])) < CAR_R + 0.8: return true
 	var q := PhysicsShapeQueryParameters3D.new()
