@@ -13,7 +13,9 @@ varying vec4 pc;
 varying float age;
 varying float seed;
 varying float soft_m;
+varying vec2 spin;                 // g992: which way is down on the turning card
 uniform bool g640 = false;         // thinner at the lens (scripts/level/g640)
+uniform bool g992 = false;         // the fire lights the smoke from below, low down (chaos.gd, --no-g992)
 uniform bool true583 = false;      // the dark smoke as dark as it is written, on PC too (scripts/level/true583)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -33,6 +35,7 @@ void vertex() {
 	pc = COLOR;
 	age = INSTANCE_CUSTOM.y;
 	seed = float(INSTANCE_ID) * 3.17;
+	spin = vec2(sin(a), cos(a));
 }
 
 void fragment() {
@@ -61,4 +64,10 @@ void fragment() {
 	ALPHA = clamp(a * pc.a * soft * (0.7 + 0.6 * n), 0.0, 1.0);
 	BACKLIGHT = vec3(0.35, 0.3, 0.26);
 	EMISSION = ember_col * ember * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0) * a;
+	if (g992) {
+		// the glow above lit whole puffs an even red up to 6 m over a 2 m flame. Now only their undersides, strongest in the folds, gone about 3 m up
+		float low = clamp(1.0 - age * 3.4, 0.0, 1.0);
+		float under = smoothstep(-0.25, 0.4, dot(q, spin) + (0.5 - n) * 0.5);
+		EMISSION = mix(ember_col, vec3(1.0, 0.36, 0.08), 0.6) * ember * low * low * under * (1.3 - n) * a;
+	}
 }
