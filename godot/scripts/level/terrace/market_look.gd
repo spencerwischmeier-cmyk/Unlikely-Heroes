@@ -149,6 +149,7 @@ static func flush() -> void:
 		mi.visibility_range_end_margin = 10.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mi)
+		if name_ == "mk_crate_spill": Chaos.G811.note(name_, mi, xfs)      # g811: loose things keep out of it
 		preload("res://scripts/level/draw506/draw506.gd").add(mi)   # draw506
 	batches.clear()
 

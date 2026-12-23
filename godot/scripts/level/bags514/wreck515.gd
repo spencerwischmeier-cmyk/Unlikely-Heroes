@@ -6,6 +6,7 @@ extends RefCounted
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const Bags := preload("res://scripts/level/bags514/bags514.gd")
 const Device := preload("res://scripts/device.gd")
+const G811 := preload("res://scripts/level/g811/g811.gd")      # g811: the counter is a broken frame, not a block
 const Sack607 := preload("res://scripts/level/sack607/sack607.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-wreck515")
@@ -33,7 +34,7 @@ static func dress(root: Node, name_: String) -> void:
 		match name_:
 			"stall_wreck":
 				if k.begins_with("aw"): _swap(mi, func(h): return _cloth(h, n))
-				elif k == "counter": _swap(mi, func(h): return _boards(h, 5, 0.03))
+				elif k == "counter": _swap(mi, func(h): return G811.counter(h, Bags._st(), _plank) if G811.ON else _boards(h, 5, 0.03))
 				elif k.begins_with("crate"): _swap(mi, func(h): return _boards(h, 3, 0.022))
 				elif k.begins_with("fruit"):
 					_use(mi, _fruit())
