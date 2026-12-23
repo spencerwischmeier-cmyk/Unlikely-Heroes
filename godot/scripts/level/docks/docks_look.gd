@@ -170,7 +170,8 @@ func _build(L: Node3D) -> void:
 		put("dk_bollard", b[0], b[1])
 	put("dk_mooring_post", Vector3(79.2, 0, 18.8), PI)
 	# ---------------- Pier B (x 80..96, z -16..0, deck at 4; rail in at (85, -2.5), out at (90, -15))
-	put("dk_crates_b", Vector3(94.6, 4, -9.8), -PI / 2)
+	# i976: this pile stood inside the fuel tank (Spread put the tank there); its planks and labels stuck out under it
+	if preload("res://scripts/device.gd").phone() or OS.get_cmdline_user_args().has("--no-i976"): put("dk_crates_b", Vector3(94.6, 4, -9.8), -PI / 2)
 	put("dk_mooring_post", Vector3(95.3, 4, -13.6), -PI / 2)
 	for l in [[Vector3(80.6, 4, -15.4), PI / 4], [Vector3(95.4, 4, -0.6), -3 * PI / 4]]:
 		var x := put("dk_lantern", l[0], l[1])
