@@ -137,7 +137,7 @@ func _tick_hold(dt: float) -> void:
 func _process(dt: float) -> void:
 	_now += dt
 	if _hold: _tick_hold(dt)
-	if not _hs.is_empty(): _mirror()
+	if not _hs.is_empty() and not _mirror_idle(): _mirror()
 	if nudged >= 2 or Game.input_locked or Game.player == null: return
 	if _cur() != "junk_crash":
 		if t > 0.0: nudged = 2     # the climb is done (or a Continue past it): nothing more to do
@@ -249,6 +249,23 @@ func _handles() -> void:
 			for e in bodies:
 				if (e.grown as AABB).has_point(c): (e.inst as Array).append([mm, i, xf]); n += 1; break
 	_log("lens: %d look68 bodies as camera props, %d instances under them" % [_hs.size(), n])
+
+const O736 := preload("res://scripts/level/o736/o736.gd")
+var _hs_box := AABB()
+var _hs_n := 0
+
+## o736: the camera hides these only right beside itself: with Vesk 30 m off and none of them hidden there is nothing to copy
+func _mirror_idle() -> bool:
+	if not O736.ON or Game.player == null: return false
+	if _hs_n != _hs.size():
+		_hs_n = _hs.size(); _hs_box = _hs[0].box
+		for e in _hs: _hs_box = _hs_box.merge(e.box)
+	var p: Vector3 = (Game.player as Node3D).global_position
+	if p.distance_squared_to(p.clamp(_hs_box.position, _hs_box.end)) < 900.0: _hs_far = 0; return false
+	_hs_far += 1
+	if _hs_far == 60 and _hs.any(func(e): return e.hid): _hs_far = 0      # (a second for the last of them to come back)
+	return _hs_far >= 60
+var _hs_far := 0
 
 func _mirror() -> void:
 	var pl := Game.player

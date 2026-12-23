@@ -570,6 +570,19 @@ func _can_start() -> bool:
 	if J498.city(): return false
 	return true
 
+const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
+const Rest736 := preload("res://scripts/level/o736/rest736.gd")
+var _r_plates := Rest736.new(self, "stamp arrows", _pose_plates, func(): return plates.map(func(p): return p.arrow), Vector3(1, 1, 1))
+var _r_cams := Rest736.new(self, "spy cams", _pose_cams, func(): return cams.map(func(c): return c.head_n), Vector3(1, 1, 1))
+
+func _pose_plates(dt: float) -> void:
+	for pl in plates:
+		if not pl.lit: (pl.arrow as Node3D).position.y = 3.0 + sin(t * 3.0) * 0.25; (pl.arrow as Node3D).rotation.y += dt * 2.0
+
+func _pose_cams(_dt: float) -> void:
+	for c in cams:
+		if not c.dead: c.head_n.rotation.y = sin(t * 0.7 + c.phase) * 0.9
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	var p: Node3D = Game.player
@@ -593,11 +606,9 @@ func _physics_process(dt: float) -> void:
 		drone.global_position = (lay.courier.path[0] as Vector3) + Vector3(0, sin(t * 1.7) * 0.2, 0)
 		drone.rotation.y += dt * 0.4
 	for r in drone_rotors: (r as Node3D).rotation.y += dt * 40.0
-	for pl in plates:
-		if not pl.lit: (pl.arrow as Node3D).position.y = 3.0 + sin(t * 3.0) * 0.25; (pl.arrow as Node3D).rotation.y += dt * 2.0
+	_r_plates.run(dt)
 	# spy cams swivel, their lamps blink
-	for c in cams:
-		if not c.dead: c.head_n.rotation.y = sin(t * 0.7 + c.phase) * 0.9
+	_r_cams.run(dt)
 	var red_e := 1.0 + 5.0 * float(fmod(t, 1.2) < 0.25)
 	if mats.red.emission_energy_multiplier != red_e: mats.red.emission_energy_multiplier = red_e   # perf193: write on a change only
 	# first-time lines and the stallkeeper

@@ -25,7 +25,22 @@ const DOWN_S := 0.45      # hinge352: the fall's length
 var down_t := -1.0; var down_from := 0.0; var landed := false
 
 var side_done := false
+const O736 := preload("res://scripts/level/o736/o736.gd")
+var _nap := 0
+var _nap_dt := 0.0
+
+## o736: with Vesk far off, a bar that is lying still or fully up only looks at its rail or lift every 8th tick
 func _physics_process(dt: float) -> void:
+	if O736.ON and side_done and _nap > 0:
+		_nap -= 1; _nap_dt += dt
+		return
+	_step(dt + _nap_dt)
+	_nap_dt = 0.0
+	if O736.ON and age > 1.0 and down_t < 0.0 and (up_t >= 0.7 or (up_t < 0.0 and arm.rotation.z == 0.0)):
+		var p: Node3D = Game.player
+		if p and p.global_position.distance_squared_to(global_position) > 1600.0: _nap = 7
+
+func _step(dt: float) -> void:
 	age += dt
 	if not side_done and age > 0.3 and H352_ON:     # hinge352 (beta pass 50): arm beside its post, clear of the railing
 		side_done = true; preload("res://scripts/level/hinge352/hinge352.gd").side_mount(self)

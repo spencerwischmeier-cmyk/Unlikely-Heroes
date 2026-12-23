@@ -177,6 +177,25 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 var _busy: Array = []       # perf495
 var _busy_on := false
 var _near_lamps: Array = []; var _near_n := -1      # perf501
+const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
+var _lit: Array = []; var _lit_n := -1; var _lit_f := 0
+
+## the near lamps whose light reaches the picture, listed again every 6th frame (a 3% breath nobody can see is left out);
+## a worn lamp always counts: it keeps its own time for its dips
+func _lit_lamps(cam: Camera3D) -> Array:
+	_lit_f -= 1
+	if _lit_f > 0 and _lit_n == lamps.size(): return _lit
+	_lit_f = 6; _lit_n = lamps.size()
+	var fr := cam.get_frustum()
+	_lit = _near_lamps.filter(func(e):
+		if e.worn or not is_instance_valid(e.l): return true
+		var l: Light3D = e.l
+		var r: float = 2.0 + (l.omni_range if l is OmniLight3D else (l.spot_range if l is SpotLight3D else 1e6))
+		var p := l.global_position
+		for pn: Plane in fr: if pn.distance_to(p) > r: return false
+		return true)
+	return _lit
+
 func _process(dt: float) -> void:
 	dt = preload("res://scripts/level/beat505/beat505.gd").step(2, dt)     # beat505: every other frame above ~100 fps
 	if dt < 0.0: return
@@ -194,6 +213,7 @@ func _process(dt: float) -> void:
 	if check: _near_t = 0.5
 	var fast_skip: bool = P289.ON and not check
 	var again: Array = _near_lamps if P501.ON and fast_skip and _near_n == lamps.size() else lamps     # perf501: only those in range between the passes
+	if O736.ON and cam and P501.ON and fast_skip and _near_n == lamps.size(): again = _lit_lamps(cam)
 	if P501.CHECK and fast_skip and _near_n == lamps.size(): P501.count("lamps", lamps.filter(func(e): return e.near) == _near_lamps)
 	for e in again:
 		if fast_skip and not e.near: continue   # perf289: a far lamp is left alone; it is looked at on the 0.5 s pass
@@ -215,7 +235,7 @@ func _process(dt: float) -> void:
 					if dark: k *= 0.55
 			if e.bulb: P495.bulb(e, float(e.bulb_base) * (0.6 if k < 0.8 else 1.0))     # perf495
 		l.light_energy = float(e.base) * k; e.last = l.light_energy
-	if P501.ON and check: _near_lamps = lamps.filter(func(e): return e.get("near", false)); _near_n = lamps.size()
+	if P501.ON and check: _near_lamps = lamps.filter(func(e): return e.get("near", false)); _near_n = lamps.size(); _lit_n = -1
 	if check or not P495.ON: _busy_on = false      # perf495: every window on the 0.5 s pass, the busy ones between
 	for e in (_busy if _busy_on else mats):
 		# perf289: far and settled until its next change: the old pass would only have found nothing to do
