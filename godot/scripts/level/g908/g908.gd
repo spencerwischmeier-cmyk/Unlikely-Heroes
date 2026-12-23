@@ -55,6 +55,7 @@ static func _tip(p: Dictionary, n: Node3D, dt: float) -> void:
 	var o := b.orthonormalized()
 	var side := Vector3.ZERO
 	for i in 3:
+		if preload("res://scripts/level/g931/g931.gd").roof_down(n, i, o.y): continue     # g931: the Crane Bot's cab, not on its roof
 		if h[i] <= thin and (side == Vector3.ZERO or absf(o[i].y) > absf(side.y)): side = o[i]
 	if side.y < 0.0: side = -side
 	var a := side.angle_to(Vector3.UP)
