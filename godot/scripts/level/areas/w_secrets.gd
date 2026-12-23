@@ -7,6 +7,7 @@ extends RefCounted
 ##   Twin Lines       (off the plaza's south edge)                ride one line, hop to its twin before it is cut
 ##   Pop Line         (off the plaza's south-west corner)         a short line that ends in the air: pop at the end
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const S558 := preload("res://scripts/level/secr558/secr558.gd")
 const M := preload("res://scripts/mats.gd")
 const S := preload("res://scripts/level/layout/spread.gd")
@@ -158,6 +159,12 @@ class Live extends Node:
 	func _ready() -> void:
 		for c in caches:
 			if Game.is_collected("cache", "sec_" + c.id): _open(c, false)
+		F1011.add(self)
+
+	## f1011: Continue has read the save
+	func reload_from_save() -> void:
+		for c in caches:
+			if not c.open and Game.is_collected("cache", "sec_" + c.id): _open(c, false)
 
 	func _physics_process(dt: float) -> void:
 		var p = Game.player
@@ -175,6 +182,7 @@ class Live extends Node:
 			if l.get("done", false): continue
 			if Vector2(pos.x - l.pos.x, pos.z - l.pos.z).length() < l.r and absf(pos.y - l.pos.y) < 4.0:
 				l.done = true
+				if F1011.empty(str(l.key)): continue
 				var k := "hint:secret_" + str(l.key)
 				if Game.data.collected.get(k, false) or OS.get_cmdline_user_args().has("--no-move-hints"): continue
 				if Game.hud and Game.hud.has_method("_subtitle"):

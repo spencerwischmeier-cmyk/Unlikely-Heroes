@@ -28,6 +28,7 @@ var scale_yaw := 0.0
 var shelf := Rect2()
 var shelf_y := 3.0
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const KEY_LOOKOUT := "plaza:lookout"
 const KEY_SCALE := "docks:scale"
 const KEY_SHELF := "docks:shelf"
@@ -54,7 +55,16 @@ func _ready() -> void:
 	if scale_at != Vector3.INF: _make_scale()
 	_lookout_done = gallery.size.x <= 0.0 or _data().get(KEY_LOOKOUT, false)
 	_shelf_done = shelf.size.x <= 0.0 or _data().get(KEY_SHELF, false)
+	F1011.add(self)
 	if OS.get_cmdline_user_args().has("--plaza-polish-test"): _self_test.call_deferred()
+
+## f1011: Continue has read the save
+func reload_from_save() -> void:
+	if F1011.taken(KEY_LOOKOUT):
+		_lookout_done = true
+		if is_instance_valid(_tin): _tin.queue_free()
+		_tin = null
+	if F1011.taken(KEY_SHELF): _shelf_done = true
 
 ## `--plaza-polish-test` (headless, with --no-bots): visits each find in turn and prints what it paid and saved
 func _self_test() -> void:
@@ -300,6 +310,7 @@ class Busker extends StaticBody3D:
 		crown.mesh = cm; crown.material_override = dark; crown.position.y = 0.1; hat.add_child(crown)
 		hat.rotation.z = PI   # upside down: a tip hat
 		hat.visible = not spent
+		F1011.add(self)
 		player = AudioStreamPlayer3D.new(); player.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 		player.unit_size = 6.0; player.max_distance = 40.0; player.position = Vector3(0, 1.0, 0); add_child(player)
 		add_to_group("targets"); add_to_group("crate")      # crate: never a lock-on target in a fight
@@ -311,6 +322,10 @@ class Busker extends StaticBody3D:
 
 	func center() -> Vector3:
 		return global_position + Vector3(0, 0.85, 0)
+
+	## f1011: Continue has read the save
+	func reload_from_save() -> void:
+		if F1011.taken(KEY): spent = true; hat.visible = false
 
 	func _toot(n: String, pitch: float, db: float) -> void:
 		var p := "res://audio/sfx/%s.ogg" % n

@@ -26,6 +26,7 @@ var roof_y := 3.0
 var clank_at := Vector3.INF
 var clank_yaw := 0.0
 
+const F1011 := preload("res://scripts/level/f1011/f1011.gd")   # f1011 (`--no-f1011`): finds the save already has, after Continue
 const KEY_REVEAL := "junk:plaza_reveal"
 const KEY_CLANK := "junk:lucky_clank"
 const KEY_ROOF := "junk:tram_roof"
@@ -262,6 +263,7 @@ class Clank extends StaticBody3D:
 		preload("res://scripts/level/clank537/clank537.gd").balls(mm, bm)   # clank537
 		balls = MultiMeshInstance3D.new(); balls.multimesh = mm; balls.material_override = bm; body.add_child(balls)
 		set_process(false)
+		F1011.add(self)
 		# `--clank-test`: three hits a second apart, then prints the wallet (headless check)
 		if OS.get_cmdline_user_args().has("--clank-test"):
 			for i in 3:
@@ -276,6 +278,12 @@ class Clank extends StaticBody3D:
 
 	func center() -> Vector3:
 		return global_position + Vector3(0, 0.9, 0)
+
+	## f1011: Continue has read the save: empty, as _ready leaves a spent one
+	func reload_from_save() -> void:
+		if dead or not F1011.taken(KEY): return
+		dead = true; globe.visible = false; balls.visible = false
+		remove_from_group("targets"); remove_from_group("crate")
 
 	func damage(_amount: float, point: Vector3, dir: Vector3) -> bool:
 		if dead: return false
