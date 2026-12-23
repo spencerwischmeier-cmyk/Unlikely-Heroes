@@ -261,10 +261,10 @@ func _on_zone_entered(id: String) -> void:
 func _on_zone_cleared(id: String) -> void:
 	match id:
 		"yard_gate":
-			_once("gate", func(): get_tree().create_timer(5.0).timeout.connect(func(): announce("yard_gate_1")))
+			_once("gate", func(): get_tree().create_timer(5.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): announce("yard_gate_1")))
 		"yard_row":
 			_sfx("yard_siren", Vector3(-23, 4, -96), 2.0)
-			get_tree().create_timer(3.5).timeout.connect(func(): _announce_soon("yard_arena_1"))
+			get_tree().create_timer(3.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): _announce_soon("yard_arena_1"))
 
 ## A story PA call: lets what Vesk or Dodger are saying (and the lines queued behind it) finish first (the gate's
 ## clear lines often run into Container Row), for up to `wait` seconds. Past that the voice queue is held
@@ -320,7 +320,7 @@ func release_pen() -> void:
 			# collider goes as the door passes head height, not before it moves
 			var col: Node = c.collider
 			var tw := door.create_tween(); tw.tween_property(door, "position:y", 2.7, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-			get_tree().create_timer(0.45).timeout.connect(func(): if is_instance_valid(col): col.queue_free())
+			get_tree().create_timer(0.45, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_instance_valid(col): col.queue_free())
 		else:
 			if is_instance_valid(c.collider): c.collider.queue_free()
 			var tw := door.create_tween(); tw.tween_property(door, "position:y", 2.7, 0.9).set_trans(Tween.TRANS_BACK)
@@ -340,7 +340,7 @@ func release_pen() -> void:
 		tw.tween_callback(func(): fans.append({ node = n, base = 0.0, phase = randf() * TAU, yaw = n.rotation.y, free = true }))
 		i += 1
 	_sfx("yard_cheer", Vector3(40, 1.5, -80), 2.0)
-	get_tree().create_timer(2.5).timeout.connect(func(): announce("yard_pen_1", true))
+	get_tree().create_timer(2.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): announce("yard_pen_1", true))
 
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:

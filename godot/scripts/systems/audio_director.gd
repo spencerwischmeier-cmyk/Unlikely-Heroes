@@ -369,7 +369,7 @@ func _update_combat(dt: float) -> void:
 		combat_t = combat_t + dt if near == 0 else 0.0
 		if combat_t > 5.0 + M239.off_hold(self):
 			combat = false; combat_t = 0.0
-			var now := Time.get_ticks_msec() / 1000.0
+			var now := preload("res://scripts/level/f939/f939.gd").sec()
 			# the fight ended because the bots got scrapped (not a zone clear, not running away): a little "phew"
 			if Snd.adaptive and now - last_kill_t < 7.0 and now - last_clear_t > 10.0: Snd.sting("sting_calm", -5.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(5.0))   # musicint389
 
@@ -387,7 +387,7 @@ func _on_zone_cleared(id: String) -> void:
 			if z.get("id", "") == id: kind = z.get("kind", "")
 	if kind == "boss" or kind == "reach": return
 	Snd.sting("sting_clear", 0.0, preload("res://scripts/level/musicint389/musicint389.gd").end_duck(9.0))   # musicint389: the fight theme resolves under it
-	last_clear_t = Time.get_ticks_msec() / 1000.0
+	last_clear_t = preload("res://scripts/level/f939/f939.gd").sec()
 	combat_t = maxf(combat_t, 3.5)   # let the combat music go soon after
 
 ## the boss fight's music turns furious at half health
@@ -430,7 +430,7 @@ func _on_zone_entered(id: String) -> void:
 
 func _on_bot_killed(_bot: Node, pos: Vector3, _kind: String) -> void:
 	Snd.at("bot_die", pos, -3.0, 0.1, 0.05)
-	last_kill_t = Time.get_ticks_msec() / 1000.0
+	last_kill_t = preload("res://scripts/level/f939/f939.gd").sec()
 	Snd.play("kill_tick", -13.0, 0.04, 0.04)
 
 # ------------------------------------------------------------------ ambience

@@ -216,7 +216,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			var guard := 0.0
 			var cap := 12.0 if voiced or not quiet_subs else 30.0
 			while Game.input_locked or (guard < cap and (Snd.talking() or (not voiced and quiet_subs and _voice_busy() and not S495.floor_held()))):
-				await get_tree().create_timer(0.2).timeout; guard += 0.2
+				await get_tree().create_timer(0.2, not preload("res://scripts/level/f939/f939.gd").ON).timeout; guard += 0.2
 			if not b.is_empty() and not _gate_open(b): break
 		var len := 0.0
 		if voiced:
@@ -230,7 +230,7 @@ func talk(rows: Array, gap := 0.35, b: Dictionary = {}) -> void:
 			queued = ""
 			var w := 0.0
 			while not started.has(id) and w < 30.0:
-				await get_tree().create_timer(0.1).timeout; w += 0.1
+				await get_tree().create_timer(0.1, not preload("res://scripts/level/f939/f939.gd").ON).timeout; w += 0.1
 			var began := started.has(id)
 			started.erase(id)
 			var nxt = rows[ri + 1] if ri + 1 < rows.size() else null

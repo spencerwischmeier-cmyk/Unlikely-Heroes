@@ -249,7 +249,7 @@ func _liberate(a: String, live: bool) -> void:
 		var gp := fl[i] as GPUParticles3D
 		if not live: gp.emitting = false; gp.visible = false; continue
 		var wg: WeakRef = weakref(gp)     # fix165: weak (a lambda that captures a node errors "capture was freed" if a reload frees it first)
-		get_tree().create_timer(0.6 + i * 0.18).timeout.connect(func():
+		get_tree().create_timer(0.6 + i * 0.18, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 			var g: GPUParticles3D = wg.get_ref()
 			if g == null: return
 			g.emitting = false
@@ -283,7 +283,7 @@ func _liberate(a: String, live: bool) -> void:
 		var lm: Dictionary = mine[i]
 		if not live: lm.k = 1.0; _apply_lamp(lm); continue
 		lm.sput = 99.0      # no more sputtering
-		get_tree().create_timer(1.2 + i * 0.12).timeout.connect(func():
+		get_tree().create_timer(1.2 + i * 0.12, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func():
 			if not is_instance_valid(lm.l): return
 			lm.k = 1.25; _apply_lamp(lm)          # a little pop of over-brightness, then settle
 			create_tween().tween_method(func(v: float): lm.k = v; _apply_lamp(lm), 1.25, 1.0, 0.6)
@@ -431,7 +431,7 @@ func _flush_pending() -> void:
 	for e in list:
 		if e[0] == "keeper":
 			if e[3] and R234.keeper(self, e[1], e[2]): continue
-			if e[3]: get_tree().create_timer(3.2).timeout.connect(_keeper.bind(e[1], e[2], true))
+			if e[3]: get_tree().create_timer(3.2, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_keeper.bind(e[1], e[2], true))
 			else: _keeper(e[1], e[2], false)
 			continue
 		var a: String = e[0]; var live: bool = e[1]
@@ -441,7 +441,7 @@ func _flush_pending() -> void:
 			var li := _layer_for(isl)
 			if li < 0: continue
 			for k in n:
-				if live: get_tree().create_timer(1.5 + k * 0.9 + rng.randf() * 0.6).timeout.connect(_returner.bind(a, li, isl, true))
+				if live: get_tree().create_timer(1.5 + k * 0.9 + rng.randf() * 0.6, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_returner.bind(a, li, isl, true))
 				else: _returner(a, li, isl, false)
 
 ## someone who hid from the bots comes back out: a cower, a nervous look round, then a slow sneak back in
@@ -512,7 +512,7 @@ func _cheers(dt: float) -> void:
 	# sometimes a neighbour joins in a moment later
 	if cands.size() > 1 and rng.randf() < 0.3:
 		var q: Dictionary = cands[0] if cands[0] != p else cands[1]
-		get_tree().create_timer(rng.randf_range(0.35, 0.8)).timeout.connect(func(): _greet(q, false))
+		get_tree().create_timer(rng.randf_range(0.35, 0.8), not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): _greet(q, false))
 
 func _greet(p: Dictionary, may_speak: bool) -> void:
 	if not p.active or (p.state != "react" and p.state != "walk"): return

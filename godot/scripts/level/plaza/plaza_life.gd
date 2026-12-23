@@ -147,8 +147,8 @@ func _process(dt: float) -> void:
 			var ding: AudioStream = load_ogg("res://audio/sfx/plaza_pa.ogg")
 			if ding:
 				_chime.stream = ding; _chime.global_position = pa_pos; _chime.play()
-				_voice.stop(); get_tree().create_timer(1.6).timeout.connect(_ad_play.bind(ad_id))
-				get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(_chime): _chime.stream = load_ogg("res://audio/sfx/plaza_chime.ogg"))
+				_voice.stop(); get_tree().create_timer(1.6, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_ad_play.bind(ad_id))
+				get_tree().create_timer(4.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_instance_valid(_chime): _chime.stream = load_ogg("res://audio/sfx/plaza_chime.ogg"))
 			else: _ad_said(ad_id)
 
 ## Pigeons peck (a little bob), take off when Vesk comes within 3 m, and wander back later.

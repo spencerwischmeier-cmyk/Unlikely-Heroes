@@ -214,7 +214,7 @@ func _fire_sound(id: String, lv: int, kind: String) -> void:
 			Snd.play("scatter_fire", -4, 0.05, 0.0, down)
 			if lv >= 4: Snd.play("explode_sub", -15, 0.05, 0.1)
 			if Snd.has_sound("scatter_rack"):
-				get_tree().create_timer(0.3 - 0.015 * lv).timeout.connect(func(): Snd.play("scatter_rack", -10 + lv, 0.05, 0.1))
+				get_tree().create_timer(0.3 - 0.015 * lv, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): Snd.play("scatter_rack", -10 + lv, 0.05, 0.1))
 		"thump_lobber":
 			Snd.play("lobber_fire", -3, 0.06, 0.0, down)
 			if lv >= 3: Snd.play("explode_sub", -17 + lv, 0.05, 0.1)

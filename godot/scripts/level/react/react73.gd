@@ -618,7 +618,7 @@ func _burst(kind: String, pos: Vector3, dir: Vector3, col: Color) -> void:
 	p.global_position = pos
 	p.restart(); p.emitting = true
 	var wp: WeakRef = weakref(p)     # fix165: weak, a lambda capturing a freed node errors when it is called
-	get_tree().create_timer(p.lifetime + 0.15).timeout.connect(func(): var q = wp.get_ref(); if q != null: q.emitting = false; q.visible = false)
+	get_tree().create_timer(p.lifetime + 0.15, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): var q = wp.get_ref(); if q != null: q.emitting = false; q.visible = false)
 
 const G654 := preload("res://scripts/level/g654/g654.gd")
 func _ripple(pos: Vector3, size: float, water: bool) -> void:

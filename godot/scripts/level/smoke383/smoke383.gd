@@ -444,7 +444,7 @@ func _column(fv: FogVolume) -> void:
 static func linger(p: GeometryInstance3D) -> bool:
 	if off or inst == null or not is_instance_valid(inst) or not (p is GPUParticles3D or p is CPUParticles3D): return false
 	if not inst._seen.has(p.get_instance_id()) or classify(p) == "": return false
-	inst._linger.append([p, Time.get_ticks_msec() + int(p.lifetime * 1000.0 * 1.15 + 200.0)])
+	inst._linger.append([p, preload("res://scripts/level/f939/f939.gd").ms() + int(p.lifetime * 1000.0 * 1.15 + 200.0)])
 	return true
 
 # ------------------------------------------------------------------ gusts (10 Hz)
@@ -454,7 +454,7 @@ func _process(dt: float) -> void:
 		var e: Array = _linger[i]
 		var p = e[0]
 		if not is_instance_valid(p) or p.emitting: _linger.remove_at(i); continue
-		if Time.get_ticks_msec() >= int(e[1]): p.visible = false; _linger.remove_at(i); continue
+		if preload("res://scripts/level/f939/f939.gd").ms() >= int(e[1]): p.visible = false; _linger.remove_at(i); continue
 		i += 1
 	_t += dt
 	if _t < 0.1 or not _gusts: return

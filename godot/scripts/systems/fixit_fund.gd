@@ -67,7 +67,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.has("--fund-shot"):
 		for id in ITEMS: Game.data.unlocked[id] = true
-		get_tree().create_timer(1.0).timeout.connect(func(): _build_statue(); _show(14, 0.0))
+		get_tree().create_timer(1.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): _build_statue(); _show(14, 0.0))
 	elif args.has("--fund-test"):
 		# as with --no-cutscenes: the opening cutscene holds Game.input_locked for its whole length, and a show
 		# rightly waits for the lock, so a run without --no-cutscenes would time out on it (Cutscenes is set up first)
@@ -96,7 +96,7 @@ func _restock_toast(zone: String) -> void:
 		if preload("res://scripts/level/text495/text495.gd").on: Game.hud.toast("FIX-IT FUND OPEN AT GIZMART", ", ".join(names), Color(1.0, 0.75, 0.45), 2.6)   # text495: ran off the screen as a title
 		else: Game.hud.toast_small("FIX-IT FUND OPEN AT GIZMART: " + ", ".join(names), Color(1.0, 0.75, 0.45))
 		return 1.9
-	get_tree().create_timer(9.0).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("fund_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
+	get_tree().create_timer(9.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): preload("res://scripts/systems/teach.gd").request("fund_" + zone, show, { prio = 3, ttl = 40.0, persist = false }))
 
 static func _vid(id: String) -> String:
 	return "" if OS.get_cmdline_user_args().has("--no-fund-voice") else id

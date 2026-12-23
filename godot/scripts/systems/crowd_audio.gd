@@ -188,4 +188,4 @@ func _check_clear(pp: Vector3) -> void:
 		var p := _near(pp, 30.0, used)
 		if p.is_empty(): break
 		used.append(p)
-		get_tree().create_timer(0.35 + i * 0.55).timeout.connect(_react.bind(p, "cheer", -1.0 - i * 2.0, "hop" if i % 2 else "wave"))
+		get_tree().create_timer(0.35 + i * 0.55, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_react.bind(p, "cheer", -1.0 - i * 2.0, "hop" if i % 2 else "wave"))

@@ -56,7 +56,7 @@ func _ready() -> void:
 		Game.boss_started.connect(func(_n): boss = true)
 		Game.boss_defeated.connect(func(_n): boss = false)
 
-static func now() -> float: return Time.get_ticks_msec() * 0.001
+static func now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _on_done(id: String) -> void:
 	for a in LibS.AREAS:

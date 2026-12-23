@@ -129,7 +129,7 @@ func can_startle() -> bool:
 
 func damage(amount: float, point: Vector3, dir: Vector3) -> bool:
 	# a pylon hazard (systems/hazards.gd hurt_bot tags the bot just before the hit)
-	var env := has_meta("env_ms") and Time.get_ticks_msec() - int(get_meta("env_ms")) < 40
+	var env := has_meta("env_ms") and preload("res://scripts/level/f939/f939.gd").ms() - int(get_meta("env_ms")) < 40
 	if kit and not env: amount = kit.on_damage(amount, point, dir)
 	if brain == "dazed": amount *= 2.0
 	var killed := super.damage(amount, point, dir)
@@ -393,7 +393,7 @@ func die(self_destruct := false) -> void:
 		b.velocity += away * 6.0 + Vector3(0, 4.0, 0)
 		b.set("stun", 1.5)
 		if combat: combat.float_text(b.center() + Vector3(0, 0.9, 0), "!", Color(1, 0.9, 0.35), 56)
-		var tm := get_tree().create_timer(randf_range(0.6, 1.4))
+		var tm := get_tree().create_timer(randf_range(0.6, 1.4), not preload("res://scripts/level/f939/f939.gd").ON)
 		tm.timeout.connect(b.die.bind(true))     # they ran for it: no sprockets (bound to the bot, dropped if it is gone)
 	FX.slow(0.35, 0.5)
 
