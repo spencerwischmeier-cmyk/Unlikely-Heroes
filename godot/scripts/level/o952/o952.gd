@@ -4,7 +4,7 @@ extends RefCounted
 ## planning their loops round the wrecks (some hundred physics questions). They go on over the next frames now, in o870's shared purse.
 ## The same gulls, the same koi, the same loops; the forklifts drive their old loop until the new one is ready.
 ## Then calm172's thinning of the litter (20 to 30 ms), in slices too, and place310 and reach418 (15 to 25 and 8 to 15 ms), which looked the
-## same few areas up by name through the whole level once per pickup: once per area now, in the same tick as before.
+## same few areas up by name through the whole level once per pickup: once per area now, one a tick shortly before they are used.
 const O870 := preload("res://scripts/level/o870/o870.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-o952")
 const SLICE_US := 1500
