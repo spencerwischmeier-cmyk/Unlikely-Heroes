@@ -34,6 +34,8 @@ std cull_mode=2 shading_mode=1 texture_filter=3 texture_repeat @34359742465/3
 shader res://shaders/aim519.gdshader @prim
 std transparency=1 blend_mode=1 cull_mode=2 texture_filter=3 texture_repeat billboard_mode=1 billboard_keep_scale proximity_fade_enabled distance_fade_mode=1 @prim
 std transparency=1 blend_mode=1 cull_mode=2 vertex_color_use_as_albedo texture_filter=3 texture_repeat distance_fade_mode=1 @34359742481/3
+std transparency=1 blend_mode=1 cull_mode=2 vertex_color_use_as_albedo texture_filter=3 texture_repeat proximity_fade_enabled distance_fade_mode=1 @34359742481/3
+std transparency=1 blend_mode=1 cull_mode=2 texture_filter=3 texture_repeat billboard_mode=1 @prim
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=5 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat @34359742471/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat @34896613383/3
@@ -58,10 +60,13 @@ std shading_mode=1 emission_enabled normal_enabled uv1_triplanar texture_filter=
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=5 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat distance_fade_mode=2 @34359742471/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat distance_fade_mode=2 @34896613383/3
+std shading_mode=1 texture_filter=3 texture_repeat @34359767111/3
 """
 
 var _rs = preload("res://scripts/level/o631/o631_rs.gd").new()      # what img495 to img497 set on the RenderingServer
 var _seen := {}
+var _rods = preload("res://scripts/level/o631/o631_rods.gd").new()      # g630's looks
+var _o727 = preload("res://scripts/level/o727/o727.gd").new() if preload("res://scripts/level/o727/o727.gd").ON else null      # what New Game and the cutscenes bring
 
 func sharp(sh: Shader) -> void:
 	if ANISO.wanted(): ANISO._patch(sh)
@@ -69,6 +74,8 @@ func sharp(sh: Shader) -> void:
 func piece(w, g: GeometryInstance3D, pop: Node) -> void:
 	var me: Mesh = (g as MeshInstance3D).mesh if g is MeshInstance3D else ((g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh else null)
 	if me == null: return
+	_rods.piece(w, g, me)
+	if _o727 != null: _o727.piece(w, g, me)
 	for s in me.get_surface_count():
 		var m: Material = g.material_override
 		if m == null: m = (g as MeshInstance3D).get_active_material(s) if g is MeshInstance3D else me.surface_get_material(s)
@@ -83,7 +90,7 @@ func piece(w, g: GeometryInstance3D, pop: Node) -> void:
 		if sm != null and sm.shader != null and sm.shader.code.contains("hint_screen_texture"):
 			var far := FAR508.far_code(sm.shader.code)
 			if far != "": w._want(_with(sm, ONCE.of(far)), me, lay)
-		if not SWIM._by_world(m) or not _moves(g): continue
+		if not SWIM._by_world(m) or sm == null and not _moves(g): continue
 		if sm == null: w._want(SWIM.own(m, Vector3.ONE), me, lay); continue
 		w._want(_with(sm, SWIM.shader(sm.shader.code)), me, lay)
 		if g.visibility_range_end * w.WIDEN < w.POP.MIN_END or pop == null or not w.POP.SHADERS.has(String(sm.shader.resource_path).get_file()): continue
@@ -91,6 +98,7 @@ func piece(w, g: GeometryInstance3D, pop: Node) -> void:
 		if c != null: w._want(_with(sm, SWIM.shader(c.shader.code)), me, lay)
 	_rs.piece(w, g, me)
 
+## (paint shaders are wanted for pieces that seem still too: another script may move them, as the arena bridge's trolley, and it is two looks more)
 ## a part of a moving body or of something with a script of its own: it may move (a wrong guess costs four frames behind the title)
 func _moves(n: Node) -> bool:
 	var p := n.get_parent()
@@ -100,11 +108,15 @@ func _moves(n: Node) -> bool:
 	return false
 
 func last(w) -> void:
+	await _rods.last(w)
 	for cull in [0, 2, D498.DITHERS]: w._want(_with(null, ONCE.of(D498.text(cull))), null, "34360258769/3" if cull >= D498.DITHERS else "34360258753/3")
 	w._want(preload("res://scripts/level/air496/air496.gd")._gull_mesh().surface_get_material(0), null, "34359738383/3")
 	_rs.last(w)
-	for l in LIST.split("\n", false):
+	if _o727 != null: _o727.last(w)
+	var rows: String = LIST + (_o727.LIST if _o727 != null else "")
+	for l: String in rows.split("\n", false):
 		var look := l.get_slice(" @", 0); var lay := l.get_slice(" @", 1)
+		if _o727 != null: _o727.moved_on(w, look, lay)
 		w._want(_with(null, load(look.trim_prefix("shader "))) if look.begins_with("shader ") else w._from_key(look), null, lay)
 
 static func _with(m: ShaderMaterial, sh: Shader) -> ShaderMaterial:
@@ -124,6 +136,8 @@ static func box(lay: String) -> ArrayMesh:
 	var four := PackedFloat32Array(); four.resize(n * 4)
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1]:
 		if f & (1 << i): a[i] = full if i == Mesh.ARRAY_COLOR else (b[Mesh.ARRAY_TEX_UV] if i == Mesh.ARRAY_TEX_UV2 else (four if i >= Mesh.ARRAY_CUSTOM0 else b[i]))
+	if f & Mesh.ARRAY_FORMAT_CUSTOM0 and (f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_HALF:
+		var half := PackedByteArray(); half.resize(n * 8); a[Mesh.ARRAY_CUSTOM0] = half
 	if f & Mesh.ARRAY_FORMAT_INDEX: a[Mesh.ARRAY_INDEX] = ix
 	var me := ArrayMesh.new()
 	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, f & (Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | (0xfff << Mesh.ARRAY_FORMAT_CUSTOM_BASE)))

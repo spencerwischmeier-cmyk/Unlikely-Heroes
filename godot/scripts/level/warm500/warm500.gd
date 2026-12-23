@@ -320,6 +320,10 @@ func _draw(turn = null) -> int:
 		for i in (PER_FRAME if turn == null else turn.count()):
 			if _todo.is_empty(): break
 			var x: Array = _todo.pop_front()
+			if x[1] == null:          # o727: a 2D look, on a card
+				var card := ColorRect.new(); card.size = Vector2(16, 16); card.material = x[0]; vp.add_child(card); live.append([card, frames + KEEP])
+				if _sim > 0: OS.delay_msec(_sim)
+				continue
 			var mi := MeshInstance3D.new(); mi.mesh = x[1]; mi.material_override = x[0]
 			var ab := (x[1] as Mesh).get_aabb()
 			var k := 1.0 / maxf(0.01, ab.get_longest_axis_size())
