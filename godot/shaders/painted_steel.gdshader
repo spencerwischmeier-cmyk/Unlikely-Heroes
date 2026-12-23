@@ -20,6 +20,7 @@ uniform float bevel = 0.035;            // metres of rounded edge
 uniform float hazard = 0.0;             // 1 = yellow/black diagonal stripes (world space)
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float g812 = 0.0;               // 1 = the worn edge is as wide as the piece allows (g812.gd)
+uniform float g876 = 0.0;               // 1 = thin plates keep a thin worn edge, undersides and dark paint no white specks
 uniform float unit_half = 0.0;          // 0.5 for MultiMeshes of unit boxes scaled per instance (girders, towers)
 instance uniform vec3 box_half = vec3(0.0);
 // mat82: close-up detail (a finer pass of the pit normal map, fine paint grain and gloss breakup, fades out by ~11 m);
@@ -82,11 +83,15 @@ void fragment() {
 	float fit = 1.0;
 	if (g812 > 0.5 && half_s.x > 0.0) {
 		vec3 hf = half_s + abs(lnrm) * 100.0;                                     // this face's two half sizes
-		fit = clamp(min(min(hf.x, hf.y), hf.z) / 0.45, 0.3, 1.0);
+		fit = clamp(min(min(hf.x, hf.y), hf.z) / 0.45, mix(0.3, 0.12, g876), 1.0);
+		fit = min(fit, mix(1.0, clamp(min(min(half_s.x, half_s.y), half_s.z) / 0.15, 0.12, 1.0), g876));      // a 10 cm foot plate
 	}
 	float edge_w = 1.0 - smoothstep(0.0, 0.16, edge_d / fit + (n2 - 0.5) * 0.12);
 	float chipm = smoothstep(0.45, 0.62, edge_w * chip + (n2 - 0.5) * 0.5 + (n1 - 0.5) * 0.3);
-	chipm = max(chipm, smoothstep(0.88, 0.95, noise(wpos * vec3(17.0, 4.0, 17.0) + 3.0)) * 0.85 * chip);
+	float ding = smoothstep(0.88, 0.95, noise(wpos * vec3(17.0, 4.0, 17.0) + 3.0)) * 0.85 * chip;
+	// nothing knocks paint off an underside, and bare metal on dark paint reads as snow
+	ding *= mix(1.0, (1.0 - clamp(-wnrm.y * 2.0, 0.0, 1.0)) * mix(0.3, 1.0, smoothstep(0.04, 0.3, dot(paint.rgb, vec3(0.3, 0.6, 0.1)))), g876);
+	chipm = max(chipm, ding);
 	vec3 steel = vec3(0.45, 0.45, 0.47) * (0.7 + 0.4 * n3);
 	// ---- rust: blooms around chips, streaks running down from top edges on vertical faces
 	float vert = 1.0 - abs(wnrm.y);
