@@ -41,6 +41,7 @@ class Batch:
 			mi.set_meta("xforms", a)   # water351 reads the puddles back (the dummy renderer can't)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = vis_end; mi.visibility_range_end_margin = 8.0
+			preload("res://scripts/level/g875/g875.gd").mark(mi, mats[k])
 			host.add_child(mi)
 			n += a.size()
 		xfs.clear()
