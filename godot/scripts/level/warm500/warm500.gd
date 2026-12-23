@@ -67,6 +67,7 @@ var _args := OS.get_cmdline_user_args()
 var _bat: Node              # zzz_batcher
 var _todo: Array = []       # [material, mesh]
 var _found := 0
+var _turn                   # o698's walk (f821: o730's loading screen asks if it is still looking)
 var _seen := {}
 var _tins := {}             # the containers' plain paints
 var _keys := {}             # material id -> its look
@@ -129,6 +130,7 @@ func _run() -> void:
 	for m in preload("res://scripts/level/g646/g646.gd").looks(): _want(m, PlaneMesh.new(), PRIM)        # the puddles, far and near
 	if preload("res://scripts/level/i658/i658.gd").on(): var q658: QuadMesh = preload("res://scripts/level/i658/i658.gd")._dot(); _want(q658.material, q658, PRIM)        # i658's drops
 	var turn = O698.new(self) if _o631 != null and O698.ON else null
+	_turn = turn
 	if turn != null:
 		if DisplayServer.get_name() == "headless" and _sim < 0: await turn.look(pop)
 		else: turn.look(pop)      # (goes on while the first looks are drawn)

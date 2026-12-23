@@ -94,6 +94,12 @@ func last(w) -> void:
 	if i496 != null:       # what the batcher merges out of object-mapped paint
 		for d: String in ["TRI", "TRI FADE"]:
 			var c := ShaderMaterial.new(); c.shader = i496._shader(d); w._want(c, null, w.PRIM)
+	const KEEL := preload("res://scripts/level/keel544/keel544.gd")
+	if KEEL.F821 and w.L.get_node_or_null("Keel544") != null:      # f821: the rock under the islands, swapped 2.5 s after the build: in play, when a press came at once
+		var rock := KEEL.shader(load("res://shaders/sky171_rock.gdshader"))
+		if rock != null:
+			var c := ShaderMaterial.new(); c.shader = rock
+			for lay: String in [w.PRIM, "34359738391/3", "34359742495/3"]: w._want(c, null, lay)
 	for code: String in [preload("res://scripts/cinema/loading_screen.gd").FRAME, preload("res://scripts/level/hurt495/hurt495.gd").EDGE_CODE, preload("res://scripts/cutscene/boss_card.gd").FREEZE_SHADER]: _flat(w, _mat(code))
 
 ## warm500 keeps the level's own material for a look. Where a pass has since switched that very material to another look (a roller's
