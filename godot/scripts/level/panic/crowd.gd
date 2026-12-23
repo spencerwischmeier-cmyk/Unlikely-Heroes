@@ -64,6 +64,8 @@ var _sep_us := 0
 var _sep_n := 0
 static var ACTIVE_D: float = ACTIVE_D_PC * _lite_k
 static var SHOW_D: float = SHOW_D_PC * _lite_k
+const L1006 := preload("res://scripts/level/l1006/l1006.gd")
+var l1006 := {}      # l1006: where the townsfolk outside the crowd stand
 const CELL := 1.0
 ## mem89 (phone memory): the layers are bounding boxes of far-apart islands, and most cells are void, yet an
 ## AStarGrid2D costs ~70 B a cell. On phones each connected walkable patch gets its own small grid (same
@@ -264,6 +266,7 @@ func _random_cell(ly: Dictionary, r: Rect2, tries := 24) -> Vector2i:
 		var c := _cell(ly, p)
 		if _walk_at(ly, c) == 1 and preload("res://scripts/level/trim530/vault574.gd").sealed(_world(ly, c)): continue      # vault574: nobody stands in the locked bank vault
 		if _piece > 0 and _walk_at(ly, c) == 1 and not L916.ok(ly, _piece, c): continue
+		if _walk_at(ly, c) == 1 and L1006.taken(self, _world(ly, c)): continue      # l1006: not on top of a stall keeper or a talker
 		if _walk_at(ly, c) == 1 and not (not d105.is_empty() and D105.blocked(self, _world(ly, c))): return c
 	return Vector2i(-1, -1)
 
@@ -432,6 +435,7 @@ func _go(p: Dictionary, run := true) -> void:
 	var ly: Dictionary = layers[p.layer]
 	_piece = L916.of(self, p)
 	if _piece > 0: L916.leave(self, p, p.home)
+	if L1006.pen(self, p): return      # l1006: no pacing on a scrap of floor
 	var to := Vector2i(-1, -1)
 	if p.role == "evac" and p.state != "flee":
 		var free := _free_slot()
@@ -534,6 +538,7 @@ func _process(dt: float) -> void:
 	if _d105_t <= 0.0:
 		_d105_t = 0.25
 		D105.refresh(self)
+	L1006.look(self, dt)
 	_awake.clear(); _rest.clear()
 	for p in people:
 		if p.skip > 0 and O620.ON and p.state != "gone" and not p.has("s490"):      # o620: far off and standing still
@@ -543,6 +548,7 @@ func _process(dt: float) -> void:
 		if pdt >= 0.0: _step(p, pdt, pp)
 	var _t0 := Time.get_ticks_usec() if _time_it else 0
 	_separate(pp)
+	L1006.apart(self, dt)
 	if _time_it:
 		_sep_us += Time.get_ticks_usec() - _t0; _sep_n += 1
 		if _sep_n >= 300: print("[crowd-time] separate %.3f ms avg over %d people" % [_sep_us / 1000.0 / _sep_n, people.size()]); _sep_us = 0; _sep_n = 0
@@ -677,7 +683,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 		elif p.get("lib", false): acts = ["idle", "look", "wave", "idle", "hop", "look"]   # their area is liberated (liberation.gd)
 		acts = L763.acts(self, p, acts)
 		var act := D364.pick(self, p, acts)        # danger364: no waving by a bot; cower by cover
-		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L763.stay(p, rng.randf_range(1.2, 3.5)))
+		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L1006.stay(p, L763.stay(p, rng.randf_range(1.2, 3.5))))
 		return
 	var tgt: Vector3 = p.path[p.pi]
 	var v: Vector3 = tgt - p.pos; v.y = 0
@@ -687,6 +693,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 	var step: Vector3 = v.normalized() * p.speed * dt
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	if P209.ON: step = P209.steer(self, p, step, dt)
+	step = L1006.round_them(self, p, step)      # l1006: and round the townsfolk who are not in the crowd
 	var np: Vector3 = p.pos + step
 	var ly: Dictionary = layers[p.layer]
 	if not d105.is_empty() and D105.hold(self, p, np):
