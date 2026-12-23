@@ -579,6 +579,7 @@ func ready_track(t: String) -> void:
 
 ## crossfade to a track (fade seconds); area and combat themes resume where they left off
 func set_track(t: String, fade := 1.5, db := 0.0) -> void:
+	if preload("res://scripts/level/o1052/o1052.gd").wait(t, fade, db): return   # o1052: its files are still coming in; it is asked for again then
 	if t == track: return
 	track = t
 	for k in tracks: tracks[k].rate = 1.0 / maxf(fade, 0.05)
