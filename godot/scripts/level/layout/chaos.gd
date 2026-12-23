@@ -139,6 +139,10 @@ func luggage(c: Vector3, r: float, n: int, rng: RandomNumberGenerator) -> void:
 		var lift := 0.2 if lie else 0.0
 		prop(k, p + Vector3(0, lift, 0), rng.randf() * TAU, rng.randf_range(0.9, 1.1), tilt)
 
+## g744 (PC, `--no-g744` = off): on three of the four bridges a barricade's last piece stood past its end, hanging in the air
+## outside the railing (the Freight Gangway's sandbags through the last yellow brace, a sawhorse on the viaduct and the approach).
+static var G744: bool = not OS.get_cmdline_user_args().has("--no-g744") and preload("res://scripts/device.gd").tier() == "pc"
+
 ## a barricade somebody started and gave up on: sawhorses, sandbags and cones from a to b with a gap
 func barricade(a: Vector3, b: Vector3, rng: RandomNumberGenerator, gap_u := 0.5, gap_w := 2.6) -> void:
 	var d := b - a; var len := d.length(); var yaw := atan2(d.x, d.z) + PI / 2
@@ -150,6 +154,9 @@ func barricade(a: Vector3, b: Vector3, rng: RandomNumberGenerator, gap_u := 0.5,
 		if absf(mid - len * gap_u) < gap_w * 0.5 + 1.0: u += 0.8; continue
 		var p := a + dir * mid
 		var pick := i % 4
+		if G744 and mid > len:
+			rng.randf()      # every kind of piece takes one number: what comes after stays as it was
+			break
 		if pick == 0 or pick == 2: prop("sawhorse", p, yaw + rng.randf_range(-0.15, 0.15), 1.0, Vector2.ZERO, true)
 		elif pick == 1: prop("sandbags", p, yaw + rng.randf_range(-0.1, 0.1), 1.0, Vector2.ZERO, true)
 		else:
