@@ -75,7 +75,9 @@ func _touch(m: MeshInstance3D, p: Vector3) -> bool:
 
 func _test() -> void:
 	_check("three areas built: %s" % [A.areas.map(func(a): return [a.nm, a.spots.size(), a.birds.size()])], A.areas.size() == 3 and A.areas.all(func(a): return a.birds.size() == A.N))
-	_check("far flocks took the new shader (%d)" % A.stats.far, A.stats.far >= 1)
+	# flock588 draws the far flocks with its own shader (it glides and banks by itself), so there is none left for air499 to change
+	var own: bool = preload("res://scripts/level/flock588/flock588.gd").on()
+	_check("far flocks: %s" % ("drawn by flock588" if own else "%d shaders changed" % A.stats.far), A.stats.far == 0 if own else A.stats.far >= 1)
 	_q.shape = _box; _box.radius = 0.5; _q.collision_mask = 1
 	for a in A.areas:
 		if a.birds.is_empty(): continue

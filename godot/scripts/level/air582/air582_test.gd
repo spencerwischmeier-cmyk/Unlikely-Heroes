@@ -14,7 +14,7 @@ func _ready() -> void:
 			var g: Transform3D = m.global_transform * x; var s := g.basis.get_scale(); var l := s * mb
 			var kind := ""
 			if maxf(l.x, maxf(l.y, l.z)) < 0.25 and minf(l.x, l.z) > 0.12 and absf(g.basis.y.normalized().y) < 0.01 and l.y < 0.12: kind = "hank"
-			elif absf(l.x - 0.6) < 0.001 and absf(l.y - 0.18) < 0.001 and l.z < 0.02: kind = "plate"
+			elif absf(l.x - 0.594) < 0.0065 and absf(l.y - 0.174) < 0.0065 and l.z < 0.02: kind = "plate"      # (wire606's is 12 mm smaller)
 			else: continue
 			for c in bodies:
 				var p: Vector3 = c.global_transform.affine_inverse() * g.origin; var h: Vector3 = c.shape.size * 0.5

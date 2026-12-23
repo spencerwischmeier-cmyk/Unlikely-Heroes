@@ -17,7 +17,7 @@ const PLAIN := ["--no-", "--title", "--save=", "--load2", "--load3", "--load4", 
 static var _plain := _is_plain()
 static func _is_plain() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if not PLAIN.any(func(p: String) -> bool: return a.begins_with(p)): return false
+		if a.ends_with("-test") or not PLAIN.any(func(p: String) -> bool: return a.begins_with(p)): return false      # (t859: --title-test is not --title)
 	return true
 
 ## "is any of these points within `r` of p on the floor plan and 6 m in height": looks in the 4 m cells round p instead of
