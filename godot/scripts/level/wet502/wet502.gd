@@ -78,7 +78,6 @@ func _apply() -> void:
 		if near: _twin(near, gi, s, "decal_oil" if kind == "decal" and s.kind == "oil" else kind)
 		if seen.has(gi.get_instance_id()): continue
 		seen[gi.get_instance_id()] = true
-		preload("res://scripts/level/g993/g993.gd").puddle(gi)
 		if kind == "row": RenderingServer.multimesh_set_mesh((gi as MultiMeshInstance3D).multimesh.get_rid(), _plane().get_rid())
 		var old := gi.material_override
 		preload("res://scripts/level/o631/o631_rs.gd").tell(gi, _mat(kind, old.render_priority if old else 0))
