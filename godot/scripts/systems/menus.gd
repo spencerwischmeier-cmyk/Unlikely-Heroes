@@ -44,6 +44,7 @@ const P32 := preload("res://scripts/polish32.gd")
 const SETTINGS_PATH := "user://settings.cfg"
 const BUSES := ["Music", "SFX", "Voice"]
 const HD := preload("res://scripts/ui/hud_draw.gd")
+const O1072 := preload("res://scripts/level/o1072/o1072.gd")   # o1072: menus draw what changed (`--no-o1072`)
 const Jobs := preload("res://scripts/systems/side_jobs.gd")
 const Roster := preload("res://scripts/level/enemy_roster.gd")   # foes41: the bot file hides types this level leaves out
 const T27 := preload("res://scripts/systems/teach27.gd")
@@ -292,9 +293,11 @@ func _process(dt: float) -> void:
 	for b in all_buttons:
 		var bb := b as Button
 		if not bb.is_visible_in_tree(): continue
-		bb.set_meta("f", move_toward(float(bb.get_meta("f")), 1.0 if bb.has_focus() else 0.0, dt * 8.0))
-		bb.queue_redraw()
-	if state == "pause" and pause_art: pause_art.queue_redraw()
+		var was := float(bb.get_meta("f"))
+		var now := move_toward(was, 1.0 if bb.has_focus() else 0.0, dt * 8.0)
+		bb.set_meta("f", now)
+		O1072.button(bb, was, now, ui_t)
+	if state == "pause" and pause_art: O1072.card(self)
 	route_t -= dt
 	if route_t <= 0.0: route_t = 0.5; _route_snd(); _note_bots()
 	# the cutscene player has its own subtitle label: hide it when subtitles are off
@@ -720,6 +723,7 @@ func _build_ui() -> void:
 	pause_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pause_art.draw.connect(_draw_pause)
 	pause_root.add_child(pause_art)
+	O1072.build(self)
 	pause_buttons = VBoxContainer.new(); pause_buttons.add_theme_constant_override("separation", 10)
 	pause_buttons.position = Vector2(14, 128); pause_buttons.size = Vector2(440, 380)
 	pause_art.add_child(pause_buttons)
@@ -895,15 +899,17 @@ func _check_row(parent: Control, key: String, text: String) -> void:
 # ---------------------------------------------------------------- pause screen art
 ## The pause screen: a header plate, the buttons on the left and a status card on the right with
 ## the current objective, sprockets, collectibles and the weapons you own (emblem, level, ammo).
+func _draw_emblem(ci: CanvasItem, vb: Vector2) -> void:
+	HD.badge(ci, vb, 28, GOLD)
+	HD.icon(ci, U495.hero(), vb + Vector2(0, U495.v(2, 0)), U495.v(20, 22), Color(0.95, 0.62, 0.3))
+
 func _draw_pause() -> void:
 	var ci := pause_art
 	var W := PAUSE_SIZE.x
 	# header
 	var hr := Rect2(6, 6, W - 12, 80)
 	HD.panel(ci, hr, GOLD, 18, 0.0)
-	var vb := Vector2(56, 46 + sin(ui_t * 2.2) * 2.0)
-	HD.badge(ci, vb, 28, GOLD)
-	HD.icon(ci, U495.hero(), vb + Vector2(0, U495.v(2, 0)), U495.v(20, 22), Color(0.95, 0.62, 0.3))
+	if not O1072.ON: _draw_emblem(ci, Vector2(56, 46 + sin(ui_t * 2.2) * 2.0))
 	HD.text(ci, font, Vector2(102, 66), "PAUSED", 50, Color(1, 0.88, 0.5), 0, 8)
 	HD.text(ci, font, Vector2(W - 34, 44), "SKYHARBOR", 28, CYAN, 2, 6)
 	HD.text(ci, body, Vector2(W - 34, 68), "EPISODE 1", 15, Color(0.8, 0.88, 1.0), 2, 4)
@@ -953,7 +959,8 @@ func _draw_pause() -> void:
 		HD.panel(ci, r, tl[1], 12, 0.0, 0.95)
 		var bc := Vector2(r.position.x + 38, r.get_center().y)
 		HD.badge(ci, bc, 22, tl[1])
-		HD.icon(ci, tl[0], bc, 14, tl[1], 1.0, ui_t * 0.8 if tl[0] == "sprocket" else 0.0)
+		if O1072.ON and tl[0] == "sprocket": O1072.gear(bc, tl[1])
+		else: HD.icon(ci, tl[0], bc, 14, tl[1], 1.0, ui_t * 0.8 if tl[0] == "sprocket" else 0.0)
 		preload("res://scripts/level/prog288/prog288.gd").draw_tile_text(ci, font, body, r, tl)     # prog288: shrinks to fit four tiles
 	# arsenal
 	HD.icon(ci, "ammo", Vector2(x0 + 10, cr.position.y + 262), 12, CYAN)

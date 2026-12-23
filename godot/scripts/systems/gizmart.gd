@@ -546,7 +546,7 @@ func _tick_ui(dt: float) -> void:
 		c.p += c.v * dt; c.rot += c.spin * dt; c.life -= dt
 	confetti = confetti.filter(func(c): return c.life > 0.0)
 	panel.queue_redraw(); marquee.queue_redraw(); fx.queue_redraw()
-	for r in rows: r.button.queue_redraw()
+	preload("res://scripts/level/o1072/o1072.gd").rows(self)     # o1072: the picked row every frame, the others in turn
 	if fund_header and is_instance_valid(fund_header) and open_t < 1.0: fund_header.queue_redraw()
 	if bench_header and is_instance_valid(bench_header) and open_t < 1.0: bench_header.queue_redraw()
 
