@@ -20,6 +20,8 @@ extends Node
 
 const X59 := preload("res://scripts/systems/fx59.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-debris236")
+## f1080 (`--no-f1080` = off): a bit thrown past the edge of an island falls on; it used to lie in mid-air at the height the bot stood at
+static var F1080: bool = not OS.get_cmdline_user_args().has("--no-f1080")
 const RAY_EVERY := 0.08
 const LIFE := 25.0            # combat.gd frees a pickup at this age
 const FADE := 1.5
@@ -39,7 +41,7 @@ static func ground(b: Node3D, p: Dictionary, gp: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(gp + Vector3(0, 0.35, 0), gp + Vector3(0, -8.0, 0))
 	q.collision_mask = 1
 	var h := b.get_world_3d().direct_space_state.intersect_ray(q)
-	var g: float = (h.position as Vector3).y if h else float(b.get("ground"))
+	var g: float = (h.position as Vector3).y if h else (-INF if F1080 else float(b.get("ground")))
 	if g == -INF: g = gp.y - 50.0
 	p.g236 = g; p.g236t = now; p.g236x = gp.x; p.g236z = gp.z
 	var me := Game.level.get_node_or_null("Debris236") if Game.level else null
