@@ -12,6 +12,7 @@ extends Node
 ##  - TEXTURES the windows, awning stripes and tin sheets env361's kit paints in code were 48x72 / 64x8 / 32x8 pixels:
 ##             soft smears up close. tex_k() has them painted four times finer.
 const Device := preload("res://scripts/device.gd")
+const G993 := preload("res://scripts/level/g993/g993.gd")      # puddles and glass keep the sky
 const LINE: Shader = preload("res://scripts/level/img495/img495_line.gdshader")
 const CABLES := ["Life147Cables", "L47_cables", "MastCables"]
 const SKIP := ["SkyWorld", "Below84", "Panic"]     # far scenery and scripted traffic
@@ -109,12 +110,12 @@ func _process(dt: float) -> void:
 	for c in get_parent().get_children():
 		if not is_instance_valid(c): continue
 		if SKIP.has(String(c.name)): continue
-		if c is GeometryInstance3D: _line(c)
+		if c is GeometryInstance3D: _line(c); G993.take(c)
 		for g in c.find_children("*", "GeometryInstance3D", true, false):
 			if preload("res://scripts/level/load498/load498.gd").due(ts):      # load498: a few ms a frame
 				if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 				ts = Time.get_ticks_usec()
-			if is_instance_valid(g): _line(g)
+			if is_instance_valid(g): _line(g); G993.take(g)
 	var i497 := get_parent().get_node_or_null("Img497")
 	if i497: i497.rails(self)
 	other.clear()
