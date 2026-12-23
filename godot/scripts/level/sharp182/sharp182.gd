@@ -54,6 +54,7 @@ static func crisp(src: StandardMaterial3D) -> ShaderMaterial:
 	if _cache.has(src): return _cache[src]
 	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/level/rust585/rust585.gd").patch(load(SHADER))   # ragged rust (PC)
 	m.set_shader_parameter("tint", src.albedo_color)
+	m.set_shader_parameter("belly", 1.0 if preload("res://scripts/level/g874/g874.gd").ON else 0.0)
 	_cache[src] = m
 	return m
 
