@@ -25,7 +25,7 @@ static func water(owner: Node, L: Node3D) -> Variant:
 	for k in 2:
 		for n in got[k]:
 			if S504.due(t0):
-				if not await S504.F.frame(owner, true): return null
+				if not await preload("res://scripts/level/o870/o870.gd").share(owner): return null
 				t0 = Time.get_ticks_usec()
 			if not is_instance_valid(n) or not n.is_inside_tree(): continue
 			if k == 0:

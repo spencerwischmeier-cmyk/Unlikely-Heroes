@@ -77,7 +77,7 @@ static func _tidy(owner: Node, out: Array, physics: bool, slice: int) -> bool:
 			if is_instance_valid(n) and n.is_inside_tree(): keep.append(n)
 			k += 1
 			if k % 256 == 0 and Time.get_ticks_usec() - t0 > slice:
-				if not await F.frame(owner, physics): return false
+				if not await _next(owner, physics): return false
 				t0 = Time.get_ticks_usec()
 		out[i] = keep
 	return true
@@ -94,13 +94,17 @@ static func _walk(owner: Node, L: Node, classes: Array, out: Array, physics: boo
 			for i in classes.size(): out[i].append_array(b.find_children("*", classes[i], true, false))
 			if Time.get_ticks_usec() - t0 > slice:
 				worst = maxi(worst, Time.get_ticks_usec() - t0)
-				if not await F.frame(owner, physics): return false
+				if not await _next(owner, physics): return false
 				if not is_instance_valid(L): return false
 				frames += 1; t0 = Time.get_ticks_usec()
 				if not is_instance_valid(a): break
 	worst = maxi(worst, Time.get_ticks_usec() - t0)
 	if LOG: print("[spike504] %s searched %s in %d frames, worst %.1f ms" % [_name(owner), classes, frames, worst / 1000.0])
 	return true
+
+## the next share's turn (o870: at most two of them in the frame after a long one)
+static func _next(owner: Node, physics: bool) -> bool:
+	return await preload("res://scripts/level/o870/o870.gd").share(owner) if physics else await F.frame(owner)
 
 static func _match(n: Node, classes: Array, out: Array) -> void:
 	for i in classes.size(): if n.is_class(classes[i]): out[i].append(n)

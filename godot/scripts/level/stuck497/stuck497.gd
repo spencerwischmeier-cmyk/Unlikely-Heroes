@@ -35,6 +35,9 @@ var _kept: Array = []        # [shape, body a, where it was, body b, where it wa
 var _at := 0
 var _host: StaticBody3D
 
+func _next() -> void:
+	if not await preload("res://scripts/level/o870/o870.gd").share(self): return
+
 func _late() -> bool: return Time.get_ticks_usec() - _t0 > SLICE
 
 ## [body, footprint (world xz, convex), bottom, top, bounds, body id, thin (a rail)]
@@ -42,7 +45,7 @@ func _prints(root: Node) -> Array:
 	var out: Array = []; var stack: Array = [root]; var i := 0
 	while not stack.is_empty():
 		i += 1
-		if i % 64 == 0 and _late(): await get_tree().physics_frame; _t0 = Time.get_ticks_usec()
+		if i % 64 == 0 and _late(): await _next(); _t0 = Time.get_ticks_usec()
 		var it = stack.pop_back()
 		if not is_instance_valid(it): continue
 		var n: Node = it
@@ -168,7 +171,7 @@ func _build() -> void:
 	for g in L.gates.values(): _mark(g)
 	var ps: Array = await _prints(Game.main); var grid := {}; var pairs := {}
 	for i in ps.size():
-		if i % 16 == 0 and _late(): await get_tree().physics_frame; _t0 = Time.get_ticks_usec()
+		if i % 16 == 0 and _late(): await _next(); _t0 = Time.get_ticks_usec()
 		var b: Array = ps[i]
 		var bb: Rect2 = (b[4] as Rect2).grow(GAP1 * 0.5)
 		for x in range(floori(bb.position.x / CELL), floori(bb.end.x / CELL) + 1):
@@ -182,7 +185,7 @@ func _build() -> void:
 				grid[k].append(i)
 	var n := 0; var mem := 0
 	for pr in pairs:
-		if _late(): await get_tree().physics_frame; _t0 = Time.get_ticks_usec()
+		if _late(): await _next(); _t0 = Time.get_ticks_usec()
 		var a: Array = ps[pr.x]; var b: Array = ps[pr.y]
 		if not is_instance_valid(a[0]) or not is_instance_valid(b[0]): continue
 		var m0 := OS.get_static_memory_usage()
