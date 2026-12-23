@@ -29,6 +29,7 @@ const S490 := preload("res://scripts/level/small490/small490.gd")
 const C488 := preload("res://scripts/level/crowd488/crowd488.gd")   # crowd488: shoves keep off the props by edge cells
 const CL495 := preload("res://scripts/level/citlook495/citlook495.gd")   # citlook495: outfits, hats, sizes
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: how they walk
+const O776 := preload("res://scripts/level/o776/o776.gd")            # o776: rarer still
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest cost next to nothing
@@ -527,7 +528,7 @@ func _lod(p: Dictionary, d: float, dt: float) -> void:
 		p.adt = 0.0
 	if (off or not near) and p.active:
 		p.adt += dt
-		var ev := C498.EVERY if off else 2
+		var ev := O776.gap(C498.EVERY) if off else 2
 		if Engine.get_process_frames() % ev == p.phase % ev:
 			p.ap.advance(p.adt); p.adt = 0.0
 

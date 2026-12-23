@@ -21,6 +21,7 @@ const Device := preload("res://scripts/device.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")   # life77: the people stand in the "ambient_citizens" group
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: far things
+const O776 := preload("res://scripts/level/o776/o776.gd")
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const SPECIES := {frog = "res://models/citizens/cit_frog.glb", bird = "res://models/citizens/cit_bird.glb",
 	mole = "res://models/citizens/cit_mole.glb", goat = "res://models/citizens/cit_goat.glb"}
@@ -359,7 +360,7 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 			it.adt = 0.0
 		if off or not near:
 			it.adt += dt
-			if frame % (6 if off else 3) == it.ph: ap.advance(it.adt); it.adt = 0.0
+			if frame % (O776.gap(6) if off else 3) == it.ph: ap.advance(it.adt); it.adt = 0.0
 	var scared := _near_bot(it.pos, 14.0)
 	var want_off := 0.0
 	var face := it.yaw as float

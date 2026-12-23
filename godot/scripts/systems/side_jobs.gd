@@ -387,6 +387,7 @@ func _build_npc() -> void:
 		var m: Node3D = (load(path) as PackedScene).instantiate(); npc.add_child(m)
 		npc_ap = m.find_child("AnimationPlayer", true, false)
 		if npc_ap:
+			preload("res://scripts/level/o776/o776.gd").mine(npc_ap, npc)      # o776: rests off screen
 			for a in npc_ap.get_animation_list(): npc_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		# her shop apron, so she reads as someone in particular (jobs500: the one on her own model, not this box)
 		if J500.apron(): _mesh(_boxm(Vector3(0.5, 0.5, 0.05)), mats.yellow, Vector3(0, 0.75, 0.26), npc)

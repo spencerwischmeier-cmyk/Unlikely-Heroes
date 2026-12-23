@@ -169,6 +169,7 @@ func _person(parent: Node3D, sp: String, s := 1.0) -> Dictionary:
 	var m: Node3D = sc.instantiate(); holder.add_child(m)
 	var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false)
 	p.ap = ap
+	preload("res://scripts/level/o776/o776.gd").mine(ap, holder)      # o776: rests off screen
 	if ap:
 		for n in ap.get_animation_list():
 			var an := ap.get_animation(n)
