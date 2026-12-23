@@ -8,6 +8,7 @@ extends RefCounted
 ##   counter the knocked-over stalls' counter was a solid block of wood: now a frame with boards off and a dark inside
 ## Shape and place only: same materials, no colliders, no random draws (nothing else in the level moves).
 const Device := preload("res://scripts/device.gd")
+const G878 := preload("res://scripts/level/g878/g878.gd")      # g878: apart() in every area
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g811") and Device.tier() == "pc" and not Device.lite()
 static var LOG: bool = OS.get_cmdline_user_args().has("--g811-log")
 
@@ -75,28 +76,33 @@ static func _read() -> void:
 		var x: Transform3D = (p[1] as Node3D).global_transform
 		for q: Transform3D in p[2]:
 			var at := x * q.origin
-			if AREA.has_point(at): _still.append([at, WIDE.get(p[0], 0.42)])
-	if LOG: print("[g811] %d dropped things on the terrace" % _still.size())
+			if G878.ON or AREA.has_point(at): _still.append([at, WIDE.get(p[0], 0.42)])
+	if G878.ON: _still.append_array(G878.TAKEN)
+	if LOG: print("[g811] %d dropped things" % _still.size())
 
-static func _gap(p: Vector3, r: float) -> float:
-	var g := INF
+## those of them that matter within 5 m of p
+static func _near(p: Vector3) -> Array:
 	if _still.is_empty(): _read()
-	for t in _still + _there:
+	return (_still + _there).filter(func(t: Array) -> bool: return absf(t[0].x - p.x) < 5.0 and absf(t[0].z - p.z) < 5.0)
+
+static func _gap(p: Vector3, r: float, near: Array) -> float:
+	var g := INF
+	for t in near:
 		if absf(t[0].y - p.y) < 1.2: g = minf(g, Vector2(t[0].x - p.x, t[0].z - p.z).length() - r - t[1])
 	return g
 
 ## where a loose thing found its place at p: p itself, or the nearest free spot when something already stands there.
 ## free.call(place) -> its floor height there, or INF
 static func apart(kind: String, p: Vector3, free: Callable) -> Vector3:
-	if not ON or not AREA.has_point(p): return p
-	var r: float = ROOM.get(kind, 0.25)
-	var best := p
-	if _gap(p, r) < -0.1:
+	if not ON or not (G878.ON or AREA.has_point(p)): return p
+	var r: float = G878.TUFT if G878.ON and kind == "tuft" else ROOM.get(kind, 0.25)
+	var best := p; var near := _near(p)
+	if _gap(p, r, near) < -0.1:
 		var found := false
-		for ring in [0.4, 0.7, 1.0, 1.4, 1.8]:
+		for ring in ([0.4, 0.7, 1.0, 1.4, 1.8, 2.2, 2.6, 3.1, 3.6] if G878.ON else [0.4, 0.7, 1.0, 1.4, 1.8]):
 			for k in 12:
 				var q: Vector3 = p + Vector3(cos(k * TAU / 12.0), 0, sin(k * TAU / 12.0)) * ring
-				if _gap(q, r) < 0.05: continue
+				if _gap(q, r, near) < 0.05: continue
 				var y: float = free.call(q)
 				if y == INF or absf(y - p.y) > 0.05: continue
 				best = Vector3(q.x, y, q.z); found = true; break
