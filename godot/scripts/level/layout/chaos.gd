@@ -166,7 +166,8 @@ func barricade(a: Vector3, b: Vector3, rng: RandomNumberGenerator, gap_u := 0.5,
 func crashed_skycar(pos: Vector3, yaw: float, rng: RandomNumberGenerator, fire_ := true) -> void:
 	var car := model("res://models/panic/skycar.glb", pos + Vector3(0, 0.55, 0), yaw, 1.0, Vector2(rng.randf_range(0.18, 0.35), rng.randf_range(-0.4, 0.4)))
 	if car: _fit(car, 4.2)
-	box_collider(pos + Vector3(0, 0.8, 0), Vector3(2.2, 1.6, 4.0), yaw)
+	# i880: the car is 4.2 m long along its own X (the block lay across it: shots stopped beside the car and went through its nose)
+	box_collider(pos + Vector3(0, 0.8, 0), Vector3(2.2, 1.6, 4.0), yaw if OS.get_cmdline_user_args().has("--no-i880") else yaw + PI / 2)
 	prop("rubble", pos + Vector3(cos(yaw) * 1.8, 0, -sin(yaw) * 1.8), rng.randf() * TAU, 0.8)
 	if fire_:
 		fire(pos + Vector3(0, 1.2, 0), 1.0)
