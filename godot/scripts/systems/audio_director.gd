@@ -606,6 +606,7 @@ func _emitters_pass() -> void:
 	if Game.main:
 		var dg: Node = Game.main.get_node_or_null("Dodger")
 		if dg and dg.get("drone") != null: _attach(dg.drone, "drone_hum", -18.0, 2.0, 16.0)
+		if A979_ON and _dodger_hum == null and dg and dg.get("drone") != null: _dodger_hum = dg.drone.get_node_or_null("SndLoop")
 		var gz: Node = Game.main.get_node_or_null("Gizmart")
 		if gz and "kiosks" in gz:
 			for k in gz.kiosks:
@@ -615,11 +616,19 @@ func _emitters_pass() -> void:
 				_attach(c, "relay_hum", -6.0, 5.0, 40.0, Vector3(0, 1.5, 0))
 
 # ------------------------------------------------------------------ hero
+static var A979_ON := not OS.get_cmdline_user_args().has("--no-a979")
+var _dodger_hum: AudioStreamPlayer3D = null
+var _hum_db := INF      # its level while it is hushed; INF: not hushed
 static var A951_ON := not OS.get_cmdline_user_args().has("--no-a951")
 const SLIDES := ["slide_stone", "slide_metal", "slide_wood", "slide_gravel"]
 func _update_hero() -> void:
 	var pl := Game.player
 	var paused := get_tree().paused or Game.input_locked
+	# a979: the flying Dodger is hidden during a cutscene, right by its cameras: his hover hum goes with him
+	if _dodger_hum != null and is_instance_valid(_dodger_hum):
+		if _dodger_hum.is_visible_in_tree():
+			if _hum_db != INF: _dodger_hum.volume_db = _hum_db; _hum_db = INF
+		elif _hum_db == INF: _hum_db = _dodger_hum.volume_db; _dodger_hum.volume_db = -80.0
 	var grounded: bool = pl.get("grounded") == true
 	var riding: bool = pl.get("riding") == true
 	var jp: float = pl.get("jet_power") if pl.get("jet_power") != null else 0.0

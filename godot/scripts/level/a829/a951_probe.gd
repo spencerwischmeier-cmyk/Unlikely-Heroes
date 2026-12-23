@@ -161,7 +161,8 @@ func _held() -> void:
 		Game.cutscene_started.emit(a.substr(11)); print("[a951] cutscene %s starts, gliding: %s" % [a.substr(11), _loops()])
 		for t in 8:
 			if not await FL.wait(self, 1.0): return
-			print("[a951]   +%d s, locked %s, Vesk frozen %s: %s" % [t + 1, Game.input_locked, not pl.can_process(), _loops()])
+			var hum: AudioStreamPlayer3D = Game.main.get_node_or_null("DodgerDrone/SndLoop")
+			print("[a951]   +%d s, locked %s, Vesk frozen %s: %s | Dodger shown %s, hum %s" % [t + 1, Game.input_locked, not pl.can_process(), _loops(), hum != null and hum.is_visible_in_tree(), "%.0f dB" % hum.volume_db if hum else "none"])
 		print("[a951] done"); get_tree().quit(0); return
 	var col: Node = Game.main.get_node_or_null("Collectibles")
 	pl.global_position = Vector3(0, 1, 30)
