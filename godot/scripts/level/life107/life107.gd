@@ -106,7 +106,15 @@ func _process(dt: float) -> void:
 			if b is Node3D and b.is_inside_tree() and not b.is_in_group("dead") and b.get("dead") != true:
 				bots.append((b as Node3D).global_position)
 	n_mod = 0; _made615 = 0
-	for r in rigs:
+	var o836: bool = O836.ON and P193.ON
+	if o836:
+		if _due.size() > rigs.size() or pp.distance_squared_to(_pp836) > 400.0: _due.clear()      # (he was put somewhere else)
+		_due.resize(rigs.size()); _pp836 = pp
+	for i in rigs.size():
+		if o836 and t < _due[i]:      # o836: too far away to be in reach yet
+			if O836.CHECK and is_instance_valid(rigs[i].n) and rigs[i].n.is_inside_tree(): V836.count("life107 person", Vector2(rigs[i].n.global_position.x - pp.x, rigs[i].n.global_position.z - pp.z).length() > far_r)
+			continue
+		var r: Dictionary = rigs[i]
 		if O620.ON and r.p193s > 0 and P193.ON and not O620.CHECK:      # o620: asked first
 			r.p193s -= 1; continue
 		if not is_instance_valid(r.n):
@@ -119,7 +127,9 @@ func _process(dt: float) -> void:
 		if not n.is_inside_tree() or not n.visible:
 			if O620.ON and P193.ON and n.is_inside_tree() and (r.p == null or r.p.state != "gone"):      # o620: hidden and far: as below
 				var g2 := n.global_position
-				if Vector2(g2.x - pp.x, g2.z - pp.z).length_squared() > (far_r + 12.0) * (far_r + 12.0): r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
+				if Vector2(g2.x - pp.x, g2.z - pp.z).length_squared() > (far_r + 12.0) * (far_r + 12.0):
+					r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
+					if o836: _wait(i, r, g2, pp)
 			continue
 		var rdt: float = preload("res://scripts/level/crowd506/crowd506.gd").after(r.p, dt) if r.p != null else dt     # crowd506: off screen every other frame
 		if rdt < 0.0: continue
@@ -129,7 +139,9 @@ func _process(dt: float) -> void:
 		r.d = d2
 		if d2 > far_r * far_r or absf(gp.y - pp.y) > 25.0:
 			_sleep(r)
-			if P193.ON and d2 > (far_r + 12.0) * (far_r + 12.0): r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
+			if P193.ON and d2 > (far_r + 12.0) * (far_r + 12.0):
+				r.p193s = 4 + (Engine.get_process_frames() + int(n.get_instance_id())) % 4
+				if o836: _wait(i, r, gp, pp)
 			continue
 		_step(r, rdt, pp, bots)
 	# drop records of freed people now and then
@@ -137,8 +149,16 @@ func _process(dt: float) -> void:
 		var alive: Array = []
 		for r in rigs:
 			if is_instance_valid(r.n): alive.append(r)
-		rigs = alive
+		rigs = alive; _due.clear()
 	stats.mods = n_mod
+
+const O836 := preload("res://scripts/level/o836/o836.gd")
+const V836 := preload("res://scripts/level/o836/view836.gd")
+var _due := PackedFloat64Array()      # o836: the time each of rigs is looked at again
+var _pp836 := Vector3.INF
+func _wait(i: int, r: Dictionary, at: Vector3, pp: Vector3) -> void:
+	r.p193s = 0
+	_due[i] = O836.again(t, Vector2(at.x - pp.x, at.z - pp.z).length() - far_r)
 
 func _sleep(r: Dictionary) -> void:
 	var m = r.mod

@@ -569,6 +569,11 @@ class Far extends RefCounted:
 	var based := false
 	var basis := Basis()
 	var u := 0.0
+	var yaw_c := 0.0            # (o836's check)
+	var up_c := Vector3.UP
+const O836 := preload("res://scripts/level/o836/o836.gd")
+const G836 := preload("res://scripts/level/o836/group836.gd")
+var _o836: G836
 var _fars: Array[Far] = []
 
 func _far_step(tt: float, k: float, dt: float) -> void:
@@ -581,40 +586,78 @@ func _far_step(tt: float, k: float, dt: float) -> void:
 			r.yaw = float(fp.get("yaw0", fp.yaw)); r.boxes = C469.lane_boxes(r.pts, _far_boxes, FAR_R + 0.02, 1.5); r.legs.resize(r.cum.size())
 			_fars.append(r)
 	var wy := FPS338.w(0.1, dt); var wu := FPS338.w(0.15, dt)
-	for r in _fars:
-		var node := r.node
-		if not is_instance_valid(node): continue
-		var u := float(r.ln.u)
-		var sd := clampf(u, 0.0, 1.0) * r.length
-		var i := C469.seg(r.cum, sd, r.i); r.i = i
-		var seg := maxf(r.cum[i] - r.cum[i - 1], 0.001)
-		var p := r.pts[i - 1].lerp(r.pts[i], clampf((sd - r.cum[i - 1]) / seg, 0.0, 1.0))
-		p.y += sin(tt * 0.4 + r.bob) * 1.5
-		if r.legs[i] == null: r.legs[i] = C469.lane_boxes(PackedVector3Array([r.pts[i - 1], r.pts[i]]), r.boxes, FAR_R + 0.02, 1.51)
-		var lift := 0.0
-		for bb: AABB in r.legs[i]:
-			if p.y < bb.position.y - FAR_R or p.y > bb.end.y + FAR_R: continue
-			var dx := maxf(maxf(bb.position.x - FAR_R - p.x, p.x - bb.end.x - FAR_R), 0.0)
-			var dz := maxf(maxf(bb.position.z - FAR_R - p.z, p.z - bb.end.z - FAR_R), 0.0)
-			lift = maxf(lift, bb.end.y + 3.0 + FAR_R * 0.5 - p.y - Vector2(dx, dz).length() / 3.0)
-		p.y += lift * k
-		var v := float(r.ln.speed)
-		if i != r.turned or v != r.v:
-			var turn := _far_turn(r.pts, r.cum, i, r.d0, v)
-			r.turned = i; r.v = v; r.yaw_to = float(turn[0]); r.up_to = turn[1]
-		var yaw := lerp_angle(r.yaw, r.yaw_to, wy)
-		var up := r.up.lerp(r.up_to, wu).normalized()
-		if not r.based or yaw != r.yaw or up != r.up: r.based = true; r.basis = _far_basis(up, yaw)
-		r.yaw = yaw; r.up = up
-		var f := smoothstep(0.0, 45.0, sd) * smoothstep(0.0, 45.0, r.length - sd)
-		if f < 0.02:
-			node.position = p
-			if node.visible: node.visible = false
+	if O836.ON: _far_rest(tt, k, dt, wy, wu); return
+	for r in _fars: _far_put(r, tt, k, wy, wu)
+
+## o836: the ones in the picture, and one of the others
+func _far_rest(tt: float, k: float, dt: float, wy: float, wu: float) -> void:
+	if _o836 == null:
+		_o836 = G836.new()
+		for r in _fars:
+			if not is_instance_valid(r.node): continue
+			var e := G836.rest_of(r.node, r)
+			e.r = maxf(e.r / maxf(r.node.global_basis.get_scale().x, 0.01), FAR_R)      # (it may be a speck at its lane's end)
+			_o836.items.append(e); r.yaw_c = r.yaw
+	if O836.CHECK:
+		for e in _o836.items:
+			var r: Far = e.own
+			G836.V.in_picture("far airship", e)
+			var turn := _far_turn(r.pts, r.cum, C469.seg(r.cum, clampf(r.ln.u, 0.0, 1.0) * r.length, r.i), r.d0, float(r.ln.speed))
+			r.yaw_c = lerp_angle(r.yaw_c, float(turn[0]), wy); r.up_c = r.up_c.lerp(turn[1], wu).normalized()
+	_o836.tick(dt)
+	for e in _o836.todo:
+		var r: Far = e.own
+		var gone := _o836.clock - e.last
+		if gone < dt * 1.5: _far_put(r, tt, k, wy, wu)
 		else:
-			if not node.visible: node.position = p; node.visible = true; node.reset_physics_interpolation()
-			node.transform = Transform3D(r.basis.scaled_local(Vector3.ONE * f), p)
-		if u < r.u - 0.5: node.reset_physics_interpolation()
-		r.u = u
+			# a new leg of its path since: the old one's heading until it got there
+			var sd := clampf(float(r.ln.u), 0.0, 1.0) * r.length
+			var i := C469.seg(r.cum, sd, r.i)
+			if i != r.turned and r.turned >= 0:
+				var on := (floorf((sd - r.cum[i - 1]) / maxf(float(r.ln.speed) * r.length / float(r.ln.len) * dt, 1e-6)) + 1.0) * dt
+				if on < gone - dt * 0.5:
+					r.yaw = lerp_angle(r.yaw, r.yaw_to, FPS338.w(0.1, gone - on)); r.up = r.up.lerp(r.up_to, FPS338.w(0.15, gone - on)).normalized()
+					r.based = false; gone = on
+			_far_put(r, tt, k, FPS338.w(0.1, gone), FPS338.w(0.15, gone))
+		_o836.put(e)
+		if O836.CHECK and not e.asleep:
+			var by := maxf(absf(angle_difference(r.yaw, r.yaw_c)), r.up.distance_to(r.up_c))
+			G836.V.count("far airship", by < 0.01, by)
+
+func _far_put(r: Far, tt: float, k: float, wy: float, wu: float) -> void:
+	var node := r.node
+	if not is_instance_valid(node): return
+	var u := float(r.ln.u)
+	var sd := clampf(u, 0.0, 1.0) * r.length
+	var i := C469.seg(r.cum, sd, r.i); r.i = i
+	var seg := maxf(r.cum[i] - r.cum[i - 1], 0.001)
+	var p := r.pts[i - 1].lerp(r.pts[i], clampf((sd - r.cum[i - 1]) / seg, 0.0, 1.0))
+	p.y += sin(tt * 0.4 + r.bob) * 1.5
+	if r.legs[i] == null: r.legs[i] = C469.lane_boxes(PackedVector3Array([r.pts[i - 1], r.pts[i]]), r.boxes, FAR_R + 0.02, 1.51)
+	var lift := 0.0
+	for bb: AABB in r.legs[i]:
+		if p.y < bb.position.y - FAR_R or p.y > bb.end.y + FAR_R: continue
+		var dx := maxf(maxf(bb.position.x - FAR_R - p.x, p.x - bb.end.x - FAR_R), 0.0)
+		var dz := maxf(maxf(bb.position.z - FAR_R - p.z, p.z - bb.end.z - FAR_R), 0.0)
+		lift = maxf(lift, bb.end.y + 3.0 + FAR_R * 0.5 - p.y - Vector2(dx, dz).length() / 3.0)
+	p.y += lift * k
+	var v := float(r.ln.speed)
+	if i != r.turned or v != r.v:
+		var turn := _far_turn(r.pts, r.cum, i, r.d0, v)
+		r.turned = i; r.v = v; r.yaw_to = float(turn[0]); r.up_to = turn[1]
+	var yaw := lerp_angle(r.yaw, r.yaw_to, wy)
+	var up := r.up.lerp(r.up_to, wu).normalized()
+	if not r.based or yaw != r.yaw or up != r.up: r.based = true; r.basis = _far_basis(up, yaw)
+	r.yaw = yaw; r.up = up
+	var f := smoothstep(0.0, 45.0, sd) * smoothstep(0.0, 45.0, r.length - sd)
+	if f < 0.02:
+		node.position = p
+		if node.visible: node.visible = false
+	else:
+		if not node.visible: node.position = p; node.visible = true; node.reset_physics_interpolation()
+		node.transform = Transform3D(r.basis.scaled_local(Vector3.ONE * f), p)
+	if u < r.u - 0.5: node.reset_physics_interpolation()
+	r.u = u
 
 func _far_old(tt: float, k: float, dt: float) -> void:
 	var lanes := _far_lanes
