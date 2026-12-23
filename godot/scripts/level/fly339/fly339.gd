@@ -29,6 +29,7 @@ const SKIP_NAMES := ["grass", "lawn", "leaf", "decal", "puddle", "shadow", "glas
 	"streak", "crack", "logo", "stain", "spark", "smoke", "cloud", "sky", "water", "light_cone", "halo"]
 const SKIP_SHADERS := ["lawn", "grass", "leaf", "ground", "garden_surface", "deck_fill", "water", "cloud", "sky"]
 
+const F968 := preload("res://scripts/level/f968/f968.gd")
 static var me: Node = null
 var cols := {}               # Vector2i(x, z) -> int: bit (y index + YOFF) set where a cell is taken
 const YOFF := 16             # y index 0 is -12 m; 64 bits cover -12 m .. +36 m
@@ -52,7 +53,7 @@ static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-fly339") and (not preload("res://scripts/device.gd").lite() or OS.get_cmdline_user_args().has("--fix354-pc"))   # (--fix354-pc: fix354's stills under xvfb)
 
 func _ready() -> void:
-	me = self
+	me = self; F968.clear()
 	if OS.get_cmdline_user_args().has("--fly339-log"):
 		get_tree().root.tree_exiting.connect(func(): print("[fly339] fix: %s" % str(stats)))
 
@@ -129,6 +130,7 @@ func _read(n) -> void:
 	var xfs: Array = []
 	if g is MeshInstance3D:
 		mesh = (g as MeshInstance3D).mesh; xfs = [g.global_transform]
+		F968.flag(g)
 	elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
 		var mm := (g as MultiMeshInstance3D).multimesh
 		mesh = mm.mesh
@@ -275,6 +277,7 @@ func _prep496(it: Array) -> void:
 	if P496.CHECK: _old496(mesh, xf, ab)
 	var gab := xf * ab
 	var lo := _lo(gab)
+	F968.piece(xf, ab, gab, lo - FLOOR_UP)     # f968: Dodger's list of small things
 	stats.pieces += 1
 	if ab.size.x <= VOX * 2.0 and ab.size.y <= VOX * 3.0 and ab.size.z <= VOX * 2.0:
 		_next.append([gab, lo]); _next_tris += 20; return
@@ -457,11 +460,14 @@ func _skip(g: GeometryInstance3D, mesh: Mesh) -> bool:
 	for k in SKIP_NAMES: if nm.contains(k): return true
 	var mats: Array = [g.material_override]
 	for i in mesh.get_surface_count(): mats.append(mesh.surface_get_material(i))
+	var solid := false       # f968: one see-through surface (a window, a lamp's glow) used to leave out the whole house
+	for m in mats: if m != null and not (m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED): solid = F968.ON
+	if g.material_override != null: solid = false
 	for m in mats:
 		if m is ShaderMaterial and (m as ShaderMaterial).shader:
 			var f := String((m as ShaderMaterial).shader.resource_path).get_file()
 			for k in SKIP_SHADERS: if f.contains(k): return true
-		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: return true
+		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not solid: return true
 	return false
 
 static func _key(p: Vector3) -> Vector3i:

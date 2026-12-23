@@ -91,7 +91,7 @@ static func windsock(B, host: Node3D, p: Vector3, h := 3.2) -> Node3D:
 		_sock_mat = StandardMaterial3D.new(); _sock_mat.albedo_texture = ImageTexture.create_from_image(img)
 		_sock_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		_sock_mat.roughness = 0.9; _sock_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pivot := Node3D.new(); pivot.name = "E422_sock"; host.add_child(pivot)
+	var pivot := Node3D.new(); pivot.name = "E422_sock"; host.add_child(pivot, preload("res://scripts/level/f968/f968.gd").ON)     # f968: a readable name (E451_flag2 ...), or the wind finds only the first one of an area
 	pivot.global_position = p + Vector3(0, h - 0.15, 0)
 	var mi := MeshInstance3D.new(); mi.mesh = _sock_mesh; mi.material_override = _sock_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Kit.Img.wanted("shadows") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
