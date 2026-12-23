@@ -12,6 +12,7 @@ extends RefCounted
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const G609 := preload("res://scripts/level/guard609/guard609.gd")     # guard609: the guard booth up close (PC)
 const G635 := preload("res://scripts/level/g635/g635.gd")      # crane and gantry steel up close (PC)
+const G872 := preload("res://scripts/level/g872/g872.gd")      # barrier arm, chain posts (PC)
 const P551 := preload("res://scripts/level/pen551/pen551.gd")
 const Life := preload("res://scripts/level/yard/yard_life.gd")
 const POSTER := "res://textures/yard/poster_grudd.png"
@@ -121,7 +122,7 @@ static func _gate_island(L, life) -> void:
 	var boom := K.node(L, Vector3(16.6, 1.0, -63.2))
 	K.bx(boom, Vector3(0, -0.5, 0), Vector3(0.5, 1.0, 0.5), "yellow")
 	var arm := K.bx(boom, Vector3(0, 2.4, 0), Vector3(0.18, 4.6, 0.18), "hazard")
-	arm.rotation.z = 0.15
+	arm.rotation.z = 0.15; G872.barrier(boom, arm)
 	K.bx(L, Vector3(15.6, 3.4, -67.85), Vector3(1.6, 0.6, 0.1), "dark").add_child(_text("CHECKPOINT", 0.006, Color(1, 0.8, 0.3)))
 	# cargo stacks and clutter (keeps the middle clear for the rail landing and the fight)
 	K.container(L, Vector3(12.2, 0, -59.6), true, Color(0.85, 0.36, 0.2))
@@ -161,7 +162,7 @@ static func _conveyor(L, life) -> void:
 	# the overhead chain conveyor: crates on hooks travelling from the yard into the Row
 	K.girder(L, Vector3(-16, 6.4, -67.2), Vector3(-34, 6.4, -67.2), 0.7, "steel")
 	for x in [-17.0, -33.0]:
-		K.bx(L, Vector3(x, 3.2, -67.4), Vector3(0.35, 6.4, 0.35), "yellow", true)
+		G872.post(L, K.bx(L, Vector3(x, 3.2, -67.4), Vector3(0.35, 6.4, 0.35), "yellow", true), Vector3(0.35, 6.4, 0.35))
 	life.add_chain(Vector3(-16, 6.2, -67.2), Vector3(-34, 6.2, -67.2), 5)
 	life.add_loop("yard_conveyor", c + Vector3(0, 0.5, 0), -4.0)
 	var arrow := _text("<<<  CONTAINER ROW  <<<", 0.012, Color(1, 0.85, 0.3))

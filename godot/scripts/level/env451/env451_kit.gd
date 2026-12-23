@@ -5,6 +5,7 @@ extends RefCounted
 ## come from env422's kit (E422_sock pivots, swung the same way). No colliders, no lights, no instance uniforms.
 const Kit := preload("res://scripts/level/env361/env361_kit.gd")
 const K := preload("res://scripts/level/yard/look52_kit.gd")
+const G872 := preload("res://scripts/level/g872/g872.gd")      # pennants with clean edges (PC)
 
 static var _flag_mesh: QuadMesh
 static var _flag_mats := {}
@@ -38,7 +39,7 @@ static func pennant(B, host: Node3D, p: Vector3, h: float, col: Color) -> Node3D
 		_flag_mesh = QuadMesh.new(); _flag_mesh.size = Vector2(1.5, 0.6); _flag_mesh.subdivide_width = 3
 	var pivot := Node3D.new(); pivot.name = "E451_flag"; host.add_child(pivot)
 	pivot.global_position = p + Vector3(0, h - 0.32, 0)
-	var mi := MeshInstance3D.new(); mi.mesh = _flag_mesh; mi.material_override = _flag_mat(col)
+	var mi := MeshInstance3D.new(); mi.mesh = G872.pennant(col) if G872.ON else _flag_mesh; mi.material_override = G872.cloth() if G872.ON else _flag_mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Kit.Img.wanted("shadows") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 110.0
 	mi.position = Vector3(0.77, 0, 0)     # the hoist edge at the pole, flying out along the pivot's +x
 	pivot.add_child(mi)
