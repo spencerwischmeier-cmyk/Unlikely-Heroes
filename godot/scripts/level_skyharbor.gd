@@ -431,6 +431,7 @@ func _build() -> void:
 	preload("res://scripts/level/smooth500/smooth500.gd").warm(self)   # smooth500: rounded props lose their chipped shading before anything copies them
 	preload("res://scripts/level/crease746/crease746.gd").warm()   # crease746: the same for seven models with flat sides
 	preload("res://scripts/level/flush515/flush515.gd").warm()   # flush515: no two paints fighting for the same face inside a model
+	preload("res://scripts/level/o893/o893.gd").warm()      # o893: far versions for the dock robots and trusses
 	Spread.reset()
 	Spread.begin(self, "junk"); _build_junkyard(); Spread.end(self); Game.mem_mark("level junkyard")
 	Spread.begin(self, "plaza"); _build_plaza(); Spread.end(self); Game.mem_mark("level plaza")
