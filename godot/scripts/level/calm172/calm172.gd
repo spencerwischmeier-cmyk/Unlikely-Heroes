@@ -25,6 +25,7 @@ const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: positions si
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")
 const L827 := preload("res://scripts/level/l827/l827.gd")
 const L763 := preload("res://scripts/level/l763/l763.gd")
+const O1023 := preload("res://scripts/level/o1023/o1023.gd")
 const MIN_GAP := 1.15
 const HERO_GAP := 0.95
 const SPACING_R := 30.0      # people within this of Vesk are checked
@@ -63,7 +64,8 @@ func _physics_process(_dt: float) -> void:
 	if _f < 3000 and not _ready_to_thin(): return
 	_done = true
 	set_physics_process(false)
-	_thin()
+	if O1023.ON: O1023.thin(self)     # o1023: a little a tick
+	else: _thin()
 
 ## the scatter and the reactive-prop passes (they place a few clusters per physics frame) have finished
 func _ready_to_thin() -> bool:
@@ -141,13 +143,16 @@ func _thin() -> void:
 	var lug_cap := int(floor(lug_total * KEEP_STORY))
 	var want := int(ceil(loose.size() * 0.5))
 	var removed := 0; var lug_removed := 0
+	var out: Array = wrecks.duplicate() if O1023.LOG else []
 	for a in loose:
 		if removed >= want: break
 		if a.kind in LUGGAGE:
 			if lug_removed >= lug_cap: continue
 			lug_removed += 1
 		_gone(a); removed += 1
+		if O1023.LOG: out.append(a)
 	if _log: print("[calm172] litter near the route: ", loose.size(), " loose pieces, removed ", removed, " (luggage ", lug_removed, "/", lug_total, "), stalls removed ", wrecks.size())
+	if O1023.LOG: print("[o1023] litter in one tick: ", O1023.places(out))
 
 ## remove one piece (a chaos instance or a reactive prop)
 func _gone(a: Dictionary) -> void:

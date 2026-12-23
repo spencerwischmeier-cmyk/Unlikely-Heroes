@@ -59,6 +59,7 @@ const CraneSpec := preload("res://scripts/chars/crane_spec.gd")
 const Relay := preload("res://scripts/relay.gd")
 const Switch := preload("res://scripts/level/switch_target.gd")
 const F411 := preload("res://scripts/level/fightbeat411/fightbeat411.gd")   # fightbeat411: fight start/end beats
+const O1023 := preload("res://scripts/level/o1023/o1023.gd")   # o1023: a wave's bots one a tick (`--no-o1023`)
 const G38Curve := preload("res://scripts/level/difficulty_curve.gd")   # gentle38: per-level difficulty curve (`--no-gentle38`)
 
 var zones: Array = []
@@ -66,6 +67,7 @@ var index := -1          # zone currently being fought / headed to
 var active := false      # a fight is running in zones[index]
 var wave := 0
 var alive: Array = []
+var due: Array[Callable] = []     # o1023: the rest of a wave, one bot a tick
 var wave_delay := 0.0
 var wave_age := 0.0
 var wave_size := 0
@@ -116,6 +118,7 @@ func start() -> void:
 	G38Curve.apply_zones(zones)     # gentle38: the level's curve table trims waves / sets first-wave delays
 	if OS.get_cmdline_user_args().has("--g38-dump"): G38Curve.dump(zones)
 	debug_auto = OS.get_cmdline_user_args().has("--story-auto")
+	if O1023.ON: O1023.warm(self)
 	# --story-from=<zone id>: debug start, every zone before it counts as done (use with --at=<spot>)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--story-from="):
@@ -191,6 +194,7 @@ func _physics_process(dt: float) -> void:
 		return
 	# fight in progress
 	alive = alive.filter(func(b): return is_instance_valid(b) and not b.dead)
+	if not due.is_empty(): (due.pop_front() as Callable).call()
 	var kind: String = z.get("kind", "")
 	if kind == "activate" and not guards_due.is_empty():
 		if cue_wait > 0.0: cue_wait -= dt
@@ -205,6 +209,7 @@ func _physics_process(dt: float) -> void:
 	# the next wave rolls in while the last straggler of a big wave is still up, so a fight flows
 	# instead of stopping dead between waves (never for the final clear, which needs everyone down)
 	var hold := wave == int(z.get("breather_wave", -1)) and wave > 0 and not no_pacing
+	if not due.is_empty(): return      # the wave is still arriving
 	var straggler := alive.size() == 1 and wave < waves.size() and wave_age > 4.0 and wave_size >= 3 and not no_overlap and not hold
 	if cue_wait > 0.0 and wave == 0:
 		cue_wait -= dt
@@ -237,7 +242,7 @@ func _check_skip(p: Vector3) -> void:
 		for k in range(index, j):
 			_apply_effects(zones[k]); Game.complete(zones[k].id)
 		for b in alive: if is_instance_valid(b) and not b.dead: b.die(true)
-		alive.clear()
+		alive.clear(); due.clear()
 		index = j - 1
 		_advance()
 		return
@@ -245,7 +250,7 @@ func _check_skip(p: Vector3) -> void:
 func _begin(z: Dictionary) -> void:
 	_debug_say(z)
 	active = true; wave_delay = float(z.get("first_wave_delay", 0.6)); wave_age = 0.0; wave_size = 0
-	cue_wait = -1.0; breathed = false; guards_due.clear(); F411.reset()
+	cue_wait = -1.0; breathed = false; guards_due.clear(); due.clear(); F411.reset()
 	Game.zone_entered.emit(z.id)
 	var cut_lines: bool = z.get("kind", "") == "boss" and _cuts_on()
 	if not cut_lines:
@@ -384,10 +389,17 @@ func _spawn_in(r: Rect2, y: float, w: Dictionary) -> void:
 	var at := _drop_marks(r, w)
 	for kind in ["roller", "plated", "hornet", "welder", "crew", "chief", "patch", "hoarder"]:
 		for i in int(w.get(kind, 0)):
-			var spot := _mark_spot(r, y, at[n]) if n < at.size() else Vector3.INF
-			if spot == Vector3.INF: spot = _spawn_spot(r, y, base + TAU * float(n) / 5.0)
-			spot = preload("res://scripts/level/arrive384/arrive384.gd").spot(spot, r)   # arrive384: a wave bot never lands right beside Vesk
-			alive.append(Game.main.spawn_bot(kind, spot, r)); n += 1
+			var one := _spawn_one.bind(kind, r, y, at[n] if n < at.size() else Vector2.INF, base + TAU * float(n) / 5.0)
+			if n == 0 or not O1023.ON: one.call()
+			else: due.append(one)
+			n += 1
+
+## One bot of a wave, on its drop mark `o` (INF: it has none) or else round the ring at angle `a`.
+func _spawn_one(kind: String, r: Rect2, y: float, o: Vector2, a: float) -> void:
+	var spot := _mark_spot(r, y, o) if o != Vector2.INF else Vector3.INF
+	if spot == Vector3.INF: spot = _spawn_spot(r, y, a)
+	spot = preload("res://scripts/level/arrive384/arrive384.gd").spot(spot, r)   # arrive384: a wave bot never lands right beside Vesk
+	alive.append(Game.main.spawn_bot(kind, spot, r))
 
 ## A wave's `at` drop marks (offsets from the zone's centre, in spawn order; x mirrored with `at_mirror` when Vesk
 ## stands nearer the marks than their mirror image, so they stay at the far end from him). [] without `at`.
@@ -495,6 +507,7 @@ func _boss_down(z: Dictionary, p: Vector3) -> void:
 	Game.boss_defeated.emit("CRANE BOT")
 	Game.combat.drop_nuts(p, 30); Game.combat.drop_cell(p)
 	for b in alive: if is_instance_valid(b) and not b.dead: b.die(true)
+	due.clear()
 	Snd.music("skyharbor", 2.0); Snd.play("victory_sting", 0, 0.0, 0.0)
 	Game.hud.show_banner("CRANE BOT SCRAPPED", "", Color(1, 0.85, 0.3))
 	active = false; finished = true

@@ -15,6 +15,7 @@ const G901 := preload("res://scripts/level/g901/g901.gd")
 const O610 := preload("res://scripts/level/o610/o610.gd")
 const D498 := preload("res://scripts/level/draw498/draw498.gd")
 const L572 := preload("res://scripts/level/lod572/lod572.gd")   # far versions
+const O1023 := preload("res://scripts/level/o1023/o1023.gd")
 const O612 := preload("res://scripts/level/o612/o612.gd")
 const Device := preload("res://scripts/device.gd")
 static var _on := -1
@@ -83,6 +84,7 @@ static func put(mm: MultiMesh, i: int, xf: Transform3D) -> void:
 	if t != null: (t as MultiMesh).set_instance_transform(i, xf)
 
 func _exit_tree() -> void:
+	O1023.codes_done()
 	if _tid >= 0: WorkerThreadPool.wait_for_group_task_completion(_tid); _tid = -1
 	for r in _rows: _twin.erase((r[1] as MultiMesh).get_instance_id())
 
@@ -97,6 +99,7 @@ func _physics_process(dt: float) -> void:     # (instances are written in physic
 			_state = 1
 		4:                           # o738: a mesh or two a tick
 			if not _need.is_empty(): _ahead(); return
+			if O1023.ON and not O1023.codes_ready(_adds): return      # o1023: the shaders read before the plan, a little a tick
 			_plan()
 			_state = 1
 		1:
@@ -182,7 +185,7 @@ func _plan() -> void:
 			how.append(c)
 		if m.get_surface_count() - own - seen.size() < 2: _made[m] = null; continue
 		todo.append([m, _kept[m], how, [], by[m], O612.old_of(m)])
-	_kept.clear(); O612.forget()
+	_kept.clear(); O612.forget(); O1023.codes_done()
 	_todo = todo
 	_jobs.append_array(todo)
 	if not todo.is_empty(): _tid = WorkerThreadPool.add_group_task(_join, todo.size(), -1, false, "draw506")
@@ -197,7 +200,7 @@ static func _cull(m: Material) -> int:
 			or s.grow or s.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or s.no_depth_test: return -1
 		return s.cull_mode
 	if m is ShaderMaterial and m.shader != null:
-		var c := D498.plain_code(m.shader.code)
+		var c := O1023.code(m.shader.code) if O1023.ON else D498.plain_code(m.shader.code)
 		return c if c < D498.DITHERS else -1
 	return -1
 
