@@ -83,7 +83,9 @@ var log_on := OS.get_cmdline_user_args().has("--birds377-debug")
 static func shot_at(pos: Vector3) -> void:
 	if inst != null and is_instance_valid(inst): _hits.append(pos)
 
+var _gone := false      # the level is going (is_inside_tree() still says yes while it leaves)
 func _ready() -> void:
+	tree_exiting.connect(func() -> void: _gone = true)
 	_lite = Device.lite()
 	if not ON or _lite: set_process(false); return
 	inst = self
@@ -247,7 +249,7 @@ func _look_up() -> void:
 		var had = _names.get(nm)
 		if had != null and is_instance_valid(had) and had.is_inside_tree(): continue
 		_names[nm] = await O868.node(self, get_parent(), nm)
-		if not is_inside_tree(): return
+		if _gone or not is_inside_tree(): return
 	await _adopt()
 	_looking = false
 
