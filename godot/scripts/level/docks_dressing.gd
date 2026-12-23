@@ -46,6 +46,7 @@ static func place(parent: Node3D, name: String, pos: Vector3, rot_y := 0.0, heig
 	if name == "island": preload("res://scripts/level/islet543/islet543.gd").dress(n)      # layered rock (PC)
 	preload("res://scripts/level/spool610/spool610.gd").dress(n, name)      # round spools and bollards (PC)
 	n.position = -Vector3(ab.get_center().x, ab.position.y, ab.get_center().z) * s
+	preload("res://scripts/level/g810/g810.gd").stands(holder, name, Vector3.ZERO, ab.size * s)
 	if collide:
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 		sh.size = Vector3(ab.size.x * s * shrink, ab.size.y * s, ab.size.z * s * shrink)
@@ -82,6 +83,7 @@ static func skin_box(box_mi: MeshInstance3D, name: String, tint: Color) -> void:
 	holder.add_child(n)
 	n.scale = Vector3(target.x / ab.size.x, target.y / ab.size.y, target.z / ab.size.z)
 	n.position = -ab.get_center() * n.scale
+	preload("res://scripts/level/g810/g810.gd").stands(box_mi, name, Vector3(0, -size.y / 2.0, 0), size)      # grime at its feet (PC)
 	box_mi.mesh = null   # the collider (a child StaticBody3D) stays
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.get_surface_override_material_count():

@@ -130,6 +130,8 @@ static func _tex(kind: String) -> Texture2D:
 static func _decal(kind: String) -> Material:
 	var k := "decal_" + kind
 	if _mats.has(k): return _mats[k]
+	var g810 := preload("res://scripts/level/g810/g810.gd").mark(kind)      # paving patches and grates (PC)
+	if g810: _mats[k] = g810; return g810
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _tex(kind)
 	m.vertex_color_use_as_albedo = true
@@ -306,6 +308,7 @@ static func build(L: Node3D) -> void:
 		print("[look272] buried wall spots skipped %d, pieces left out %d" % [L272.stats.buried, L272.stats.dropped])
 	var batches := _flush(_root)
 	L272.dump(_root); L272.still(_root)
+	preload("res://scripts/level/g810/g810.gd").feet(L, areas.filter(func(e): return e[0] == "docks").map(func(e): return e[1]), _space)      # grime at the containers' feet (PC)
 	if OS.get_cmdline_user_args().has("--look64-stats"):
 		print("[look64] floors/walls/edges/rails ", counts, " | ", n, " pieces in ", batches, " batches, ",
 			_root.find_children("*", "StaticBody3D", true, false).size(), " bodies, air582 ", Air582.stats, ", ", Time.get_ticks_msec() - t0, " ms")
@@ -399,13 +402,15 @@ static func _dress(sc: Dictionary) -> void:
 			var w := _rng.randf_range(2.0, 3.6)
 			var tone := _rng.randf()
 			var c2 := Color(0.95, 0.9, 0.8, 0.30) if tone < 0.4 else (Color(0.3, 0.28, 0.27, 0.22) if tone < 0.75 else Color(0.7, 0.45, 0.32, 0.2))
-			_add(_flat(), _decal("slab"), _tf(p + Vector3(0, 0.036, 0), Vector3(w, 1, w * _rng.randf_range(0.6, 1.0)), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), c2)
+			var relaid: bool = not plaza and preload("res://scripts/level/g810/g810.gd").on()
+			if relaid: c2 = preload("res://scripts/level/g810/g810.gd").stone(tone)
+			_add(_flat(), _decal("slab810" if relaid else "slab"), _tf(p + Vector3(0, 0.036, 0), Vector3(w, 1, w * _rng.randf_range(0.6, 1.0)), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), c2)
 			caps.slab -= 1; _note("slab", p)
 		elif roll < 0.86 and caps.crack > 0 and not _near("crack", p, 3.0):
 			_add(_flat(), _decal("crack"), _tf(p + Vector3(0, 0.04, 0), Vector3(2.4, 1, 2.4), Vector3(0, yaw, 0)), Color(0.1, 0.09, 0.09, 0.4))
 			caps.crack -= 1; _note("crack", p)
 		elif roll < 0.92 and caps.grate > 0 and not _near("grate", p, 6.0):
-			_add(_flat(), _decal("grate"), _tf(p + Vector3(0, 0.05, 0), Vector3(0.8, 1, 0.55), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), Color(0.05, 0.05, 0.06, 1.0))
+			_add(_flat(), _decal("grate"), _tf(p + Vector3(0, 0.05, 0), Vector3(0.8, 1, 0.55), Vector3(0, floorf(yaw / (PI / 2)) * PI / 2, 0)), Color.WHITE if preload("res://scripts/level/g810/g810.gd").on() else Color(0.05, 0.05, 0.06, 1.0))
 			_add(_flat(), _decal("blot"), _tf(p + Vector3(0, 0.044, 0), Vector3(1.6, 1, 1.2), Vector3(0, yaw, 0)), Color(0.12, 0.14, 0.16, 0.5))
 			caps.grate -= 1; _note("grate", p)
 		elif caps.salt > 0 and roll >= 0.92 and not _near("saltf", p, 5.0):
