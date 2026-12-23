@@ -27,6 +27,7 @@ static func lens_on() -> bool: return on() and not a("--no-crowd123-lens")
 static func posture_on() -> bool: return on() and not a("--no-crowd123-posture")
 static func fight_on() -> bool: return on() and not a("--no-crowd123-fight")
 
+const O868 := preload("res://scripts/level/o868/o868.gd")
 const LENS_R := 0.6            # m from the lens to a body surface
 const BODY_R := 0.5            # m, the body radius (times scale)
 const LINE_R := 0.55           # m, a body this close to the lens-to-Vesk line hides
@@ -137,7 +138,9 @@ func _scan(pl: Node3D) -> void:
 		var g := (n as Node3D).global_position
 		var dx := g.x - _lens.x; var dz := g.z - _lens.z
 		if dx * dx + dz * dz < r2 and absf(g.y - _lens.y) < 7.0: cand.append(n)
+	var t0 := Time.get_ticks_usec()
 	if posture_on(): _scan_mods(pl)
+	if O868.LOG: O868.lap("people", t0)
 
 # ------------------------------------------------------------------ lens
 ## does this person's body touch the lens (or stand in the line to Vesk)?
@@ -208,6 +211,7 @@ func _scan_mods(pl: Node3D) -> void:
 	# switch everyone off, then the nearest `mod_max` on (a modifier is created once and kept)
 	for e in mods: e.want = false
 	var k := 0
+	var made := 0; var t0 := Time.get_ticks_usec()
 	for it in near:
 		if k >= mod_max: break
 		var n: Node3D = it[1]
@@ -218,6 +222,8 @@ func _scan_mods(pl: Node3D) -> void:
 			n.set_meta("c123", e)
 		e.ap = it[2]; e.p = it[3]
 		if e.m == null and not e.fail:
+			if O868.ON and made > 0 and Time.get_ticks_usec() - t0 > O868.PEOPLE_US: k += 1; continue     # o868: nearest first, the rest a tenth of a second later
+			made += 1
 			var sks := n.find_children("*", "Skeleton3D", true, false)
 			if sks.is_empty(): e.fail = true
 			else:
