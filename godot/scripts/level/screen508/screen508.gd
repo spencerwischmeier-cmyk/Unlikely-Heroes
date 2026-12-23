@@ -24,7 +24,7 @@ func _process(dt: float) -> void:
 	t += dt
 	if t < AT: return
 	set_process(false)
-	var g: Node = L.find_child("RoofGardens", true, false)
+	var g: Node = preload("res://scripts/level/o1051/o1051.gd").named(L, "RoofGardens")      # o1051
 	if g:
 		for m in g.find_children("*", "MeshInstance3D", true, false): _twin(m)
 	var a: Node = L.get_node_or_null("Air496")

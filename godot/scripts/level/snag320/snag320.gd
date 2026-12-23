@@ -94,44 +94,84 @@ static func _boxes(root: Node) -> Array:
 	var stack: Array = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
-		for c in n.get_children(): stack.append(c)
-		if not (n is StaticBody3D) or n is AnimatableBody3D or ((n as StaticBody3D).collision_layer & 1) == 0: continue
-		var cs: CollisionShape3D = null
-		var k := 0
-		for c in n.get_children():
-			if c is CollisionShape3D: cs = c; k += 1
-		if k != 1 or not (cs.shape is BoxShape3D) or cs.disabled: continue
-		# things that break or move (crates, reactive props with a script) are left out; a fight hazard (cover) is in,
-		# and its filler goes with it (see fill)
-		if n.get_script() != null or n.is_in_group("targets") or n.is_in_group("crate"): continue
-		if ((n as StaticBody3D).collision_layer & 4) != 0 and not n.has_meta("owner"): continue
-		var sz: Vector3 = (cs.shape as BoxShape3D).size * cs.global_transform.basis.get_scale()
-		if sz.x > 4.0 or sz.z > 4.0 or sz.y < 0.4 or sz.y > 3.6: continue
-		var xf := cs.global_transform.orthonormalized()
-		if absf(xf.basis.y.y) < 0.99: continue          # tilted: not a block standing on the floor
-		out.append([n, xf, sz])
+		stack.append_array(n.get_children())
+		_box(n, out)
+	return out
+
+static func _box(n: Node, out: Array) -> void:
+	if not (n is StaticBody3D) or n is AnimatableBody3D or ((n as StaticBody3D).collision_layer & 1) == 0: return
+	var cs: CollisionShape3D = null
+	var k := 0
+	for c in n.get_children():
+		if c is CollisionShape3D: cs = c; k += 1
+	if k != 1 or not (cs.shape is BoxShape3D) or cs.disabled: return
+	# things that break or move (crates, reactive props with a script) are left out; a fight hazard (cover) is in,
+	# and its filler goes with it (see fill)
+	if n.get_script() != null or n.is_in_group("targets") or n.is_in_group("crate"): return
+	if ((n as StaticBody3D).collision_layer & 4) != 0 and not n.has_meta("owner"): return
+	var sz: Vector3 = (cs.shape as BoxShape3D).size * cs.global_transform.basis.get_scale()
+	if sz.x > 4.0 or sz.z > 4.0 or sz.y < 0.4 or sz.y > 3.6: return
+	var xf := cs.global_transform.orthonormalized()
+	if absf(xf.basis.y.y) < 0.99: return          # tilted: not a block standing on the floor
+	out.append([n, xf, sz])
+
+## o1051: slots() for `owner`, a share of the work a frame. What is added to the level meanwhile is left out, as if all of it were
+## done in the first tick. null: `owner` or the level went meanwhile.
+const O1051 := preload("res://scripts/level/o1051/o1051.gd")
+static func slots_shared(root: Node, owner: Node) -> Variant:
+	var old: Array = slots(root) if O1051.CHECK else []
+	var late := {}
+	var note := func(n: Node) -> void: late[n.get_instance_id()] = true
+	var tree := owner.get_tree(); tree.node_added.connect(note)
+	var job := O1051.new(); var bx: Array = []; var stack: Array = [root]; var here := true
+	while here and not stack.is_empty():
+		var n: Variant = stack.pop_back()
+		if is_instance_valid(n) and not late.has((n as Node).get_instance_id()):
+			stack.append_array((n as Node).get_children())
+			_box(n, bx)
+		here = await job.on(owner)
+	tree.node_added.disconnect(note)
+	if not here: return null
+	var grid := _grid(bx); var out: Array = []
+	for i in bx.size():
+		_pairs(bx, grid, i, out)
+		if not await job.on(owner): return null
+	out = out.filter(func(e): return is_instance_valid(e[0]) and is_instance_valid(e[1]))
+	if O1051.CHECK:
+		var same := old.size() == out.size(); var turned := 0      # turned: the yard's robot arm moves, so its filler is a little different each time
+		for i in mini(old.size(), out.size()):
+			same = same and is_same(old[i][0], out[i][0]) and is_same(old[i][1], out[i][1])
+			if old[i][3] != out[i][3]: turned += 1
+		print("[o1051-check] slots: %d, before %d, %s, %d beside something that moves" % [out.size(), old.size(), "same" if same else "DIFFERENT", turned])
 	return out
 
 static func slots(root: Node) -> Array:
 	var bx := _boxes(root)
+	var grid := _grid(bx)
+	var out: Array = []
+	for i in bx.size(): _pairs(bx, grid, i, out)
+	return out
+
+static func _grid(bx: Array) -> Dictionary:
 	var grid := {}
 	for i in bx.size():
 		var o: Vector3 = (bx[i][1] as Transform3D).origin
 		var key := Vector2i(floori(o.x / 4.0), floori(o.z / 4.0))
 		if not grid.has(key): grid[key] = []
 		grid[key].append(i)
-	var out: Array = []
-	for i in bx.size():
-		var a: Array = bx[i]
-		var ao: Vector3 = (a[1] as Transform3D).origin
-		var key := Vector2i(floori(ao.x / 4.0), floori(ao.z / 4.0))
-		for dx in [-1, 0, 1]:
-			for dz in [-1, 0, 1]:
-				for j in grid.get(key + Vector2i(dx, dz), []):
-					if j <= i: continue
-					var f = _slot(a, bx[j])
-					if f != null: out.append(f)
-	return out
+	return grid
+
+## the slots between box i and the later ones around it
+static func _pairs(bx: Array, grid: Dictionary, i: int, out: Array) -> void:
+	var a: Array = bx[i]
+	var ao: Vector3 = (a[1] as Transform3D).origin
+	var key := Vector2i(floori(ao.x / 4.0), floori(ao.z / 4.0))
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for j in grid.get(key + Vector2i(dx, dz), []):
+				if j <= i: continue
+				var f = _slot(a, bx[j])
+				if f != null: out.append(f)
 
 ## the filler between a and b, or null: [a, b, a's frame, hull points (a's frame), narrowest gap, hull 2D points]
 static func _slot(a: Array, b: Array) -> Variant:
@@ -233,12 +273,12 @@ static func _vault_bridge(p: CharacterBody3D, hv_before: Vector3, wish: Vector3)
 ## nothing but Vesk's own body meets it. Box-to-box slots share one static body under the level; a slot beside a fight
 ## cover gets a body of its own, returned in `follow` as [filler, cover] so snag320_live keeps it up only while the
 ## cover is solid. Hazard-to-hazard pairs are left (either may break). Returns the count.
-static func fill(L: Node, root: Node, follow: Array = []) -> int:
+static func fill(L: Node, root: Node, follow: Array = [], found: Variant = null) -> int:      # found: slots(root), when the caller has them (o1051)
 	var n := 0
 	bodies.clear(); centres.clear()
 	var host: StaticBody3D = null
 	var space := (L as Node3D).get_world_3d().direct_space_state
-	for e in slots(root):
+	for e in (found if found != null else slots(root)):
 		var a: Node = e[0]; var b: Node = e[1]
 		if _roofed(space, e[2], e[5], (e[3] as PackedVector3Array)): continue
 		var ha := a.has_meta("owner"); var hb := b.has_meta("owner")
