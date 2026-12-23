@@ -90,7 +90,7 @@ func _sweep_posts() -> void:
 		var h := node as Node3D
 		if h.has_meta("poles184") or h.has_meta("fix185") or not h.visible: continue
 		var hit := false
-		for r in BRIDGES: if (r as AABB).has_point(h.get_parent().global_position): hit = true
+		for r in preload("res://scripts/level/g967/g967.gd").bridges(BRIDGES): if (r as AABB).has_point(h.get_parent().global_position): hit = true
 		if not hit: continue
 		var tall := 0.0
 		for mi in h.find_children("*", "MeshInstance3D", true, false):

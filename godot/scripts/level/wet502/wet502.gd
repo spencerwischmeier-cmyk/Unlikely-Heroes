@@ -48,7 +48,6 @@ func _mat(kind: String, prio: int) -> ShaderMaterial:
 			m.set_shader_parameter("tint", Color(0.03, 0.026, 0.035)); m.set_shader_parameter("body", 0.86); m.set_shader_parameter("film", 1.0)
 		"row": m.set_shader_parameter("half_size", Vector2(1.0, 0.7)); m.set_shader_parameter("edge", 0.95)
 	if G654.ON: m.set_shader_parameter("damp654", 1.0)
-	if preload("res://scripts/level/g1033/g1033.gd").ON: m.set_shader_parameter("film1033", 1.0)      # g1033: the oil film in finer bands
 	_mats[k] = m
 	return m
 

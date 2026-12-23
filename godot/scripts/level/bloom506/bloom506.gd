@@ -7,6 +7,7 @@ extends RefCounted
 ##   leaves  arched leaves with a midrib, a few short ones inside
 ## From another area (FAR_M from the middle of the beds) the old flat meshes are drawn instead: there they look the same.
 ## Built once in code, no textures, no colliders. The shade in the throat and at the leaf roots is painted on the mesh.
+const G1028 := preload("res://scripts/level/g1028/g1028.gd")
 const Device := preload("res://scripts/device.gd")
 
 static var ON := not OS.get_cmdline_user_args().has("--no-bloom506")
@@ -116,11 +117,13 @@ static func far(near: MultiMeshInstance3D, key: String, K, b: Dictionary) -> voi
 	if mesh == null: return
 	var a := near.multimesh; var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
-	mm.mesh = mesh; mm.instance_count = a.instance_count
+	var light: Mesh = G1028.garden_far(a.mesh) if G1028.on() else null      # g1028: the same petals with fewer rows, in the same paint
+	mm.mesh = light if light else mesh; mm.instance_count = a.instance_count
 	for i in b.xf.size():
 		mm.set_instance_transform(i, b.xf[i]); mm.set_instance_color(i, b.col[i])
 	var m := MultiMeshInstance3D.new(); m.name = near.name + "_far"; m.multimesh = mm
 	m.material_override = K._petal_mat(Color(0.3, 0.6, 0.28) if key == "leafy" else (Color(1.0, 0.82, 0.2) if key == "dot" else Color(key.trim_prefix("petal_"))))
+	if light: m.material_override = near.material_override
 	m.cast_shadow = near.cast_shadow
 	near.visibility_range_end = FAR_M; m.visibility_range_begin = FAR_M
 	near.get_parent().add_child(m)

@@ -34,4 +34,4 @@ static func said(id: String) -> void:
 
 ## a citizen near Vesk is still talking
 static func citizen_talks() -> bool:
-	return roam() and (V176.now() < float(load(V498P)._end) or load("res://scripts/level/l1082/l1082.gd").still_talks())     # l1082
+	return roam() and V176.now() < float(load(V498P)._end)

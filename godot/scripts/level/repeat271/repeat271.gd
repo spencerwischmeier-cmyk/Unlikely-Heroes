@@ -100,7 +100,7 @@ static func voice_id(id: String, interrupt: bool) -> String:
 		_heard[id] = now; return id
 	var pool: String = _pool[id]
 	if not (pool in NO_SWAP):
-		var fresh: Array = (_pools[pool] as Array).filter(func(i): return i != id and now - float(_heard.get(i, -999.0)) >= VOICE_WINDOW and Snd.has_voice(i) and not load("res://scripts/level/l1082/l1082.gd").untrue(i))     # l1082
+		var fresh: Array = (_pools[pool] as Array).filter(func(i): return i != id and now - float(_heard.get(i, -999.0)) >= VOICE_WINDOW and Snd.has_voice(i))
 		if not fresh.is_empty():
 			var pick: String = fresh.pick_random()
 			_heard[pick] = now

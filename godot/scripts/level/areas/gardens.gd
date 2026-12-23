@@ -484,7 +484,7 @@ static func _hive_grove(L: Node3D, K, life) -> void:
 
 # ------------------------------------------------------------------ sky dressing: gulls and far islands
 static func _vista(L: Node3D, K, life) -> void:
-	life.add_bird(Vector3(-40, 24, -32), 22.0, 0.0)
+	life.add_bird(Vector3(-40, 24, -32) + preload("res://scripts/level/l1045/l1045.gd").higher(), 22.0, 0.0)   # l1045: over the trees' new boughs
 	life.add_bird(Vector3(-40, 26, -32), 18.0, 2.0)
 	life.add_bird(Vector3(-55, 28, -45), 9.0, 0.0)
 	life.add_bird(Vector3(-41, 17, -62), 8.0, 0.0)

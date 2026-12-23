@@ -65,6 +65,8 @@ static func word(gi: GeometryInstance3D, m: Mesh, s: int, box: AABB) -> String:
 static func name_of(n: Node, m: Mesh, kind: String, box: AABB) -> String:
 	const HS := preload("res://scripts/level/hitsurf381/hitsurf381.gd")
 	var mi := n as MeshInstance3D
+	const I1000 := preload("res://scripts/level/i1000/i1000.gd")
+	if mi != null and mi.mesh == m and I1000.usable() and I1000.steel(mi, kind, box): return SHOT[kind]
 	if mi != null and mi.mesh == m and HS.flags_of(mi, box) & HS.GLASS: return "glass"
 	if SHOT.has(kind): return SHOT[kind]
 	return HS.class_of(mi) if mi != null else ""

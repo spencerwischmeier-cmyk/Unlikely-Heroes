@@ -17,6 +17,7 @@ extends Node3D
 ## Flags: --no-life77 (off), --life77-test (headless check, areas/zzzzz_life77.gd + life77_test.gd), --life77-debug.
 
 const Device := preload("res://scripts/device.gd")
+const L1044 := preload("res://scripts/level/l1044/l1044.gd")   # l1044: they duck in place, no slide
 const LibS := preload("res://scripts/systems/liberation.gd")
 const S83 := preload("res://scripts/level/snd83/snd83.gd")
 const GROUP := "ambient_citizens"
@@ -134,7 +135,7 @@ func _scan() -> void:
 			if away.length() < 0.1: away = Vector3(dx, 0, dz)
 			away = away.normalized()
 			if e.kind != "flinch": stats.flinches += 1
-			_start(e, "cower", atan2(away.x, away.z), 1.6, "flinch", away * 0.8)
+			_start(e, "cower", atan2(away.x, away.z), 1.6, "flinch", L1044.step(away * 0.8))      # l1044
 			continue
 		if e.kind == "flinch": continue          # holds until it runs out, then goes back
 		# a calm greeting

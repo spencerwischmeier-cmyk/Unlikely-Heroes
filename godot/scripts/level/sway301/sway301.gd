@@ -76,7 +76,7 @@ func _physics_process(_dt: float) -> void:
 	_frames += 1
 	if _frames == 30:
 		_sprockets()
-		var yl: Node = L.find_child("YardLife", true, false)
+		var yl: Node = preload("res://scripts/level/o1051/o1051.gd").named(L, "YardLife")
 		if yl and "pour" in yl and is_instance_valid(yl.pour):   # the stream's top drops below the tipped hanger post
 			(yl.pour as Node3D).position += Vector3(POUR_OUT, -POUR_DOWN, 0)
 			if log_on: print("[sway301] ladle pour stream down %.2f m" % POUR_DOWN)
@@ -89,7 +89,7 @@ const SPROCKETS := [
 func _sprockets() -> void:
 	var moved := 0
 	for host_name in ["DocksAnim", "MastFX"]:
-		var A: Node = L.find_child(host_name, true, false)
+		var A: Node = preload("res://scripts/level/o1051/o1051.gd").named(L, host_name)      # o1051
 		if A == null or not ("sprockets" in A): continue
 		for sp in A.sprockets:
 			var nd: Node3D = sp.get("node")

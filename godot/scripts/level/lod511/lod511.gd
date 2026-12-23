@@ -7,6 +7,8 @@ extends RefCounted
 ## A version that has lost more than a twentieth of the surface is left out, and all after it: that is how thin parts (handles,
 ## rails, bent bars) disappear, and it happens before the pixel rule notices.
 const Device := preload("res://scripts/device.gd")
+const G1028 := preload("res://scripts/level/g1028/g1028.gd")
+const Flat := preload("res://scripts/level/g1028/g1028_flat.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-lod511")
 static var KEEP := _keep()    # of each surface's area (`--lod511-keep=0.9` to compare, dev only)
 const MIN_TRIS := 200         # a mesh lighter than this isn't worth it
@@ -61,6 +63,7 @@ static func _simplify(job: Dictionary) -> void:
 			var ix := im.get_surface_lod_indices(i, l)
 			if area(a[Mesh.ARRAY_VERTEX], ix) < full * KEEP: break
 			lods[im.get_surface_lod_size(i, l)] = ix; job.any = true
+		if G1028.on(): Flat.mend(a, lods)      # g1028: a flat face stays flat when its rounded edges go
 		if not job.old.is_empty(): job.o612.add_old(job.old, i, a, lods); job.any = true      # o612: the older model, further off
 		job.arrs[i] = a; job.lods.append(lods)
 

@@ -256,7 +256,7 @@ func _step_flocks(dt: float) -> void:
 
 # ---------------------------------------------------------------- butterflies
 func _flies() -> Array:
-	if _garden == null or not is_instance_valid(_garden): _garden = get_parent().find_child("GardenLife", true, false) if _f % 120 == 1 else null
+	if _garden == null or not is_instance_valid(_garden): _garden = preload("res://scripts/level/o1051/o1051.gd").named(get_parent(), "GardenLife") if _f % 120 == 1 else null
 	return _garden.butterflies if _garden != null else []
 
 func _brush(pp: Vector3, hs: float) -> void:

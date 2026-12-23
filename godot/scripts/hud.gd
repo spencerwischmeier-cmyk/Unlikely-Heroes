@@ -476,6 +476,7 @@ func _process(dt: float) -> void:
 		low_t += dt; low = H495.low_edge(0.22 + 0.12 * sin(low_t * 5.0), hull, low_t)   # hurt495: deeper on the last cell
 	vignette.modulate.a = maxf(vig_a, low)
 	banner_t -= dt
+	I674.settle(self)
 	sub_t -= dt
 	if S322.on:
 		if sub_t <= 0.0 and S322.shown_text == sub_text: S322.cleared()
@@ -707,6 +708,7 @@ func _draw_objective() -> void:
 	var w := clampf((wrap if two else tw) + 92.0, 260.0, 640.0)
 	var h := 82.0 if two else 54.0
 	var r := Rect2(30 + slide, 14, w, h)
+	I674.card = Rect2(30, 14, w, h)
 	HD.panel(ci, r, OBJ_COL.lerp(Color.WHITE, fresh * 0.5 * (0.5 + 0.5 * sin(t * 10.0))), 12, -0.12, a)
 	HD.badge(ci, Vector2(32 + slide, 14 + h * 0.5), 24, OBJ_COL, a)
 	HD.icon(ci, "flag", Vector2(34 + slide, 14 + h * 0.5), 13, OBJ_COL, a)
@@ -1494,15 +1496,16 @@ func _draw_prompt() -> void:
 	HD.text(ci, head, Vector2(x, r.position.y + 30), label, fs, Color(1, 0.95, 0.75), 0, 5, a)
 
 # ---------------------------------------------------------------- draw: banner + subtitles
+func banner_w() -> float:
+	var tw := head.get_string_size(banner_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x
+	return maxf(tw, P496.width(body, banner_sub, A497.fs(22, 28)) if banner_sub != "" else 0.0) + 120.0
 func _draw_banner() -> void:
 	if banner_t <= 0.0 or banner_title == "": return
 	var ci := banner
 	var a := clampf(banner_t, 0.0, 1.0) * clampf((3.2 - banner_t) / 0.2, 0.0, 1.0)
 	var grow := 0.85 + 0.15 * clampf((3.2 - banner_t) / 0.25, 0.0, 1.0)
 	var cx := 640.0
-	var tw := head.get_string_size(banner_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x
-	var sw := P496.width(body, banner_sub, A497.fs(22, 28)) if banner_sub != "" else 0.0
-	var w := (maxf(tw, sw) + 120.0) * grow
+	var w := banner_w() * grow
 	var h := 116.0 if banner_sub != "" else 84.0
 	var r := Rect2(cx - w * 0.5, 10, w, h)
 	# side wings

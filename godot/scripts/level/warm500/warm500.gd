@@ -23,6 +23,7 @@ const CRISP := preload("res://scripts/level/sharp182/sharp182.gd")
 const CONT := preload("res://scripts/level/sharp182/container_mesh.gd")
 const O698 := preload("res://scripts/level/o631/o698.gd")
 const O631 := preload("res://scripts/level/o631/o631.gd")
+const O1021 := preload("res://scripts/level/o1021/o1021.gd")
 const SWAY := preload("res://scripts/level/sway300/sway300.gd")
 const MOTION := preload("res://scripts/level/o731/motion731.gd")   # o731b: the programs that move the particles
 const PER_FRAME := 1       # looks added to the view a frame (each may take a while on a PC's very first launch)
@@ -244,7 +245,8 @@ static func layout(me: Mesh, s: int) -> String:
 func _want(m: Material, me: Mesh, lay: String, fade := false, batch := false) -> void:
 	var world: bool = batch and m is StandardMaterial3D and (((m as StandardMaterial3D).uv1_triplanar and not (m as StandardMaterial3D).uv1_world_triplanar) \
 		or ((m as StandardMaterial3D).uv2_triplanar and not (m as StandardMaterial3D).uv2_world_triplanar))
-	var pre := [m.get_instance_id(), lay, fade, world]
+	var same := O1021.same(lay)
+	var pre := [m.get_instance_id(), same, fade, world]
 	if _seen.has(pre): return
 	_seen[pre] = true
 	var k := ""
@@ -254,7 +256,7 @@ func _want(m: Material, me: Mesh, lay: String, fade := false, batch := false) ->
 		if k == "": k = LOG.key(m); _keys[m.get_instance_id()] = k
 		if world: k = k.replace("uv1_triplanar", "uv1_triplanar uv1_world_triplanar").replace("uv2_triplanar", "uv2_triplanar uv2_world_triplanar")
 		if fade: k += " fade"
-	k += "@" + lay
+	k += "@" + same
 	if _seen.has(k) or _held.has(k): return       # (a level reload: already drawn this session)
 	var c: Material = m
 	if fade or world:

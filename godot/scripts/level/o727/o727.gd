@@ -71,6 +71,9 @@ std transparency=1 blend_mode=1 disable_fog texture_filter=5 texture_repeat bill
 std transparency=1 blend_mode=1 texture_filter=5 texture_repeat @prim
 std transparency=1 blend_mode=1 vertex_color_use_as_albedo texture_filter=3 texture_repeat billboard_mode=3 billboard_keep_scale distance_fade_mode=1 @prim
 std transparency=1 cull_mode=2 depth_draw_mode=2 shading_mode=1 vertex_color_use_as_albedo texture_filter=5 texture_repeat @prim
+std transparency=1 depth_draw_mode=2 shading_mode=1 vertex_color_use_as_albedo vertex_color_is_srgb normal_enabled texture_filter=5 texture_repeat @prim
+std transparency=1 depth_draw_mode=2 shading_mode=1 vertex_color_use_as_albedo texture_filter=5 texture_repeat @34359738399/3
+std cull_mode=2 shading_mode=1 texture_filter=3 texture_repeat distance_fade_mode=2 @prim
 std transparency=1 cull_mode=2 vertex_color_use_as_albedo texture_filter=5 texture_repeat billboard_keep_scale proximity_fade_enabled distance_fade_mode=1 @prim
 std transparency=1 shading_mode=1 normal_enabled texture_filter=3 @prim
 std transparency=1 vertex_color_use_as_albedo texture_filter=3 texture_repeat billboard_mode=3 billboard_keep_scale distance_fade_mode=1 @prim
@@ -109,7 +112,7 @@ func last(w) -> void:
 ## warm500 keeps the level's own material for a look. Where a pass has since switched that very material to another look (a roller's
 ## paint gets pop222's fade), nothing holds the first one any more: let it be made again
 func moved_on(w, look: String, lay: String) -> void:
-	var k := look + "@" + lay
+	var k := look + "@" + preload("res://scripts/level/o1021/o1021.gd").same(lay)
 	if w._held.has(k) and w._held[k] is BaseMaterial3D and w.LOG.key(w._held[k]) != look: w._held.erase(k); w._seen.erase(k)
 
 static func _mat(code: String) -> ShaderMaterial:

@@ -38,6 +38,7 @@ const Device := preload("res://scripts/device.gd")
 
 const LH := preload("res://scripts/level/cam146/lens_hide.gd")
 const F760 := preload("res://scripts/level/f760/f760.gd")
+const O1016 := preload("res://scripts/level/o1016/o1016.gd")      # o1016: _late_units a few ms a frame
 const HOLD_MAX := 40.0
 const HOLD := 0.6
 const MAX_HID := 8       # the march holds at most this long after the Chief falls
@@ -160,12 +161,19 @@ func _struts(L: Node, bx: AABB) -> Array:
 func _late_units() -> void:
 	var L: Node = get_parent()
 	if L == null or deck.size == Vector3.ZERO: return
-	for rid in units:          # (here, not in _tag: bounds395 paints its rims a few seconds after the build)
+	var found := {}
+	if O1016.ON:
+		found = await O1016.chief_finds(self, L)
+		if found.is_empty(): return       # (the level was left meanwhile)
+	else: for rid in units:          # (here, not in _tag: bounds395 paints its rims a few seconds after the build)
 		var bx: AABB = units[rid].box
 		if not F669 or bx.size.x < 5.0 or bx.size.z < 5.0: continue
 		units[rid].trim = _trim(L, bx)
 		if log_on: print("[chief423] unit %s edge pieces %d" % [units[rid].name, units[rid].trim.size()])
-	for b in get_tree().root.find_children("*", "StaticBody3D", true, false):
+	var o := O1016.Turn.new(self)
+	for b in found.bodies if O1016.ON else get_tree().root.find_children("*", "StaticBody3D", true, false):
+		if O1016.ON and o.over() and not await o.next(): return
+		if not is_instance_valid(b): continue
 		var sb := b as StaticBody3D
 		var hc: Node = sb.get_parent()
 		# the counterweight's dropped block: its solid body is off (layer 0) until the drop, and its looks ride the

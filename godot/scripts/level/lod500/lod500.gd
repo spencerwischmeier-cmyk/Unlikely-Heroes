@@ -15,10 +15,15 @@ extends Node
 ## while it was looked at, was left for good, and stayed whole for the rest of the level. It now comes back until it can be taken.
 ## It also waits for seat109, which sets floating and sunk props on their floor some 900 frames after the build: at 30 frames a second
 ## that fell between the two looks (six market groups left whole every time, 500,000 triangles), at 20 after the cut, and was lost.
+## o982 (`--no-o982`): a piece the camera is hiding no longer holds its group up, it is taken along as it is. A group without camera pieces
+## that moved comes back twice too (the terrace's rocks, in some launches). And open237's camera pieces (Look68's scrap) are pointed at the squares
+## like cam254's.
 const Device := preload("res://scripts/device.gd")
 const O732 := preload("res://scripts/level/o732/o732.gd")
 static var AGAIN := not OS.get_cmdline_user_args().has("--no-o896")
 static var ON := not OS.get_cmdline_user_args().has("--no-lod500")
+static var O982 := not OS.get_cmdline_user_args().has("--no-o982")
+var take_hidden := O982       # a piece the camera is hiding is taken along as it is, tiny; its handle puts it back in the square (o740 reads the copies' size: not there)
 var min_tris := 4000          # (min_tris, wait_s, _range_ok, _far and _added are zone585's hooks)
 const MAX_CELL := 200.0       # m
 var max_cell := MAX_CELL       # (o740 counts the copies' own scale and may go wider)
@@ -90,7 +95,7 @@ const BACK := 2.0             # s between two looks at a group a piece of which 
 func _again(g: MultiMeshInstance3D, why: String, back := true) -> void:
 	left[g.get_instance_id()] = why
 	if log_on: print("[lod500] left: %s (%s, %d x %d tris, %.0f s)" % [Game.level.get_path_to(g), why, g.multimesh.instance_count, _tris(g.multimesh.mesh), t])
-	if AGAIN and back and _tries > 1 and not _holders(g.multimesh).is_empty(): later.append([g.get_instance_id(), null, t + BACK, _tries - 1])
+	if AGAIN and back and (_tries > 1 and not _holders(g.multimesh).is_empty() or O982 and _tries > TRIES - 2): later.append([g.get_instance_id(), null, t + BACK, _tries - 1])
 
 ## the first group whose time has come: look at it, and if it lies still for STILL seconds it goes back in the queue. (Whether a piece is
 ## hidden is asked first: reading the instances waits for the graphics card.)
@@ -100,7 +105,7 @@ func _come_back() -> void:
 		if t < e[2]: continue
 		var g := instance_from_id(int(e[0])) as MultiMeshInstance3D
 		if g == null or not g.is_inside_tree(): later.remove_at(i); return
-		if not g.is_visible_in_tree() or _holders(g.multimesh).any(func(h): return h[0].hid): e[1] = null; e[2] = t + BACK; continue
+		if not g.is_visible_in_tree() or (not take_hidden and _holders(g.multimesh).any(func(h): return h[0].hid)): e[1] = null; e[2] = t + BACK; continue
 		if e[1] == null: e[1] = _mark(g); e[2] = t + STILL; return
 		later.remove_at(i); cand.append([e[0], e[1], e[3]]); return
 
@@ -152,12 +157,16 @@ func _holders(mm: MultiMesh) -> Array:
 	if c and c.get("handles") != null:
 		for e in c.handles:
 			for it in e.inst: if it[0] == mm: out.append([e, it])
+	if O982:
+		if _live == null: _live = Game.level.find_child("Open237Live", true, false)
+		if _live: for e in _live._hs: for it in e.inst: if it[0] == mm: out.append([e, it])
 	return out
+var _live: Node = null
 
 func _split(g: MultiMeshInstance3D) -> void:
 	var mm := g.multimesh
 	var hs := _holders(mm)
-	for h in hs: if h[0].hid: stats.held += 1; _again(g, "a piece is hidden"); return           # (by the camera, this moment)
+	for h in hs: if h[0].hid and not take_hidden: stats.held += 1; _again(g, "a piece is hidden"); return           # (by the camera, this moment)
 	if mm.get_reference_count() > 2 + hs.size():      # the node, `mm`, and cam254's
 		stats.held += 1; _again(g, "held by somebody", false)
 		if log_on: print("[lod500] left, %d others hold it: %s" % [mm.get_reference_count() - 2 - hs.size(), Game.level.get_path_to(g)])
@@ -203,7 +212,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		var b := PackedFloat32Array()
 		for j in ids.size():
 			b.append_array(buf.slice(ids[j] * st, (ids[j] + 1) * st))
-			spot[ids[j]] = [m2, j]
+			spot[ids[j]] = [m2, j, bufs.size()]
 		m2.buffer = b; bufs.append(b)
 		var n := MultiMeshInstance3D.new(); n.name = "Patch%d_%d" % [k.x, k.y]
 		for p in ["layers", "cast_shadow", "material_override", "material_overlay", "transparency", "extra_cull_margin", "lod_bias", "gi_mode", "ignore_occlusion_culling", "sorting_offset", "sorting_use_aabb_center", "physics_interpolation_mode"]: n.set(p, g.get(p))
@@ -214,7 +223,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 	# (it may have been moved, hidden piece by piece or taken by somebody meanwhile)
 	var ok := is_instance_valid(g) and g.is_inside_tree() and g.multimesh == mm and g.global_transform == place and mm.visible_instance_count < 0
 	hs = _holders(mm)
-	ok = ok and not hs.any(func(h): return h[0].hid) and mm.get_reference_count() <= 2 + hs.size() and hs.all(func(h): return spot.has(h[1][1])) and mm.buffer == buf
+	ok = ok and (take_hidden or not hs.any(func(h): return h[0].hid)) and mm.get_reference_count() <= 2 + hs.size() and hs.all(func(h): return spot.has(h[1][1])) and mm.buffer == buf
 	if not ok:
 		if log_on: print("[lod500] left, it changed meanwhile: %s" % Game.level.get_path_to(g))
 		for n in made: n.free()
@@ -222,6 +231,7 @@ func _split(g: MultiMeshInstance3D) -> void:
 		if is_instance_valid(g) and g.is_inside_tree() and g.multimesh == mm: _again(g, "changed while it was cut")
 		return
 	for n in made: g.add_child(n)
+	for h in hs: if h[0].hid: _whole(bufs[spot[h[1][1]][2]], spot[h[1][1]][1] * st, h[1][2])
 	_bufs = bufs; _added(g, made); _bufs = []
 	for h in hs:
 		var s: Array = spot[h[1][1]]
@@ -231,6 +241,12 @@ func _split(g: MultiMeshInstance3D) -> void:
 	left.erase(g.get_instance_id())
 	stats.groups += 1; stats.patches += cells.size(); stats.tris += tr * mm.instance_count
 	if log_on: print("[lod500] %s: %d x %d tris in %d patches of %.0f m%s" % [Game.level.get_path_to(g), mm.instance_count, tr, cells.size(), size, "" if mesh == mm.mesh else ", far versions made"])
+
+## o982 beside o732: a piece the camera hides this moment is tiny in its square (its handle puts it back), but the stand-in for far away
+## has no handle, so it gets the piece in full
+static func _whole(b: PackedFloat32Array, at: int, x: Transform3D) -> void:
+	for r in 3:
+		b[at + r * 4] = x.basis.x[r]; b[at + r * 4 + 1] = x.basis.y[r]; b[at + r * 4 + 2] = x.basis.z[r]; b[at + r * 4 + 3] = x.origin[r]
 
 ## the same mesh with far versions (itself if it has them, or the simplifier finds none)
 func _far(m: Mesh) -> Mesh:

@@ -33,6 +33,7 @@ func _ready() -> void:
 
 func _physics_process(_dt: float) -> void:
 	_frame += 1
+	if _busy: return
 	if _frame < 4 or _frame % 30 != 0: return
 	var circles := _wrecks()
 	var sig := str(circles)
@@ -44,14 +45,36 @@ func _physics_process(_dt: float) -> void:
 			if c is CollisionObject3D: _ex.append((c as CollisionObject3D).get_rid())
 	if Game.player is CollisionObject3D: _ex.append((Game.player as CollisionObject3D).get_rid())
 	var t0 := Time.get_ticks_msec()
+	_busy = true; _t0 = Time.get_ticks_usec()
 	var detours := 0
 	var per := []
 	for rec in recs:
-		var dn := _plan(rec); detours += dn; per.append(dn)
+		var dn: int = await _plan(rec)
+		if _gone: return
+		detours += dn; per.append(dn)
+	_busy = false
 	print("[dock180] forklifts re-planned: %d wreck(s) %s, detour points per forklift %s, %d ms" % [circles.size(), str(circles), str(per), Time.get_ticks_msec() - t0])
 
 ## crashed sky cars dropped by the panic scatter / chaos pass (scene models, no collider)
+const O1020 := preload("res://scripts/level/o1020/o1020.gd")
+var _cars := {}       # a chaos group's id -> [how many children it had, the ids of the sky cars among them]
 func _wrecks() -> Array:
+	if not O1020.ON: return _wrecks_all()
+	var out := []
+	for ch: Node in (P193.chaos_groups(L) if P193.ON else L.find_children("Chaos_*", "Node3D", true, false)):
+		var e: Array = _cars.get(ch.get_instance_id(), [-1, []])
+		if e[0] != ch.get_child_count():
+			e = [ch.get_child_count(), []]
+			for c in ch.get_children(): if c is Node3D and (c as Node3D).scene_file_path.ends_with("skycar.glb"): e[1].append(c.get_instance_id())
+			_cars[ch.get_instance_id()] = e
+		for id: int in e[1]:
+			var c := instance_from_id(id) as Node3D
+			if c == null or not c.is_visible_in_tree(): continue
+			out.append([snappedf(c.global_position.x, 0.1), snappedf(c.global_position.z, 0.1)])
+	if O1020.CHECK: O1020.count("dock180", out == _wrecks_all())
+	return out
+
+func _wrecks_all() -> Array:
 	var out := []
 	for ch in (P193.chaos_groups(L) if P193.ON else L.find_children("Chaos_*", "Node3D", true, false)):
 		for c in ch.get_children():
@@ -60,7 +83,19 @@ func _wrecks() -> Array:
 				out.append([snappedf(p.x, 0.1), snappedf(p.z, 0.1)])
 	return out
 
+## o952: the plan goes on in a later tick once a slice is used up; false = the level went meanwhile
+const O952 := preload("res://scripts/level/o952/o952.gd")
+var _busy := false
+var _gone := false
+var _t0 := 0
+func _on() -> bool:
+	if not O952.ON or Time.get_ticks_usec() - _t0 < O952.SLICE_US: return not _gone
+	if _gone or not await O952.O870.frame(self, true): _gone = true; return false
+	_t0 = Time.get_ticks_usec()
+	return true
+
 func _blocked(p: Vector2) -> bool:
+	if _gone: return false      # (the level is going: run out quickly, nothing is kept)
 	for c in _circles:
 		if p.distance_to(Vector2(c[0], c[1])) < CAR_R + 0.8: return true
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -71,12 +106,14 @@ func _blocked(p: Vector2) -> bool:
 func _line_free(a: Vector2, b: Vector2) -> bool:
 	var n := int(ceil(a.distance_to(b) / 0.3))
 	for i in n + 1:
+		if i % 8 == 7 and not await _on(): return true
 		if _blocked(a.lerp(b, float(i) / maxf(n, 1))): return false
 	return true
 
 func _near_free(p: Vector2) -> Vector2:
 	if not _blocked(p): return p
 	for ring in range(1, 10):
+		if not await _on(): return p
 		for k in 16:
 			var q := p + Vector2.from_angle(TAU * k / 16.0) * ring * 0.5
 			if not _blocked(q): return q
@@ -84,7 +121,7 @@ func _near_free(p: Vector2) -> Vector2:
 
 ## a path from a to b (without a), straight when the line is free, else around the obstacles
 func _route(a: Vector2, b: Vector2) -> Array:
-	if _line_free(a, b): return [b]
+	if await _line_free(a, b): return [b]
 	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(6, 6)
 	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(6, 6)
 	var g := AStarGrid2D.new()
@@ -94,6 +131,7 @@ func _route(a: Vector2, b: Vector2) -> Array:
 	g.update()
 	for x in g.region.size.x:
 		for y in g.region.size.y:
+			if y % 8 == 0 and not await _on(): return [b]
 			if _blocked(lo + Vector2(x + 0.5, y + 0.5) * CELL): g.set_point_solid(Vector2i(x, y))
 	var ia := Vector2i(((a - lo) / CELL).floor()); var ib := Vector2i(((b - lo) / CELL).floor())
 	g.set_point_solid(ia, false); g.set_point_solid(ib, false)
@@ -107,7 +145,7 @@ func _route(a: Vector2, b: Vector2) -> Array:
 	var i := 0
 	while i < pts.size() - 1:
 		var j := pts.size() - 1
-		while j > i + 1 and not _line_free(pts[i], pts[j]): j -= 1
+		while j > i + 1 and not await _line_free(pts[i], pts[j]): j -= 1
 		out.append(pts[j]); i = j
 	return out
 
@@ -117,13 +155,14 @@ func _plan(rec: Dictionary) -> int:
 	var par := n.get_parent() as Node3D
 	var base: Array = rec.base
 	var corners := []
-	for p in base: corners.append(_near_free(Vector2(p.x, p.z)))
+	for p in base: corners.append(await _near_free(Vector2(p.x, p.z)))
 	var loop := []
 	var detours := 0
 	for i in corners.size():
 		var a: Vector2 = corners[i]; var b: Vector2 = corners[(i + 1) % corners.size()]
 		loop.append(a)
-		var mid: Array = _route(a, b)
+		var mid: Array = await _route(a, b)
+		if _gone: return 0
 		mid.pop_back()   # b is the next leg's start
 		detours += mid.size(); loop.append_array(mid)
 	var pts := PackedVector3Array()

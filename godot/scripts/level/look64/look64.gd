@@ -21,6 +21,7 @@ const I919 := preload("res://scripts/level/i919/i919.gd")
 const G935 := preload("res://scripts/level/g935/g935.gd")   # the notice boards' places (PC)
 const G960 := preload("res://scripts/level/g960/g960.gd")   # fittings have their wall behind them (PC)
 const G936 := preload("res://scripts/level/g936/g936.gd")
+const G990 := preload("res://scripts/level/g990/g990.gd")   # no house parts on containers (PC)
 const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
@@ -551,6 +552,7 @@ static func _dress(sc: Dictionary) -> void:
 # ---- wall pieces (T: origin on the wall at floor level, +z out of the wall, +y up)
 static func _pipe(T: Transform3D, hp: float) -> void:
 	T = G960.hold("pipe", T, [Vector2(-0.12, 0.4), Vector2(0.12, 0.4), Vector2(-0.12, hp - 0.1), Vector2(0.12, hp - 0.1)], _space)
+	L272.drop = L272.drop or G990.cargo("pipe", T, _space, false)
 	var m := TK.mat("iron")
 	if Wire606.on(): Wire606.drain(_k(), T, hp)
 	else: _add(TK.cyl_mesh(8), m, T * _tf(Vector3(0, hp / 2, 0.14), Vector3(0.13, hp, 0.13)))
@@ -568,6 +570,7 @@ static func _pipe(T: Transform3D, hp: float) -> void:
 static func _window_box(T: Transform3D, h: float) -> void:
 	var y := clampf(1.25 + _rng.randf() * 0.6, 1.2, h - 1.4)
 	T = G960.hold("sill", T, [Vector2(-0.52, y), Vector2(0.52, y), Vector2(-0.56, y + 1.03), Vector2(0.56, y + 1.03)], _space)
+	L272.drop = L272.drop or G990.cargo("sill", T, _space)
 	var cols := [Color(1, 0.45, 0.55), Color(1, 0.82, 0.25), Color(0.8, 0.5, 0.95), Color(0.98, 0.95, 0.9)]
 	if Trim530.on(): Trim530.window_box(_k(), T, y)
 	else:
@@ -587,6 +590,9 @@ static func _shutters(T: Transform3D, h: float) -> void:
 	var pts := func(q: float) -> Array: return [Vector2(-0.48, q - 0.6), Vector2(0.48, q - 0.6), Vector2(-0.8, q + 0.72), Vector2(0.8, q + 0.72)]
 	y = G960.lower(T, y, 1.5, pts, _space)
 	T = G960.hold("shutter", T, pts.call(y), _space)
+	if G990.cargo("shutter", T, _space):
+		if Trim530.on(): Trim530.vent(_k(), T, G990.VENT_Y)
+		return
 	var c: Color = [Color(0.2, 0.55, 0.58), Color(0.75, 0.32, 0.25), Color(0.3, 0.4, 0.6), Color(0.85, 0.7, 0.3)][(int(absf(T.origin.x * 2.0 + T.origin.z)) + 1) % 4]
 	if Trim530.on(): Trim530.shutters(_k(), T, y, c); return
 	for s in [-1, 1]:

@@ -187,13 +187,12 @@ func _pick(key: String, prefer: String) -> Array:
 	var exs: Array = man[key]
 	var u: Array = used.get(key, [])
 	var fresh: Array = []
-	var L1082 := load("res://scripts/level/l1082/l1082.gd")     # not about bots with none left
 	for i in exs.size():
-		if i not in u and not L1082.untrue(exs[i][0]): fresh.append(i)
+		if i not in u: fresh.append(i)
 	if fresh.is_empty():
 		var last: int = u.back() if not u.is_empty() else -1
 		u = []; used[key] = u
-		for i in exs.size(): if i != last and not L1082.untrue(exs[i][0]): fresh.append(i)
+		for i in exs.size(): if i != last: fresh.append(i)
 		if fresh.is_empty(): fresh.append(0)
 	var unheard: Array = fresh.filter(func(i): return not Game.data.collected.get("l61h:%s:%d" % [key, i], false))
 	if not unheard.is_empty(): fresh = unheard

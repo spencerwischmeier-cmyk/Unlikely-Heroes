@@ -529,7 +529,7 @@ static func real_boxes(L: Node, boxes: Array) -> Array:
 
 static func _docks_anim(L: Node) -> Node:
 	if L == null: return null
-	var d := L.find_child("DocksAnim", true, false)
+	var d: Node = preload("res://scripts/level/o1051/o1051.gd").named(L, "DocksAnim")      # o1051
 	if d and d.get_script() and String(d.get_script().resource_path).ends_with("docks/anim.gd"): return d
 	for n in L.find_children("*", "Node3D", true, false):
 		if n.get_script() and String(n.get_script().resource_path).ends_with("docks/anim.gd"): return n

@@ -15,6 +15,7 @@ extends Node
 ## per-leg readability report of the story path, then quits), `--wayfind-hud` (HUD marker always on, beacons kept).
 
 const Device := preload("res://scripts/device.gd")
+const F975 := preload("res://scripts/level/f975/f975.gd")
 const GOLD := Color(1.0, 0.78, 0.28)
 const MAX_BEACONS := 3
 const IDLE_GLANCE := 3.5       # s standing still before Dodger looks the way
@@ -74,6 +75,8 @@ func goals() -> Array:
 	var z: Dictionary = st.zones[i]
 	var kind: String = z.get("kind", "")
 	if st.active:
+		var up: Vector3 = F975.back(z.id, true, via_i)      # f975: off the dish deck, or away from the pylon's fight: the way back up
+		if up != Vector3.INF: return [up]
 		if kind != "activate": return []
 		var out := []
 		var list: Array = z.get("switches", [])
@@ -86,7 +89,8 @@ func goals() -> Array:
 			for o in out: if (o as Vector3).distance_to(g) < 1.0: dup = true
 			if not dup: out.append(g)
 		return out
-	return [_via_or_goal(z)]
+	var back: Vector3 = F975.back(z.id, false, via_i)      # f975: fallen off the mast: the way back up
+	return [_via_or_goal(z) if back == Vector3.INF else back]
 
 func _zone_goal(z: Dictionary) -> Vector3:
 	var c: Vector2 = z.rect.get_center()
@@ -214,7 +218,7 @@ func _process(dt: float) -> void:
 				b.root.global_position = preload("res://scripts/level/way495/way495.gd").stand(preload("res://scripts/level/marker369/marker369.gd").beacon_spot(g, _on_switch(g)))   # marker369: not inside a prop
 		var d: float = p.distance_to(b.pos) if want else 0.0
 		var target_a := 0.0
-		if want: target_a = clampf((d - NEAR * 0.5) / NEAR, 0.0, 1.0)
+		if want: target_a = clampf((d - NEAR * 0.5) / NEAR, 0.0, 1.0) if not F975.close(b.pos) else clampf((d - 1.5) / 1.5, 0.0, 1.0)      # f975: a step up is only a few metres off
 		b.a = move_toward(b.a, target_a, dt * 1.5)
 		b.grow = minf(1.0, b.grow + dt * 0.9)
 		var vis: bool = b.a > 0.01

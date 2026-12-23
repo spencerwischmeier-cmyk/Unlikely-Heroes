@@ -112,7 +112,7 @@ func _process(dt: float) -> void:
 		_shop_input()
 		return
 	near = -1
-	if Game.player and not Game.input_locked and not get_tree().paused:
+	if Game.player and not Game.input_locked and not get_tree().paused and not preload("res://scripts/level/f1041/f1041.gd").down():     # f1041: not for a Vesk who is down
 		var p: Vector3 = Game.player.global_position
 		for i in kiosks.size():
 			var f: Vector3 = kiosks[i].front

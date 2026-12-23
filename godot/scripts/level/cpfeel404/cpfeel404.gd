@@ -62,7 +62,7 @@ func _on_respawn(_p: Vector3) -> void:
 	# after resp201's and respawn323's own deferred turns
 	(func(): _face.call_deferred()).call_deferred()
 
-func _way(at: Vector3) -> Variant:
+static func _way(at: Vector3) -> Variant:
 	var st = Game.story
 	if st and st.get("active"):
 		var c := Vector3.ZERO; var n := 0
@@ -74,7 +74,7 @@ func _way(at: Vector3) -> Variant:
 	if wf and wf.has_method("target"): return wf.target()
 	return null
 
-func _clear(space: PhysicsDirectSpaceState3D, pl, at: Vector3, yaw: float) -> float:
+static func _clear(space: PhysicsDirectSpaceState3D, pl, at: Vector3, yaw: float) -> float:
 	var f := Vector3(sin(yaw), 0, cos(yaw))
 	var c := at + Vector3(0, 1.2, 0)
 	var q := PhysicsRayQueryParameters3D.create(c, c + f * CLEAR_AHEAD); q.collision_mask = 1; q.exclude = [pl.get_rid()]
@@ -92,7 +92,17 @@ func _face() -> void:
 	if st and st.get("active") and st.index >= 0 and st.index < st.zones.size() and st.zones[st.index].get("kind", "") == "setpiece": return
 	var t0 := Time.get_ticks_usec()
 	var at: Vector3 = pl.global_position
-	var base: float = float(cam.yaw)
+	var best := look(pl, at, float(cam.yaw))
+	if absf(angle_difference(float(cam.yaw), best)) > deg_to_rad(5.0): stats.turned += 1
+	cam.yaw = best; pl.face_yaw = best
+	if "yaw_pop" in pl: pl.yaw_pop = 0.0
+	if cam.has_method("snap"): cam.snap(pl)
+	stats.face_us = Time.get_ticks_usec() - t0
+	if OS.get_cmdline_user_args().has("--cpfeel404-cost"): print("[cpfeel404] face %d us %s" % [stats.face_us, stats])
+
+## the way he is turned at `at` when he already looks along `yaw` (f999 asks this for the spots it compares)
+static func look(pl, at: Vector3, yaw: float) -> float:
+	var base := yaw
 	var w = _way(at)
 	if w != null:
 		var d: Vector3 = (w as Vector3) - at; d.y = 0.0
@@ -107,9 +117,4 @@ func _face() -> void:
 			if s >= 0.999: best = y; best_s = s; k = 999.0; break
 			if s > best_s + 0.05: best_s = s; best = y
 		k += STEP
-	if absf(angle_difference(float(cam.yaw), best)) > deg_to_rad(5.0): stats.turned += 1
-	cam.yaw = best; pl.face_yaw = best
-	if "yaw_pop" in pl: pl.yaw_pop = 0.0
-	if cam.has_method("snap"): cam.snap(pl)
-	stats.face_us = Time.get_ticks_usec() - t0
-	if OS.get_cmdline_user_args().has("--cpfeel404-cost"): print("[cpfeel404] face %d us %s" % [stats.face_us, stats])
+	return best

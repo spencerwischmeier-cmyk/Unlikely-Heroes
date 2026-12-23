@@ -97,7 +97,6 @@ static func _boss_on() -> bool:
 	return st != null and st.get("active") == true and st.index >= 0 and st.index < st.zones.size() and st.zones[st.index].get("kind", "") == "boss"
 
 static func _extra(id: String) -> bool:
-	if load("res://scripts/level/l1082/l1082.gd").untrue(id): return true     # l1082: about bots, with none left in the city
 	if id.begins_with("l61_idle") and _boss_on(): return true     # "peace and quiet" / "that crane is enormous" with the Crane Bot up
 	match id:
 		"sky_turbines_next_1", "sky_turbines_jam_1": return _done("turbines")          # the breakers

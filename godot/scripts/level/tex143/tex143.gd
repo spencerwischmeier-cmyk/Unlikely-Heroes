@@ -98,6 +98,8 @@ func _visit(g: MeshInstance3D) -> void:
 		if m == null: m = g.mesh.surface_get_material(i)
 		if m != null: _up(m)
 
+const GLASS := "1a242e"      # g995: the plaza's dark glass (shop signs, doors) counts as metal too, but it doesn't rust
+
 func _up(m: Material) -> void:
 	var id := m.get_instance_id()
 	if _seen.has(id): return
@@ -135,4 +137,4 @@ static func _apply(s: StandardMaterial3D, set: String, scale: float, depth: floa
 			"uv1_triplanar", "uv1_world_triplanar", "uv1_triplanar_sharpness", "uv1_scale", "texture_filter",
 			"detail_enabled", "detail_blend_mode", "detail_uv_layer", "detail_albedo", "detail_normal"]:
 		s.set(p, t.get(p))
-	if set == "paint" and s.metallic >= 0.5: Mats.G750.add(s)      # steel: the containers' wear
+	if set == "paint" and s.metallic >= 0.5 and s.albedo_color.to_html(false) != GLASS: Mats.G750.add(s)      # steel: the containers' wear

@@ -11,6 +11,7 @@ const ResDir := preload("res://scripts/level/phone495/res_dir.gd")
 const O739 := preload("res://scripts/level/o739/o739.gd")
 const O772 := preload("res://scripts/level/o772/o772.gd")
 const DIR := "user://load614/"
+static var O1018: bool = not OS.get_cmdline_user_args().has("--no-o1018")
 static var HEADLESS: bool = OS.get_cmdline_user_args().has("--load614-headless")     # tests: use it without a screen too
 static var CHECK: bool = OS.get_cmdline_user_args().has("--load614-check")           # draw every kept mesh again and compare
 static var _state := 0           # 0 not started, 1 being read, 2 in use, 3 over (mesh() only draws), 4 the first seconds of play (o772)
@@ -194,10 +195,16 @@ static func at_title() -> void:
 static func _end_play() -> void:
 	_state = 3
 	if L614.LOG or CHECK: print("[load614] in play: %d from disk in %d ms, %d drawn, %d of them not kept%s" % [stats.hit, stats.us / 1000, stats.drawn, stats.refused, ", check: %d different" % stats.bad if CHECK else ""])
-	if _new > 0: WorkerThreadPool.add_task(_write.bind(_have, _play_path(), _stamp), false, "load614")
+	if _new > 0:
+		var task := WorkerThreadPool.add_task(_write.bind(_have, _play_path(), _stamp), false, "load614")
+		if O1018 or preload("res://scripts/level/f1036/f1036.gd").ON: preload("res://scripts/level/f756/f756.gd").track(task)
 	_have = {}
 
 static func _write(have: Dictionary, path: String, stamp: String) -> void:
+	_store(have, path, stamp)
+	if O1018: have.clear()                         # the engine keeps a finished job's arguments until someone waits for it: 75 MB for the whole session
+
+static func _store(have: Dictionary, path: String, stamp: String) -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var tmp := "%s.%d" % [path, OS.get_process_id()]                # written aside, then swapped in
 	var f := FileAccess.open(tmp, FileAccess.WRITE)

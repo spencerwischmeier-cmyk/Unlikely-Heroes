@@ -37,6 +37,7 @@ static func is_off() -> bool:
 func _ready() -> void:
 	if off: set_process(false); return
 	_connect.call_deferred()
+	preload("res://scripts/level/a799/a799.gd").attach_card(self)   # f1062: subtitles over the level-up card
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lvup-demo="): _demo.call_deferred(a.substr(12))
 		elif a.begins_with("--lvup-hold="): hold = float(a.substr(12))
@@ -78,7 +79,7 @@ func _gun(id: String) -> Dictionary:
 
 func play(id: String, lv: int) -> void:
 	var v5 := lv >= 5
-	var quiet := Game.input_locked or get_tree().paused or Game.player == null
+	var quiet := Game.input_locked or get_tree().paused or Game.player == null or preload("res://scripts/level/f1041/f1041.gd").down()     # f1041: not over a knockout
 	if quiet:
 		Snd.play("lvup_v5" if v5 else "lvup_build", -2, 0.0, 0.0)
 		return

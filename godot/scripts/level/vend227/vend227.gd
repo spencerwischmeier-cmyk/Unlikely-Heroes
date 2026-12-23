@@ -281,7 +281,6 @@ func _call(v: Dictionary, at: Vector3) -> void:
 	_voice.global_position = at + Vector3(0, 1.4, 0)
 	_voice.play()
 	v.voice_t = t + VOICE_CD; preload("res://scripts/level/l858/l858.gd").said(vid)
-	if load("res://scripts/level/l1082/l1082.gd").ON: preload("res://scripts/level/l978/l978.gd").spoke(_voice, vid)     # l1082: the others know
 	stats.voice += 1
 	var pl: Node3D = Game.player
 	var txt: String = Snd.subtitle(vid) if Snd.has_method("subtitle") else ""

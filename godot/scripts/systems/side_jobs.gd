@@ -38,6 +38,7 @@ const J496 := preload("res://scripts/level/jobs496/jobs496.gd")   # jobs496: fre
 const J498 := preload("res://scripts/level/jobs498/jobs498.gd")   # jobs498: apart from the City Runs (`--no-jobs498`)
 const J497 := preload("res://scripts/level/jobs497/jobs497.gd")   # jobs497: the card at every text size, fair endings (`--no-jobs497`)
 const J495 := preload("res://scripts/level/jobs495/jobs495.gd")   # jobs495: clearer cards, pace, splits, courier rematch (`--no-jobs495`)
+const O958 := preload("res://scripts/level/o958/o958.gd")   # o958: the card's still parts are kept (`--no-o958`)
 const GOLD := Color(1.0, 0.82, 0.3)
 const CYAN := Color(0.45, 0.95, 1.0)
 const GREEN := Color(0.55, 1.0, 0.55)
@@ -864,7 +865,18 @@ func _log(s: String) -> void:
 	if log_on or test_on: print("[jobs] ", s)
 
 # ---------------------------------------------------------------- HUD card
+## the parts of the running card that stay the same (o958)
+func _card_face(ci: Control, cx: float, j: Dictionary) -> void:
+	var r := Rect2(cx - 260.0, 22, 520.0, 84.0)
+	A497.card_xf(ci, Vector2(cx, 22))
+	HD.panel(ci, r, GOLD, 16, 0.0, 0.95)
+	var bc := Vector2(r.position.x + 44, r.get_center().y)
+	HD.badge(ci, bc, 26, GOLD)
+	HD.icon(ci, j.icon, bc, 15, GOLD)
+	HD.text(ci, head, Vector2(r.position.x + 82, r.position.y + 36), j.name, 24, Color(1, 0.88, 0.5), 0, 6)
+
 func _draw_card() -> void:
+	if get_tree().paused or run.is_empty() or job(run.id).is_empty(): O958.gone(card)
 	if get_tree().paused: return
 	var vp := card.get_viewport_rect().size
 	var cx := vp.x * 0.5
@@ -872,12 +884,10 @@ func _draw_card() -> void:
 		var j := job(run.id)
 		var w := 520.0; var h := 84.0
 		var r := Rect2(cx - w * 0.5, 22, w, h)
-		A497.card_xf(card, Vector2(cx, 22))
-		HD.panel(card, r, GOLD, 16, 0.0, 0.95)
-		var bc := Vector2(r.position.x + 44, r.get_center().y)
-		HD.badge(card, bc, 26, GOLD)
-		HD.icon(card, j.icon, bc, 15, GOLD)
-		HD.text(card, head, Vector2(r.position.x + 82, r.position.y + 36), j.name, 24, Color(1, 0.88, 0.5), 0, 6)
+		if O958.ON:
+			O958.face(card, [run.id, cx, A497.card()], _card_face.bind(cx, j))
+			A497.card_xf(card, Vector2(cx, 22))
+		else: _card_face(card, cx, j)
 		var tm := fmt_time(float(run.t)) if run.phase == "go" else "READY"
 		J497.clock(card, head, Vector2(r.end.x - 22, r.position.y + 50), tm, 36, J495.timer_col(run), 7)
 		HD.text(card, body, Vector2(r.position.x + 82, r.position.y + 64), J495.status(self, _status_line()), 16, Color(0.86, 0.93, 1.0), 0, 4)

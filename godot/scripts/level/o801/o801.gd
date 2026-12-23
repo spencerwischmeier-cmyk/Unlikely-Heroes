@@ -28,7 +28,12 @@ static func note(img: Image, c: Color, path: String) -> void:
 	var k := print_of(img)
 	if baking and k != 0: baked[k] = [c, path.get_file()]
 
-static func write() -> void:
+## o1051: the citizens' clothes are picked by dice, so one run never meets them all: they go in from the disk. Averages the run didn't meet stay.
+const LOOKS := "res://models/citizens/looks/"
+static func write(by: Node) -> void:
+	for n in ResourceLoader.list_directory(LOOKS):
+		if n.match("*cit_*_?.webp"): by._avg(load(LOOKS + n))
+	for k in AVG: if not baked.has(k): baked[k] = [AVG[k], "from the table before"]
 	var f := FileAccess.open("res://scripts/level/o801/averages.gd", FileAccess.WRITE)
 	f.store_string("extends RefCounted\n## written by `--o801-bake` (o801.gd): fingerprint of a texture -> its average colour as mat362 works it out\nconst AVG := {\n")
 	for k in baked: f.store_string("\t%d: Color(%s, %s, %s),      # %s\n" % [k, String.num(baked[k][0].r, 9), String.num(baked[k][0].g, 9), String.num(baked[k][0].b, 9), baked[k][1]])

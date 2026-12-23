@@ -12,6 +12,7 @@ extends RefCounted
 ## Shared pieces come from the Junkyard pass: junk_kit.gd (bevelled scrap + bales) and layout/chaos.gd (fire,
 ## smoke, embers, scorch, heat haze, FogVolume columns).
 
+const G1030 := preload("res://scripts/level/g1030/g1030.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -39,6 +40,7 @@ static func build(L) -> void:
 	var c2 := Vector2(c.x, c.z)
 	var t0 := Time.get_ticks_msec()
 	var n := _materials(L, Rect2(c2.x - 80, c2.y - 60, 160, 160))
+	G1030.ring(L.find_child("StageRing", true, false) as MeshInstance3D)
 	_floor(L, c)
 	_fx(L, c)
 	_dress(L, c)
@@ -57,6 +59,7 @@ static func steel_mat(key: String, unit: bool) -> ShaderMaterial:
 	m.set_shader_parameter("paint", p[0]); m.set_shader_parameter("paint_metal", p[1]); m.set_shader_parameter("paint_rough", p[2])
 	m.set_shader_parameter("chip", p[3]); m.set_shader_parameter("rust", p[4]); m.set_shader_parameter("streaks", p[5])
 	m.set_shader_parameter("hazard", p[6])
+	if preload("res://scripts/level/g967/g967.gd").ON: m.set_shader_parameter("slim", 0.4)      # g967: thin bars keep their paint
 	m.set_shader_parameter("unit_half", 0.5 if unit else 0.0)
 	if preload("res://scripts/level/g812/g812.gd").on(): m.set_shader_parameter("g812", 1.0)
 	if not OS.get_cmdline_user_args().has("--no-g876"): m.set_shader_parameter("g876", 1.0)
@@ -265,6 +268,7 @@ static func _cover_bales(L: Node3D, c: Vector3) -> void:
 		if not hit: continue
 		g.visible = false
 		hid += 1
+		G1030.lid(preload("res://scripts/level/yard501/yard501.gd").lip_of(g) as MeshInstance3D)
 		var base := Vector3(gp.x, gp.y - sz.y * 0.5, gp.z)
 		for k in 2:
 			var rot := (k % 2) * PI / 2 + rng.randf_range(-0.05, 0.05)

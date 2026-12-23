@@ -4,12 +4,17 @@ extends CanvasLayer
 ## after the shop was shut, when the voice was long over, or stood half hidden behind the shop.
 ## Now they are written in the free strip under the shop. Leaving puts what is left of the line back in the HUD's own box.
 ## Check: `--a799-test`.
+## f1062 (`--no-f1062` = off): the level-up card stops the game for about 3 s in the same way, mostly right after a kill, when Dodger has
+## something to say. Lines under it are written below its headline now (UNDER_TITLE), and end with the voice. Check: `--f1062-test`.
 const S322 := preload("res://scripts/level/subs322/subs322.gd")
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const FOOT := 7.0          # px from the bottom of the screen
 const BENCH := 832.0       # over the Tune-Up Bench: above its row of buttons (in its own 900 px layout)
 const WIDE := 1320.0       # the widest a line may run
-var shop: Node
+var shop: Node             # Gizmart, or null: the level-up card (`card`)
+var card: Node             # levelup_show.gd
+const UNDER_TITLE := 18.0  # px under the card's "WEAPON UPGRADE", which stands at CARD_TITLE of the screen's height
+const CARD_TITLE := 0.16
 var line := Control.new()
 var held := false          # the shop is open and the HUD's box is put away
 var drawn := ""            # what was drawn last (for the check)
@@ -19,12 +24,22 @@ static func attach(to: Node) -> void:
 	if OS.get_cmdline_user_args().has("--no-a799") or not S322.on or preload("res://scripts/device.gd").touch(): return
 	var n: CanvasLayer = new(); n.name = "A799"; n.shop = to; to.add_child(n)
 
+static func attach_card(to: Node) -> void:
+	if OS.get_cmdline_user_args().has("--no-f1062") or not S322.on or preload("res://scripts/device.gd").touch(): return
+	var n: CanvasLayer = new(); n.name = "F1062"; n.card = to; to.add_child(n)
+
+func _open_now() -> bool:
+	return get_tree().paused and (int(shop.open_i) >= 0 if card == null else is_instance_valid(card.cut))
+
+func _bench() -> bool: return card == null and shop.bench.visible
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	layer = 42             # over the shop (40)
+	layer = 42 if card == null else 91             # over the shop (40), over the card (90)
 	line.set_anchors_preset(Control.PRESET_FULL_RECT); line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.draw.connect(_draw_line); add_child(line)
-	if OS.get_cmdline_user_args().has("--a799-test"): add_child(load("res://scripts/level/a799/a799_test.gd").new())
+	if card == null and OS.get_cmdline_user_args().has("--a799-test"): add_child(load("res://scripts/level/a799/a799_test.gd").new())
+	if card != null and OS.get_cmdline_user_args().has("--f1062-test"): add_child(load("res://scripts/level/f1062/f1062_test.gd").new())
 
 ## seconds the HUD's line still has: its voice, or the time it takes to read
 static func left() -> float:
@@ -34,7 +49,7 @@ static func left() -> float:
 func _process(_dt: float) -> void:
 	var h = Game.hud
 	if h == null: return
-	var open: bool = int(shop.open_i) >= 0 and get_tree().paused
+	var open := _open_now()
 	if not open:
 		if held: _give_back(h)
 		return
@@ -43,7 +58,7 @@ func _process(_dt: float) -> void:
 		S322.cleared()
 		var p := S322.next_pending()
 		if not p.is_empty(): h._subtitle(p.id, p.sp, p.text)
-	var key := "" if S322.shown_text == "" or not h.subtitles else "%s|%s|%s|%s" % [h.sub_who, S322.shown_text, h.sub_large, shop.bench.visible]
+	var key := "" if S322.shown_text == "" or not h.subtitles else "%s|%s|%s|%s" % [h.sub_who, S322.shown_text, h.sub_large, _bench()]
 	if key != _key: _key = key; line.queue_redraw()
 
 func _give_back(h) -> void:
@@ -66,7 +81,8 @@ func _draw_line() -> void:
 		if h.sub_large: fs = 25                      # two lines: this size still fits under the shop
 	var wrap := S322.balanced_width(f, text, room - nw - 44.0, fs)
 	var sz := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, wrap, fs)
-	var foot: float = float(shop.bench._off.y) + BENCH * float(shop.bench._sc) if shop.bench.visible else line.size.y - FOOT
+	var foot: float = float(shop.bench._off.y) + BENCH * float(shop.bench._sc) if _bench() else line.size.y - FOOT
+	if card != null: foot = line.size.y * CARD_TITLE + UNDER_TITLE + sz.y + 12.0
 	var r := Rect2((line.size.x - sz.x - nw - 44.0) * 0.5, foot - sz.y - 12.0, sz.x + nw + 44.0, sz.y + 12.0)
 	line.draw_colored_polygon(HD.rrect(r.grow(2), 14), Color(HD.INK, 0.95))
 	line.draw_colored_polygon(HD.rrect(r, 12), Color(0.03, 0.05, 0.11, 0.97))
