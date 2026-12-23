@@ -17,6 +17,7 @@ extends RefCounted
 ## shadows. No instance uniforms.
 ##   --no-look64   leave it out        --look64-stats   print counts and timing
 
+const G936 := preload("res://scripts/level/g936/g936.gd")
 const Air582 := preload("res://scripts/level/air582/air582.gd")      # hang things on what is drawn
 const H565 := preload("res://scripts/level/hover565/hover565.gd")
 const Vault574 := preload("res://scripts/level/trim530/vault574.gd")
@@ -591,7 +592,7 @@ static func _vent(T: Transform3D) -> void:
 	_add(_hang(), _decal("streak"), T * _tf(Vector3(0.1, y - 0.25, 0.01), Vector3(0.6, 0.9, 1)), Color(0.25, 0.2, 0.15, 0.5))
 
 static func _conduit(T: Transform3D, hp: float) -> void:
-	var x := _rng.randf_range(-0.5, 0.5)
+	var x := _rng.randf_range(-0.5, 0.5); T = G936.aside(T, x)
 	if Trim530.on(): Trim530.fuse_box(_k(), T, x, Color(0.34, 0.4, 0.42))
 	else:
 		_add(TK.box_mesh(), _tint(), T * _tf(Vector3(x, 1.1, 0.12), Vector3(0.45, 0.55, 0.2)), Color(0.34, 0.4, 0.42), true)
@@ -601,7 +602,7 @@ static func _conduit(T: Transform3D, hp: float) -> void:
 	_add(TK.cyl_mesh(6), _tint(), T * _tf(Vector3(x + 0.7, hp - 0.2, 0.06), Vector3(0.05, 1.3, 0.05), Vector3(0, 0, PI / 2)), Color(0.12, 0.12, 0.13))
 
 static func _notice(T: Transform3D) -> void:
-	var x := _rng.randf_range(-0.6, 0.6)
+	var x := _rng.randf_range(-0.6, 0.6); T = G936.aside(T, x)
 	if Trim530.on(): Trim530.board(_k(), T, x)
 	else:
 		_add(TK.box_mesh(), TK.mat("wood_dark"), T * _tf(Vector3(x, 1.6, 0.03), Vector3(0.9, 0.7, 0.05)), Color.WHITE, true)

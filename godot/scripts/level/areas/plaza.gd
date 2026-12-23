@@ -9,6 +9,7 @@ extends RefCounted
 ## Kept clear: the chute rail landing (-17.5, 17.5), the cargo lift landing (x 22, z 12..20), every exit lane,
 ## the vault approach (x 2..11, z 39..43), Gizmart (-15, 42) and the bot spawn ring (r 9.6 round (0, 30)).
 
+const G936 := preload("res://scripts/level/g936/g936.gd")
 const M := preload("res://scripts/mats.gd")
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const G503 := preload("res://scripts/level/goods503/goods503.gd")
@@ -341,6 +342,19 @@ static func _floor_art() -> void:
 		t.rotation.y = a
 
 # ---------------------------------------------------------------- shopfronts
+## g936: what the two rows of a shop's front take up along it, as [middle, half width] (the same steps as in shop() below)
+static func _low_row(along: float, door: float) -> Array:
+	var out := [[door, 0.8]]; var x := -along / 2 + 0.9
+	while x < along / 2 - 0.9:
+		if absf(x - door) > 1.4: out.append([x, 0.69])
+		x += 1.7
+	return out
+
+static func _top_row(along: float) -> Array:
+	var out := []; var x := -along / 2 + 1.0
+	while x < along / 2 - 0.8: out.append([x, 0.62]); x += 1.6
+	return out
+
 ## A two-storey shop: footprint r, front face "n"/"s"/"e"/"w", roof walkable at H. canopy = [from, to] along the
 ## facade (local x, metres from the facade centre); the canopy top (2.5) is a solid step.
 static func shop(r: Rect2, face: String, wall: String, title: String, sub: String, c: Color, stripes: Array, canopy: Vector2, door := 0.0) -> Node3D:
@@ -358,6 +372,10 @@ static func shop(r: Rect2, face: String, wall: String, title: String, sub: Strin
 	var bays := maxi(2, roundi(along / 3.0))
 	for i in bays + 1:
 		var x := -along / 2 + along * i / bays
+		if G936.ON and i > 0 and i < bays:      # g936: each storey's piece stands between that storey's windows, not across one
+			bx(Vector3(G936.beside(x, _low_row(along, door)), 1.115, 0.08), Vector3(0.32, 2.23, 0.16), "cream", false, f)
+			bx(Vector3(G936.beside(x, _top_row(along)), 3.385, 0.08), Vector3(0.32, 2.03, 0.16), "cream", false, f)
+			continue
 		bx(Vector3(x, 2.2, 0.08), Vector3(0.32, 4.4, 0.16), "cream", false, f)
 	# door with a brass frame and a warm lamp
 	bx(Vector3(door, 1.15, 0.03), Vector3(1.3, 2.2, 0.1), "glass", false, f)
