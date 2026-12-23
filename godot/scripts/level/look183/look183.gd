@@ -82,6 +82,7 @@ const Plaza := preload("res://scripts/level/areas/plaza.gd")
 const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
 const FLOOR_PAINT := ["e8b84a", "3fa6a8"]
+const G873 := preload("res://scripts/level/g873/g873.gd")
 const CHAOS_TEX := ["luggage_cart", "sign_bent"]
 const PAINT_CODE := """
 shader_type spatial;
@@ -164,6 +165,7 @@ func _chaos_textures() -> void:
 			if not done.has(m):
 				# grey / metal sheets get the deck-plate set (rivets and plate seams read at prop size), the rest painted metal
 				var greyish := m.albedo_color.s < 0.18
+				if kind == "luggage_cart" and G873.wanted(): greyish = false     # g873: a whole hatch grid of building plates on a cart's back panel
 				done[m] = M.surface("deck" if greyish else "paint", m.albedo_color * (1.15 if greyish else 1.0), m.metallic, maxf(m.roughness, 0.45), 1.6 if greyish else 1.1)
 			am.surface_set_material(i, done[m]); n += 1
 	if OS.get_cmdline_user_args().has("--look183-log"): print("[look183] chaos surfaces textured: ", n)

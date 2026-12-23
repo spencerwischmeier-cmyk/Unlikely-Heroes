@@ -32,6 +32,10 @@ uniform float variation = 1.0;
 uniform float m82 = 1.0;
 // g632: 1 on the cobbled floors on PC (set by ground.gd; scripts/level/g632/g632.gd). Off, that code is compiled out on phones.
 uniform float g632 = 0.0;
+// g873: what a tiled floor is made of up close on PC: 1 stone or clay, 2 wood, 3 tread plate (set by ground.gd;
+// scripts/level/g873/g873.gd). g873s: the same for the side faces. Off, that code is compiled out on phones.
+uniform float g873 = 0.0;
+uniform float g873s = 0.0;
 instance uniform vec4 rect = vec4(-100000.0, -100000.0, 100000.0, 100000.0);
 instance uniform float seed = 0.0;
 
@@ -39,6 +43,22 @@ instance uniform float seed = 0.0;
 float pave_grain(vec2 p, vec2 dx, vec2 dy) {
 	vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
 	return textureGrad(macro, p / 0.31, dx / 0.31, dy / 0.31).b * 0.6 + textureGrad(macro, q / 0.97, dx / 0.97, dy / 0.97).b * 0.4;
+}
+
+// g873: height of the material's own grain at p (metres, x along a plank), 0..1 around 0.55. Two samples.
+float own_grain(vec2 p, float kind, vec2 dx, vec2 dy) {
+	if (kind > 2.5) {        // rolled steel: short scuffs in two directions
+		vec2 a = vec2(1.6, 0.11), b = vec2(0.13, 1.9);
+		return textureGrad(macro, p / a, dx / a, dy / a).b * 0.5 + textureGrad(macro, p / b, dx / b, dy / b).b * 0.5;
+	} else if (kind > 1.5) { // wood: long fibres along the plank
+		vec2 a = vec2(2.3, 0.17), b = vec2(3.1, 0.62);
+		return textureGrad(macro, p / a, dx / a, dy / a).b * 0.65 + textureGrad(macro, p / b + 0.37, dx / b, dy / b).b * 0.35;
+	}
+	return pave_grain(p, dx, dy);
+}
+// how much the grain does: x colour, y roughness, z relief
+vec3 own_amount(float kind) {
+	return kind > 2.5 ? vec3(0.3, 0.55, 0.35) : kind > 1.5 ? vec3(0.75, 0.4, 1.1) : vec3(0.6, 0.35, 1.5);
 }
 
 varying vec3 wpos;
@@ -131,6 +151,18 @@ void fragment() {
 				vec2 gr = -vec2(gx - g0, gz - g0) * mix(1.7, 3.0, pj) * pd;
 				dn = R * gr; dn.y = -dn.y;
 			}
+		} else if (g873 > 0.0) {
+			// the grain of the clay, wood or steel itself, not a small copy of the whole tiled floor
+			if (df > 0.01) {
+				vec2 p = uv * tile_m, dx = dFdx(p), dy = dFdy(p);
+				vec3 k = own_amount(g873) * df;
+				float g0 = own_grain(p, g873, dx, dy);
+				float gx = own_grain(p + vec2(0.0025, 0.0), g873, dx, dy);
+				float gy = own_grain(p + vec2(0.0, 0.0025), g873, dx, dy);
+				col *= 1.0 + (g0 - 0.55) * k.x;
+				rough = clamp(rough + (g0 - 0.55) * k.y, 0.0, 1.0);
+				dn = -vec2(gx - g0, g0 - gy) * k.z;
+			}
 		} else if (df > 0.01) {
 			mat2 D = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8));
 			vec2 uvd = D * uv * 4.37 + vec2(0.17, 0.53);
@@ -182,7 +214,17 @@ void fragment() {
 		rough = a.a;
 		vec3 tx = tnorm(nx, nrm_depth), tz = tnorm(nz, nrm_depth);
 		float sdf = m82_fade(wpos, CAMERA_POSITION_WORLD);
-		if (sdf > 0.01) {
+		if (g873s > 0.0) {
+			if (sdf > 0.01) {
+				vec2 p = (wx > 0.5 ? ux : uz) * side_m, dx = dFdx(p), dy = dFdy(p);
+				vec3 k = own_amount(g873s) * sdf;
+				float g0 = own_grain(p, g873s, dx, dy);
+				vec2 gr = -vec2(own_grain(p + vec2(0.0025, 0.0), g873s, dx, dy) - g0, g0 - own_grain(p + vec2(0.0, 0.0025), g873s, dx, dy)) * k.z;
+				col *= 1.0 + (g0 - 0.55) * k.x;
+				rough = clamp(rough + (g0 - 0.55) * k.y, 0.0, 1.0);
+				tx = normalize(vec3(tx.xy + gr, tx.z)); tz = normalize(vec3(tz.xy + gr, tz.z));
+			}
+		} else if (sdf > 0.01) {
 			vec4 adx = texture(alb, vec3(ux * 3.7, side_layer)), adz = texture(alb, vec3(uz * 3.7, side_layer));
 			vec4 amx = textureLod(alb, vec3(ux * 3.7, side_layer), 6.0), amz = textureLod(alb, vec3(uz * 3.7, side_layer), 6.0);
 			col *= 1.0 + dot(mix(adz.rgb - amz.rgb, adx.rgb - amx.rgb, wx), vec3(0.333)) * 0.9 * sdf;
