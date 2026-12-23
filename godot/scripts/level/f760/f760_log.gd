@@ -9,7 +9,8 @@ extends Node
 ##   LANE   t drift len ran                         each charge: how far the Chief stood from the drawn start when he set off,
 ##                                                  how far the lane said he'd go, how far he went
 ##   BORN   t who                                   a rivet that left from the far side of something solid (hit or not)
-##   VIEW   t secs                                  the lens had no clear look at Vesk for this long at a stretch (over 0.5 s)
+##   VIEW   t secs                                  the lens had no clear look at Vesk for this long at a stretch (over 0.3 s)
+##   CVIEW  t secs                                  the same for the Chief, with what he was doing
 ##   SUM    counts
 const T259L := preload("res://scripts/level/tell259/tell259_log.gd")
 const F := preload("res://scripts/level/f760/f760.gd")
@@ -30,6 +31,10 @@ var drive := OS.get_cmdline_user_args().has("--f760-charges")     # he charges e
 var started := {}
 var why := {}
 var by_what := {}
+var c_lost := 0.0
+var c_by := {}
+var c_brain := ""
+const SPELL := 0.3              # s
 var blocker := ""
 var last_v := Vector3.ZERO
 var went := false
@@ -77,11 +82,21 @@ func _clear(a: Vector3, p: Vector3, slack: float) -> bool:
 		if h.is_empty() or (h.position as Vector3).distance_to(p) < slack: return true
 		# (a railing or the open fence above it: posts and bars, the eye goes through)
 		var open := F.open_fence(h.collider)
-		if not open and not preload("res://scripts/level/chief423/chief423.gd").hidden(h.rid):
-			blocker = "%s<%s y%.1f" % [h.collider.name, h.collider.get_parent().name, h.position.y]
+		if not open and not preload("res://scripts/level/chief423/chief423.gd").hidden(h.rid) and not _gone92(h.rid):
+			var u423 = preload("res://scripts/level/chief423/chief423.gd").inst
+			var why := "" if u423 == null else " unit" if u423.units.has(h.rid) else " no unit"
+			blocker = "%s<%s%s y%.1f" % [h.collider.name, h.collider.get_parent().name, why, h.position.y]
 			return false
 		ex.append(h.rid)
 	return false
+
+## cam92 has this small prop hidden right now
+func _gone92(rid: RID) -> bool:
+	var c := get_viewport().get_camera_3d()
+	var rig: Node = c
+	while rig != null and not ("_c92" in rig): rig = rig.get_parent()
+	var c92 = rig.get("_c92") if rig else null
+	return c92 != null and c92._ent.has(rid) and c92._ent[rid].ms.size() > 0 and float(c92._ent[rid].k) > 0.4
 
 ## something solid (not the open fence, not what chief423 has hidden) between the lens and p
 func _shut(p: Vector3, slack: float) -> bool:
@@ -168,11 +183,21 @@ func _physics_process(dt: float) -> void:
 	for id in shots: if not live.has(id) and not shots[id].has("gone"): shots[id].gone = t
 	var c := get_viewport().get_camera_3d()
 	if c:
-		_count("view_n"); _count("chief_blocked" if br != "intro" and _shut(chief.center(), 1.0) else "chief_open")
-		if _clear(c.global_position, Game.player.global_position + Vector3(0, 1.0, 0), 0.3) or _clear(c.global_position, Game.player.global_position + Vector3(0, 1.5, 0), 0.3):
-			if lost > 0.5: _w("VIEW %.2f %.2f %s lens %s vesk %s" % [t, lost, JSON.stringify(by_what), str(c.global_position.snapped(Vector3.ONE * 0.1)), str(Game.player.global_position.snapped(Vector3.ONE * 0.1))]); _count("view_lost")
+		_count("view_n")
+		if br != "intro" and _shut(chief.center(), 1.0):
+			_count("chief_blocked"); c_lost += dt; c_by[blocker] = int(c_by.get(blocker, 0)) + 1
+			c_brain = br
+		else:
+			_count("chief_open")
+			if c_lost > SPELL: _w("CVIEW %.2f %.2f %s lens %s chief %s %s vesk %s" % [t, c_lost, JSON.stringify(c_by), str(c.global_position.snapped(Vector3.ONE * 0.1)), str(chief.global_position.snapped(Vector3.ONE * 0.1)), c_brain, str(Game.player.global_position.snapped(Vector3.ONE * 0.1))])
+			c_lost = 0.0; c_by = {}
+		var low := _clear(c.global_position, Game.player.global_position + Vector3(0, 1.0, 0), 0.3); var first := blocker
+		if low or _clear(c.global_position, Game.player.global_position + Vector3(0, 1.5, 0), 0.3):
+			if lost > SPELL: _w("VIEW %.2f %.2f %s lens %s vesk %s" % [t, lost, JSON.stringify(by_what), str(c.global_position.snapped(Vector3.ONE * 0.1)), str(Game.player.global_position.snapped(Vector3.ONE * 0.1))]); _count("view_lost")
 			lost = 0.0; by_what = {}
-		else: lost += dt; by_what[blocker] = int(by_what.get(blocker, 0)) + 1; _count("view_blocked")
+		else:
+			var k := "%s | %s" % [first.get_slice(" y", 0), blocker.get_slice(" y", 0)]      # (his middle | his head)
+			lost += dt; by_what[k] = int(by_what.get(k, 0)) + 1; _count("view_blocked")
 
 func _on_screen(b: Node3D) -> bool:
 	var c := get_viewport().get_camera_3d()

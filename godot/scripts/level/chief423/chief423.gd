@@ -30,6 +30,9 @@ extends Node
 
 static var ON := not OS.get_cmdline_user_args().has("--no-chief423")
 static var F669 := not OS.get_cmdline_user_args().has("--no-f669")
+## f854 (`--no-f854`): what still hid Vesk or the Chief. A hazard piece that cam92 happened to be hiding as he landed was left off
+## the list for the whole fight (the counterweight's jib post), and nothing was cleared in the second he drops in.
+static var F854 := not OS.get_cmdline_user_args().has("--no-f854")
 static var inst: Node = null
 const Device := preload("res://scripts/device.gd")
 
@@ -44,6 +47,7 @@ var t := 0.0
 var units := {}              # collider RID -> { ms: Array, box: AABB, name }
 var hid := {}                # collider RID -> hold left
 var fight := false
+var _in_t := 0.0             # f854: how long he has been dropping in
 var deck := AABB()
 var stats := {"hides": 0, "units": 0}
 var log_on := OS.get_cmdline_user_args().has("--chief423-units")
@@ -54,7 +58,7 @@ static func usable() -> bool:
 func _ready() -> void:
 	inst = self
 	Game.boss_defeated.connect(_on_defeated)
-	Game.boss_started.connect(func(n): if n == "CREW CHIEF": down_t = -1.0; fight = true; _late_units())
+	Game.boss_started.connect(func(n): if n == "CREW CHIEF": down_t = -1.0; _begin())
 	_tag.call_deferred()
 
 func _exit_tree() -> void:
@@ -182,7 +186,7 @@ func _late_units() -> void:
 			var ms: Array = []
 			for m in top.find_children("*", "MeshInstance3D", true, false):
 				var mi := m as MeshInstance3D
-				if mi.mesh == null or not mi.is_visible_in_tree(): continue
+				if mi.mesh == null or (not mi.is_visible_in_tree() and not F854): continue      # f854: cam92 may be hiding it right now (it's by the lens): it still belongs on the list
 				var mb: AABB = mi.global_transform * mi.get_aabb()
 				# (a hazard's block: its stencil, lifting eye and trim stick out past the collider a little)
 				if (bx as AABB).grow(0.35).encloses(mb) or ((bx as AABB).grow(0.5).has_point(mb.get_center()) and mb.size.length() < (bx as AABB).size.length() * 1.6 + 0.6): ms.append(mi)
@@ -222,8 +226,17 @@ static func hidden(rid: RID) -> bool:
 func _process(dt: float) -> void:
 	t += dt
 
+## his fight is on: list what was built after the level, and start clearing the view
+func _begin() -> void:
+	if F854 and fight: return        # (already on since he began to drop in)
+	fight = true
+	_late_units()
+
 func _physics_process(dt: float) -> void:
 	if units.is_empty(): return
+	if F854 and not fight and down_t < 0.0:
+		_in_t = _in_t + dt if _chief_alive() else 0.0
+		if _in_t > 0.1: _begin()     # (not in the frame that builds him)
 	if fight and (down_t >= 0.0 or not _chief_alive()): fight = false
 	if true:
 		var step := dt
