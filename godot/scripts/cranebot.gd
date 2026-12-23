@@ -74,6 +74,7 @@ const B495 := preload("res://scripts/level/boss495/boss495.gd")   # boss495: att
 const P39 := preload("res://scripts/systems/progress39.gd")   # ux39: JUMP! / GRIND! as big HUD words on touch screens
 var NAME := "CRANE BOT"          # (from spec: these were consts before boss33)
 var BOSS_HP := 200.0
+const O1070 := preload("res://scripts/level/o1070/o1070.gd")     # o1070: his end, spread over a few frames
 const F1043 := preload("res://scripts/level/f1043/f1043.gd")
 const BOOM := 10.0
 const JIB_Z := 1.4             # where the ripped-off jib sits on the turret (it reaches JIB_Z + BOOM)
@@ -1309,7 +1310,8 @@ func _dying(dt: float) -> bool:
 		var at := center()
 		FX.death_burst(at, 2.6, flash_mats.slice(0, 2), Color(1, 0.75, 0.3)); FX.explosion(position + Vector3(0, 1, 0), 2.0)
 		FX.shake(2.2); Snd.at("explode_big", at, 6, 0.0)
-		preload("res://scripts/systems/fx59.gd").big_moment(at - Vector3(0, 0.5, 0), 2.5, true)   # fx59: the extra-big moment
+		var rest: Array[Callable] = [func() -> void: dead_at.emit(at),      # o1070: what follows, one a frame
+			func() -> void: preload("res://scripts/systems/fx59.gd").big_moment(at - Vector3(0, 0.5, 0), 2.5, true)]   # fx59: the extra-big moment
 		var thrown: Array = []
 		if not no_feel:
 			# the cab blows off the turret and the magnet drops, tumbling with the scrap
@@ -1320,11 +1322,11 @@ func _dying(dt: float) -> bool:
 			FX.slow(0.4, 0.5)
 		var scrap := ScrapBurst.burst(get_parent(), at, 2.4, G931.paint(self, skin_mats), 26, thrown)
 		if not no_feel: G931.wreck(self, scrap)
-		for c in crates: if is_instance_valid(c): c.smash(true)
+		rest.append_array(O1070.crates(crates))
 		crates.clear()
 		rotation.z = 0.0
 		if pol: pol.on_dead()
-		_hide(); dead_at.emit(at)
+		_hide(); O1070.one_a_frame(self, rest)
 		return true
 	return false
 
