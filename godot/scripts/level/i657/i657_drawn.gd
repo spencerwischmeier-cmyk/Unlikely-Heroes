@@ -6,6 +6,10 @@ const KIND := preload("res://scripts/level/i657/i657_kind.gd")
 const CELL := 4.0
 const BIG := 260                 # cells: a piece that covers more is kept in a list of its own
 const MAX_FACES := 40000
+## i762 (`--no-i762` = off): the garden's grass blades are nothing to stand on even where sway300 gave them their own copy of the shader
+## (no file name left to know them by: on the conservatory's stone pool rim the blades beside it answered, and it had grass steps);
+## and where the piece on top has no kind, the piece it is built together with answers (the climbable hives: comb under a sheet roof)
+static var MEND: bool = not OS.get_cmdline_user_args().has("--no-i762")
 
 var grid := {}                   # Vector2i -> [index into the arrays below]
 var big: Array[int] = []
@@ -37,6 +41,7 @@ static func standable(g: MultiMeshInstance3D) -> Array:
 	if mm == null or mm.mesh == null or mm.transform_format != MultiMesh.TRANSFORM_3D or not wanted(g): return []
 	var m := g.material_override if g.material_override else (mm.mesh.surface_get_material(0) if mm.mesh.get_surface_count() > 0 else null)
 	if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.resource_path.contains("grass_tuft"): return []
+	if MEND and g.get_parent() and String(g.get_parent().name) == "GardenGrass": return []
 	return places(g)
 
 func copy_in(g: MultiMeshInstance3D, i: int, x: Transform3D) -> void:
@@ -96,7 +101,22 @@ func boxed(p: Vector3) -> Dictionary:
 			var kd := KIND.of(gi, mesh, material(gi, mesh, 0), bx.size.y)
 			if kd == "-" or kd == "" and bx.size.y < 0.06: continue
 			best = k; flat = f; bv = v; bk = kd
+	if best >= 0 and bk == "" and MEND: bk = _built_with(p, best)
 	return {} if best < 0 else { node = instance_from_id(ids[best]), kind = bk, flat = flat, k = best }
+
+## the kind of the smallest named piece round `p` that shares piece k's solid body; "" = it stands alone, or none has a kind
+func _built_with(p: Vector3, k: int) -> String:
+	var body := (instance_from_id(ids[k]) as Node).get_parent()
+	if not body is CollisionObject3D: return ""
+	var bk := ""; var bv := INF
+	for o: int in grid.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), []):
+		var bx := boxes[o]; var v := bx.size.x * bx.size.z
+		if o == k or copy[o] >= 0 or v >= bv or not bx.grow(0.05).has_point(p): continue
+		var mi := instance_from_id(ids[o]) as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.get_parent() != body: continue
+		var kd := KIND.of(mi, mi.mesh, material(mi, mi.mesh, 0), bx.size.y)
+		if kd != "" and kd != "-": bk = kd; bv = v
+	return bk
 
 ## the topmost drawn ground between p + up and p - down, past the stains lying on it: { node, mat, mesh, y, kind } or {}
 func under(p: Vector3, up := 0.12, down := 0.3) -> Dictionary:
