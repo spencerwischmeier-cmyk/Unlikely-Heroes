@@ -344,6 +344,7 @@ func _add_xp(id: String, n: int) -> void:
 		if OS.get_cmdline_user_args().has("--no-lvup-show"): Snd.play("weapon_v5" if after >= 5 else "weapon_levelup", -2, 0.0)   # else systems/levelup_show.gd plays the moment and its sounds
 		Snd.bark("dodger" if randf() < 0.6 else "vesk", "levelup", 1.0)
 		if player: FX.ring(player.global_position + Vector3(0, 0.1, 0), weapon_color(id), 1.4)
+		if preload("res://scripts/level/f792/f792.gd").ON: _store()     # f792: the new level goes into this save, not the next one
 		Game.save()
 	_store()
 	_emit_status(id)

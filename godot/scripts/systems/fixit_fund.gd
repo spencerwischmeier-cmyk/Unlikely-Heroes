@@ -88,6 +88,10 @@ func _restore() -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.0): return   # (after the level and the save are in)
 	if on("fund_statue"): _build_statue()
 
+## f792: Continue has just read the save (1 s after the build is still the title, with nothing owned yet)
+func reload_from_save() -> void:
+	if preload("res://scripts/level/f792/f792.gd").ON and on("fund_statue"): _build_statue()
+
 func _restock_toast(zone: String) -> void:
 	var names := []
 	for id in ITEMS: if ITEMS[id].get("after", "") == zone and not Game.has(id): names.append(ITEMS[id].name)

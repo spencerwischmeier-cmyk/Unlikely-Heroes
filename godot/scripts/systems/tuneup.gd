@@ -311,6 +311,10 @@ func _late_migrate() -> void:
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	if not OS.get_cmdline_user_args().has("--all-mods"): migrate()
 
+## f792: Continue has just read the save (_late_migrate ran on the title's blank data)
+func reload_from_save() -> void:
+	if preload("res://scripts/level/f792/f792.gd").ON and not OS.get_cmdline_user_args().has("--all-mods"): migrate()
+
 func _on_found(kind: String, id: String) -> void:
 	match kind:
 		"cache": if id.begins_with("sec_"): _pay(1, preload("res://scripts/level/text495/text495.gd").v("Secret cache", "Secret stash"))
