@@ -6,6 +6,7 @@ extends Node3D
 ## railing with their luggage and the rest crowd round waving for a seat.
 ## The boarding steps are solid, with an invisible wall at the top so Vesk can't step out onto the bridge.
 
+const G1059 := preload("res://scripts/level/g1059/g1059.gd")
 const M := preload("res://scripts/mats.gd")
 const E525 := preload("res://scripts/level/evac525/evac525.gd")
 
@@ -215,10 +216,11 @@ func _process(dt: float) -> void:
 
 func _contrail(dt: float) -> void:
 	if traffic == null or not traffic.has_method("_puff"): return
+	if G1059.ON and G1059.T517.ON: for g in glows: G1059.trail(traffic, g, dt)      # g1059: a closed trail, not a puff every 0.05 s
 	puff_t -= dt
 	if puff_t > 0.0: return
 	puff_t = 0.05
 	for g in glows:
 		var p: Vector3 = (g as Node3D).global_position
-		traffic._puff(p, Vector3(0, -1.0, 0), Color(1, 1, 1, 0.6), 3.0, 5.0)
+		if not (G1059.ON and G1059.T517.ON): traffic._puff(p, Vector3(0, -1.0, 0), Color(1, 1, 1, 0.6), 3.0, 5.0)
 		if rng.randf() < 0.5: traffic._puff(p, Vector3.ZERO, Color(1.0, 0.7, 0.35, 0.9), 1.6, 0.35)
