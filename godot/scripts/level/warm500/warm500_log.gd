@@ -102,6 +102,7 @@ static func looks(n: GeometryInstance3D) -> Array:
 		if me == null: continue
 		for s in me.get_surface_count():
 			var f := layout(me, s)
+			if n.has_meta("g630_%d" % s): continue      # drawn with g630's own material, which it lists itself
 			if n.material_overlay: out.append([n.material_overlay, f])
 			var m: Material = n.material_override
 			if m == null: m = n.get_active_material(s) if n is MeshInstance3D else me.surface_get_material(s)
