@@ -243,7 +243,7 @@ static func death(bot: Node) -> void:
 			tw.tween_property(m, "rotation", r0 + axis * 0.9 + Vector3(0, 2.5, 0), dur)
 			if not _phone: tw.tween_callback(func(): FX.smoke_trail(bot.center(), 0.7)).set_delay(dur * 0.5)
 			tw.tween_callback(func(): FX.dust(bot.global_position, 6, 0.8)).set_delay(dur - 0.02)
-	tw.chain().tween_callback(func(): bot._burst(true); bot.queue_free())
+	tw.chain().tween_callback(preload("res://scripts/level/o802/o802.gd").end.bind(bot))     # o802: takes its turn when several go at once
 
 ## How far the bot can slide along `dir` before a wall or the end of the floor (up to `want`).
 static func _clear(bot: Node, dir: Vector3, want: float) -> float:

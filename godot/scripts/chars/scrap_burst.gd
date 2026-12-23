@@ -15,6 +15,9 @@ static var _meshes := {}      # bit name -> [Mesh, Material]
 static var _unlit := {}       # livery material with its glow on -> the same without (shared)
 
 var pieces: Array = []        # { node, vel, spin, life, s0 }
+const O802 := preload("res://scripts/level/o802/o802.gd")             # o802: bursts that stand ready
+var kit: Array = []           # o802: a ready burst's own MeshInstance3Ds (empty: made for this one throw)
+var born := 0                 # o802: the frame it was thrown
 var ground := -INF
 var t := 0.0
 
@@ -32,9 +35,11 @@ static func burst(parent: Node, pos: Vector3, scale := 1.0, livery_mats: Array =
 	if parent == null or not parent.is_inside_tree(): return null
 	_load_bits()
 	count = preload("res://scripts/device.gd").scale(count, 3)   # fewer loose bits in browsers and on phones
-	var b: Node3D = load("res://scripts/chars/scrap_burst.gd").new()
-	b.name = "ScrapBurst"
-	parent.add_child(b)
+	var b: Node3D = O802.take(parent, count + (1 if eye else 0))
+	if b == null:
+		b = load("res://scripts/chars/scrap_burst.gd").new()
+		b.name = "ScrapBurst"
+		parent.add_child(b)
 	b.global_position = pos
 	b.call("_find_ground", pos)
 	# paint the shards with the bot's livery, minus any hit flash or charge glow it had on
@@ -52,7 +57,7 @@ static func burst(parent: Node, pos: Vector3, scale := 1.0, livery_mats: Array =
 		elif m is Material: paint.append(m)
 	livery_mats = paint
 	for i in count + (1 if eye else 0):
-		var mi := MeshInstance3D.new()
+		var mi: MeshInstance3D = MeshInstance3D.new() if b.kit.is_empty() else b.kit[i]
 		var plate := i % 3 == 2 and i < count
 		var key: String = ("plate" if i % 2 == 0 else "plate_bent") if plate else SMALL[i % SMALL.size()]
 		if i == count: key = "eye_lens"     # the bot's eye pops out last
@@ -63,9 +68,11 @@ static func burst(parent: Node, pos: Vector3, scale := 1.0, livery_mats: Array =
 			mi.mesh = bit[0]; mi.material_override = bit[1]
 		if plate and livery_mats.size() > 0:
 			mi.material_override = livery_mats[i % livery_mats.size()]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var s := scale * randf_range(0.8, 1.35) * (1.4 if plate else 1.0)
-		b.add_child(mi)
+		if b.kit.is_empty():
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			b.add_child(mi)
+		else: mi.transform = Transform3D.IDENTITY; mi.visible = true
 		mi.scale = Vector3.ONE * s
 		mi.position = Vector3(randf_range(-0.3, 0.3), randf_range(0.0, 0.4), randf_range(-0.3, 0.3)) * scale
 		mi.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
@@ -82,6 +89,7 @@ static func burst(parent: Node, pos: Vector3, scale := 1.0, livery_mats: Array =
 		var up := Vector3(randf_range(-0.6, 0.6), 1.0, randf_range(-0.6, 0.6)).normalized()
 		b.pieces.append({ node = n, vel = up * randf_range(5.0, 7.5) * sqrt(scale) + (gt.origin - pos).normalized() * 2.0,
 			spin = Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9)), life = LIFE * 1.1, s0 = n.scale.x, part = true })
+	if not b.kit.is_empty(): b.born = Engine.get_process_frames(); b.set_process(true); b.reset_physics_interpolation()
 	return b
 
 func _find_ground(pos: Vector3) -> void:
@@ -116,4 +124,7 @@ func _process(dt: float) -> void:
 		n.rotate_x(sp.x * dt); n.rotate_y(sp.y * dt); n.rotate_z(sp.z * dt)
 		if p.life < 0.3: n.scale = Vector3.ONE * p.s0 * maxf(0.01, p.life / 0.3)
 		if p.has("part") and C331.ON: C331.debris_hide(self, p)
-	if alive == 0 and t > 0.2: queue_free()
+	if not visible and not kit.is_empty() and Engine.get_process_frames() > born: visible = true; reset_physics_interpolation()     # o802: seen from its second frame, or it would smear from where it last lay
+	if alive == 0 and t > 0.2:
+		if kit.is_empty(): queue_free()
+		else: O802.give(self)

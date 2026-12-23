@@ -271,7 +271,7 @@ func _death_fx(self_destruct: bool) -> void:
 	fall_kind = "spiral" if HitReact.off else HitReact.pick(self, ["spiral", "drop", "pop"])
 	if fall_kind == "pop":
 		Snd.at("hr_popapart", center(), -4, 0.1, 0.05)
-		FX.stop(kill_stop() * 0.6); _burst(true); queue_free(); return
+		FX.stop(kill_stop() * 0.6); set_physics_process(false); preload("res://scripts/level/o802/o802.gd").end(self); return     # o802
 	fall_t = 1.1; spin_v = randf_range(8, 12) * (1 if randf() < 0.5 else -1)
 	velocity = velocity * 0.4 + Vector3(0, 2.0, 0)
 	if fall_kind == "drop":
