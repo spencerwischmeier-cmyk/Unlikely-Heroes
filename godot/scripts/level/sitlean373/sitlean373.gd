@@ -23,6 +23,7 @@ extends Node
 ## Global RNG rule (idle367): its own RandomNumberGenerator only.
 ## Off: `--no-sitlean373`. Logger: sitlean373_log.gd (`--sitlean373-log=<dir>/<tag>`).
 
+const L1083 := preload("res://scripts/level/l1083/l1083.gd")
 const U := preload("res://scripts/level/use371/use371.gd")
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-sitlean373")
@@ -179,6 +180,10 @@ static func solve_seat(fit: Dictionary, k: float, sl: Dictionary) -> Vector2:
 		if yb < -90.0: yb = seat_h - k * float(fit.get("seat", 0.3))
 	return Vector2(yb, float(sl.back_d) - zb)
 
+## where they sit on the bench of spot `s`, as solve_seat says it (l1083: with the bench's real front edge)
+static func seat_for(p: Dictionary, clip: String, k: float, s: Dictionary) -> Vector2:
+	return preload("res://scripts/level/l1083/l1083.gd").seat(solve_seat(_fit(p, clip), k, s.sl), p.species, clip, k, s.sl, float(inst.geom.back_z), float(s.prop.hx) / 0.98)
+
 ## a leaning body's distance toward the wall from the stand spot (world metres), or NAN when this wall won't do.
 ## `walls`: [height, distance to the wall from the spot] pairs (rays at the person's height bands)
 static func solve_lean(fit: Dictionary, k: float, walls: Array) -> float:
@@ -205,7 +210,7 @@ static func arrive(c: Node, p: Dictionary, s: Dictionary) -> bool:
 	var k: float = (p.node as Node3D).scale.y
 	if s.kind == "bench":
 		var clip: String = SEATS.bench[inst.rng.randi() % SEATS.bench.size()]
-		var off := solve_seat(_fit(p, clip), k, s.sl)
+		var off := seat_for(p, clip, k, s)
 		# where the body goes, in the world: on the seat (so it's right wherever exactly they stopped)
 		var sl: Dictionary = s.sl
 		var zb: float = float(sl.back_d) - off.y
@@ -264,7 +269,7 @@ func _start(c: Node, p: Dictionary, s: Dictionary, mode: String, clip: String, t
 func _in(p: Dictionary) -> void:
 	var sl: Dictionary = p.sl
 	var ap: AnimationPlayer = p.ap
-	sl.ph = "in"; sl.pt = 0.0
+	sl.ph = "in"; sl.pt = 0.0; sl.stand = p.pos; sl.on_layer = p.layer
 	if sl.mode == "sit":
 		ap.play("sl/sit_down", 0.3); p.anim = "sl/sit_down"
 	else:
@@ -287,6 +292,7 @@ static func stand(p: Dictionary, quick: bool) -> bool:
 
 func _out(p: Dictionary, quick: bool) -> void:
 	var sl: Dictionary = p.sl
+	L1083.stay(p)
 	sl.ph = "out"; sl.sp = QUICK if quick else 1.0
 	sl.from = sl.cur
 	p.u371_on = false if quick else p.get("u371_on", false)
@@ -319,6 +325,7 @@ func _step(p: Dictionary, dt: float) -> void:
 	var sl: Dictionary = p.sl
 	var m: Node3D = sl.m
 	if not is_instance_valid(m) or p.state == "gone": clear(p); return
+	L1083.stay(p)
 	# someone else took them over (a scare, a wave, a hop out of Vesk's way): back on the floor quickly
 	if sl.ph != "pop" and (p.state != "react" or not (String(p.anim).begins_with("sl/") or (sl.ph == "out" and p.anim == "idle"))):
 		if sl.ph == "turn":         # still on their feet: just let go

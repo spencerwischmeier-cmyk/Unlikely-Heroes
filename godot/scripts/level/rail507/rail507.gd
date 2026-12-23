@@ -82,4 +82,5 @@ static func saddle(post: Node3D, c: Curve3D, u: float) -> void:
 	for e in [[mesh, Transform3D(f.basis, f.origin - post.position)], [cap, Transform3D(Basis.IDENTITY, Vector3(0, 15.0, 0))]]:
 		var mi := MeshInstance3D.new(); mi.name = "Rail507Saddle"; mi.mesh = e[0]; mi.material_override = _mat("dark"); mi.transform = e[1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 90.0
+		mi.set_meta("rail507", true)      # (rod557 knows them by it)
 		post.add_child(mi)

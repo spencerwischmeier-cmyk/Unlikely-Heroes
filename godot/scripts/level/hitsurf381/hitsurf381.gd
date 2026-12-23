@@ -6,6 +6,7 @@ const S204 := preload("res://scripts/level/step204/step204.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
 const I830 := preload("res://scripts/level/i830/i830.gd")
 const I831 := preload("res://scripts/level/i831/i831.gd")
+const I1084 := preload("res://scripts/level/i1084/i1084.gd")
 const X496 := preload("res://scripts/level/fx496/fx496.gd")
 const I656 := preload("res://scripts/level/i656/i656_rec.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hitsurf381")
@@ -64,13 +65,15 @@ static func _at(p: Vector3, n := Vector3.ZERO) -> Array:
 	if not ready or _level != Game.level: return [0, ""]
 	var best := [0, ""]; var bv := INF
 	for e in _grid.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), []):
-		var bb: AABB = e[0]
-		if not bb.has_point(p) or float(e[1]) >= bv: continue
-		if n.y > 0.7 and p.y < float(e[4]) + 0.06: continue     # the floor under a thing is not the thing
-		var d := minf(minf(minf(p.x - bb.position.x, bb.end.x - p.x), minf(p.y - bb.position.y, bb.end.y - p.y)), minf(p.z - bb.position.z, bb.end.z - p.z))
-		if d > 0.35: continue
+		if float(e[1]) >= bv or not beside(e, p, n): continue
 		bv = e[1]; best = [e[2], e[3]]
 	return best
+
+## is p in this entry's box, near one of its sides
+static func beside(e: Array, p: Vector3, n: Vector3) -> bool:
+	var bb: AABB = e[0]
+	if not bb.has_point(p) or n.y > 0.7 and p.y < float(e[4]) + 0.06: return false     # the floor under a thing is not the thing
+	return minf(minf(minf(p.x - bb.position.x, bb.end.x - p.x), minf(p.y - bb.position.y, bb.end.y - p.y)), minf(p.z - bb.position.z, bb.end.z - p.z)) <= 0.35
 
 static func flags_at(p: Vector3, n := Vector3.ZERO) -> int:
 	return int(_at(p, n)[0])
@@ -268,7 +271,7 @@ static func mark(col: Object, p: Vector3, n: Vector3, s: String, msz: float, spa
 		if cg.x <= 0.04 and cg.y >= 0.9 and not (flags_at(p, n) & SIGN): X496.mark(col, p, n, s, msz)   # fx496: cracks, on a flat pane
 		return 0.0
 	if I830.on_grate(p): return 0.0      # i830: half of it would lie on air
-	var fl := flags_at(p, n)
+	var fl := I1084.flags(flags_at(p, n), p, n)      # i1084: the glow of what is drawn at the hit, not of a box as wide as an area
 	if fl & GLOW: stats.mark_glow += 1; return 0.0
 	if fl & SIGN: stats.mark_sign += 1; return 0.0
 	# on a curve (pipes, tanks, globes) a flat mark floats off or cuts in: half size, else none

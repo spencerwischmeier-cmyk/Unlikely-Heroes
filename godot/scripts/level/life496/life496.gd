@@ -19,6 +19,7 @@ extends Node
 ## check twice a second whether a layer's path grid was swapped.
 ## `--life496-log` prints the counts, the colliders behind the blocks and crowd145-test's path check every 30 s.
 
+const L1083 := preload("res://scripts/level/l1083/l1083.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-life496")
 const BUDGET_US := 1500
@@ -262,7 +263,7 @@ func _keep() -> void:
 ## people in a newly blocked cell step out on their own side; walkers through one plan again
 func _people(space: PhysicsDirectSpaceState3D) -> void:
 	for p in crowd.people:
-		if p.state == "gone" or p.state == "board": continue
+		if p.state == "gone" or p.state == "board" or L1083.at_spot(p): continue
 		var ly: Dictionary = crowd.layers[p.layer]
 		if (blocked[p.layer] as PackedInt32Array).is_empty(): continue
 		var c: Vector2i = crowd._cell(ly, p.pos)

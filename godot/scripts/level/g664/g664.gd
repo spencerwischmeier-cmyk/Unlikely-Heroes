@@ -11,6 +11,7 @@ extends Node3D
 ## `--g664-log` lists every bank, `--g664-probe` checks the built level and quits.
 
 const MIST := preload("res://shaders/g664_mist.gdshader")
+const O1017 := preload("res://scripts/level/o1017/o1017.gd")
 const LAYERS := [-62.0, -95.0]            # docks/sky.gd's thin cloud layers
 
 var _log := OS.get_cmdline_user_args().has("--g664-log")
@@ -54,6 +55,7 @@ func _foot(c: Vector3, h: Vector3) -> void:
 
 ## thin upright or leaning poles that end in mid-air. Their lower ends, not their boxes: some lean
 func _poles(L: Node3D) -> void:
+	if O1017.ON: _poles_quick(L); return
 	var st: Array = L.get_children()
 	while not st.is_empty():
 		var n: Node = st.pop_back()
@@ -72,6 +74,20 @@ func _poles(L: Node3D) -> void:
 		var c := Vector3(end.get_center().x, ab.position.y, end.get_center().z)
 		if banks.any(func(b) -> bool: return Vector2(c.x - b[0].x, c.z - b[0].z).length() < maxf(1.5, b[1].x * 0.4)): continue      # a root of a trunk, or the same pole twice
 		_bank(c + Vector3(0, 0.8, 0), Vector3(4.5, 5.5, 4.5), "pole")
+
+## o1017: the same poles in the same order
+func _poles_quick(L: Node3D) -> void:
+	var t0 := Time.get_ticks_usec(); var read := {}
+	for n in O1017.meshes(L):
+		if n.mesh is QuadMesh: continue
+		var ab: AABB = n.global_transform * n.mesh.get_aabb()
+		if ab.position.y > -13.0 or ab.size.y < 13.0 or maxf(ab.size.x, ab.size.z) > ab.size.y * 0.45: continue
+		var end := O1017.foot(n, ab.position.y + 0.8, 2.2, read)
+		if maxf(end.size.x, end.size.z) > 2.2: continue
+		var c := Vector3(end.get_center().x, ab.position.y, end.get_center().z)
+		if banks.any(func(b) -> bool: return Vector2(c.x - b[0].x, c.z - b[0].z).length() < maxf(1.5, b[1].x * 0.4)): continue
+		_bank(c + Vector3(0, 0.8, 0), Vector3(4.5, 5.5, 4.5), "pole")
+	if O1017.LOG: print("[o1017] poles %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 
 ## the far districts' rocks (straight under SkyWorld)
 func _rocks(sky: Node3D) -> void:

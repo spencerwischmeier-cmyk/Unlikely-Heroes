@@ -44,7 +44,7 @@ func _ready() -> void:
 	for n in Snd.streams:
 		var v = Snd.streams[n]
 		if v is String: _todo.append(v)
-	_todo = _todo.filter(func(p): return not _held.has(p) and ResourceLoader.exists(p))
+	_todo = _todo.filter(func(p): return not _held.has(p) and not preload("res://scripts/level/o1052/o1052.gd").later(p) and ResourceLoader.exists(p))
 
 func _process(_dt: float) -> void:
 	# a few requests at a time; collect what has finished

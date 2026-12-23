@@ -130,6 +130,7 @@ func _floor_paint() -> void:
 		var pm := _sm(PAINT_CODE)
 		pm.set_shader_parameter("paint", src.albedo_color if src else Color.WHITE)
 		mi.material_override = pm
+		preload("res://scripts/level/g1057/g1057.gd").lane(mi, src.albedo_color if src else Color.WHITE)      # g1057: on the stones, not over them
 		mi.scale.y *= 0.5
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n += 1

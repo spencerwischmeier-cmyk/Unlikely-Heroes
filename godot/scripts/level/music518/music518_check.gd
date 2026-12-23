@@ -5,6 +5,7 @@ extends Node
 const TR := ["area_plaza", "combat_a", "area_docks", "combat_b"]
 
 func _ready() -> void:
+	preload("res://scripts/level/o1052/o1052.gd").ON = false      # every theme is set up the moment it is asked for
 	await get_tree().create_timer(16.0).timeout
 	var dir: Node = Game.main.get_node_or_null("AudioDirector")
 	if dir: dir.set_process(false)

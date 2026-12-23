@@ -28,11 +28,16 @@ static func look_now() -> bool:
 	if not _wait or Engine.get_physics_frames() - _f0 < MIN_TICKS: return false
 	return not preload("res://scripts/level/boot299/boot299.gd")._builders_done(Game.level).has("ground.gd")
 
+static func _share() -> int: return preload("res://scripts/level/o1073/o1073.gd").BLACK_US if preload("res://scripts/level/o772/o772.gd")._black else SLICE_US      # o1073
+## o1073: a turn every frame while the title or the black cover hides the level (o870's purse had the search wait in line behind the others')
+static func turn(n: Node) -> bool:
+	if _wait and preload("res://scripts/level/o1073/o1073.gd").ON: return await preload("res://scripts/level/flake265/flake265.gd").frame(n)
+	return await preload("res://scripts/level/o870/o870.gd").frame(n)
 static func early() -> bool: return _wait
 static func waiting() -> bool: return _wait
 static func done() -> void: _wait = false
-static func slice() -> int: return SLICE_US if _wait else preload("res://scripts/level/spike498/spike498.gd").SLICE_US
-static func budget() -> float: return SLICE_US / 1000.0 if _wait else preload("res://scripts/level/hitch241/hitch241.gd").BUDGET_MS
+static func slice() -> int: return _share() if _wait else preload("res://scripts/level/spike498/spike498.gd").SLICE_US
+static func budget() -> float: return _share() / 1000.0 if _wait else preload("res://scripts/level/hitch241/hitch241.gd").BUDGET_MS
 
 ## the way a stall faces that is set up where the wreck at xf lay. calm172 clears the wrecks in the walking line a moment later (its
 ## record of them loses the facing, so those stalls have always stood square, live and restored): the early look keeps them so

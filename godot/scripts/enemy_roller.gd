@@ -26,6 +26,7 @@ extends "res://scripts/enemy.gd"
 
 const SPEED := 4.4
 const F914 := preload("res://scripts/level/f914/f914.gd")         # f914: gets off railings and posts
+const F1079 := preload("res://scripts/level/f1079/f1079.gd")      # f1079: gets out from between props
 const I856 := preload("res://scripts/level/i856/i856.gd")         # i856: landings answer the floor
 const F495 := preload("res://scripts/level/foes495/foes495.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
@@ -67,6 +68,9 @@ var detour_dir := Vector3.ZERO
 var detour_n := 0         # detours in a row (flips side each time)
 const RUSH_R := 3.8
 var tac_init := false
+var pen_t := 0.0          # f1079: how long it has got nowhere, from where, hops tried
+var pen_at := Vector3.ZERO
+var pen_n := 0
 var noticed := false      # o696: foes228 has let it loose on Vesk (that never goes back)
 var pin_on := false       # o696: close431 is watching it
 var high_on := false      # o696: ai212 is timing it up there
@@ -334,6 +338,7 @@ func _physics_process(dt: float) -> void:
 	var was := is_on_floor()
 	move_and_slide()
 	F914.settle(self, dt)
+	F1079.settle(self, dt)
 	var up := global_position.y - player.global_position.y >= 2.5
 	if O696.CHECK and not up and not high_on:
 		var was_at := global_position

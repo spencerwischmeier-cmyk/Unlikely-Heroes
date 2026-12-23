@@ -24,6 +24,7 @@ const I101 := preload("res://scripts/level/inter101/inter101.gd")   # inter101: 
 const W138 := preload("res://scripts/level/weapon138/weapon138.gd")   # weapon138: gun spring, bolt head glow, impact pops
 const R167 := preload("res://scripts/level/react167/react167.gd")
 const I91 := preload("res://scripts/level/inter91/inter91.gd")   # inter91: shots that hit the world answer back
+const G1061 := preload("res://scripts/level/g1061/g1061.gd")
 const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: the flash is seen at any frame rate
 const A297 := preload("res://scripts/level/aim297/aim297.gd")   # aim297: the flash stays on the gun when the bolt starts elsewhere
 const S218 := preload("res://scripts/level/splash218/splash218.gd")
@@ -148,7 +149,7 @@ func _paint_flash(f: Dictionary, c: Color, gold: bool, vent: bool) -> void:
 	if f.gold == key: return
 	f.gold = key
 	var col := Color(0.85, 1.0, 1.0) if vent else c
-	f.core.material_override = _mat(col, 2.0 if W138.on() else 3.0, true, _soft)
+	f.core.material_override = _mat(col, 2.0 if W138.on() else 3.0, true, G1061.soft(_soft))
 	f.a.material_override = _mat(col, 2.4, false, _streak_tex)
 	f.b.material_override = f.a.material_override
 

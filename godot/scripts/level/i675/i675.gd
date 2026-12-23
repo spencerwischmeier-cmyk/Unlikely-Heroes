@@ -27,16 +27,32 @@ static func shout(sp: String, line: String, voice_len: float, now: float, free_a
 ## the Crew Chief has one voice: a new shout ends the one before, so it takes the box from it too
 static func cuts_in(sp: String, shown_sp: String) -> bool: return on() and sp == "crew chief" and shown_sp == sp
 
+## a1085: subs322's clock (`until` is on it), which stands still under the pause menu. Read off the computer's own clock, a shout's line
+## was over before it began once the player had spent two seconds in that menu, for the rest of the session.
+static var A1085 := not OS.get_cmdline_user_args().has("--no-a1085")
+static func _now() -> float:
+	return preload("res://scripts/level/f939/f939.gd").menu_sec() if A1085 else Time.get_ticks_msec() / 1000.0
+
+## a1085: a cast line takes the box from a shout that is still being said or has not been read yet: it moves up to the small line
+static func carry(sp: String, line: String, end: float, now: float) -> void:
+	if not A1085 or not on() or line.length() > MAX_CHARS or end - now < 0.2: return
+	text = line; who = sp; _y = -1.0; until = end
+
+## t1095: cut off in its first moments it still had over a second of voice left, so it was sent to wait for the box instead, and was
+## over long before the box was free: heard, never written again. true = its voice ends too soon for that, it moves up as well
+static func moves_up(sp: String, line: String, end: float, free_at: float) -> bool:
+	return A1085 and on() and sp == "crew chief" and line.length() <= MAX_CHARS and end - free_at < 1.0
+
 static func alpha(now: float) -> float: return clampf((until - now) / 0.25, 0.0, 1.0) if text != "" else 0.0
 
 ## what hud500 watches to know the subtitles need drawing again
 static func key() -> Array:
-	var a := alpha(Time.get_ticks_msec() / 1000.0)
+	var a := alpha(_now())
 	return [text, a] if a > 0.0 else []
 
 ## hud._draw_subs, before the box: `h` is the HUD, `top` the top of the box with its name tag (or the box's floor when none is up)
 static func draw(h, top: float) -> void:
-	var a := alpha(Time.get_ticks_msec() / 1000.0)
+	var a := alpha(_now())
 	if a <= 0.0 or not h.subtitles or h._cut_on: return
 	if _y < 0.0 or h.sub_a > 0.5: _y = top - 8.0
 	var fs: int = 26 if h.sub_large else 19

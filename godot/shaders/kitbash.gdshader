@@ -39,6 +39,8 @@ float noise(vec3 x) {
 float fbm3(vec3 p) { return 0.5 * noise(p) + 0.3 * noise(p * 2.03 + 1.7) + 0.2 * noise(p * 4.11 + 3.1); }
 // g752 (`--no-g752`; PC only, aaa_g752.gd makes it 1.0): within a few metres rust ends in flakes instead of a soft blur
 const float g752 = 0.0;
+// g1056 (`--no-g1056`; PC only, aaa_g1056.gd makes it 1.0): rust is scale on the metal, not lumps in it
+const float g1056 = 0.0;
 float g752_flake(vec3 p) { return noise(p * 31.0) * 0.55 + noise(p * 83.0 + 4.0) * 0.45 - 0.5; }
 
 void vertex() {
@@ -126,7 +128,7 @@ void fragment() {
 		met = mix(0.15 + metal * 0.3, 0.9, max(chipm, rivet)) * (1.0 - rr);
 		rough = clamp(mix(0.4 + 0.18 * n1, 0.28, chipm) + rr * 0.45, 0.08, 1.0);
 		cc = (1.0 - chipm) * (1.0 - rr) * 0.3;
-		nd = 0.35 + rr * 1.2 + seam * (1.0 - near752);
+		nd = 0.35 - 0.1 * g1056 + rr * mix(1.2, 0.2, g1056) + seam * (1.0 - near752);
 	}
 	// grime pools at the foot, darkens undersides; dust and oil film on top faces
 	float foot = 1.0 - smoothstep(0.0, 0.5 + 0.5 * n1, lpos.y + h.y);
@@ -143,7 +145,7 @@ void fragment() {
 	vec3 an2 = abs(wnrm);
 	vec2 tuv = (an2.x > an2.y && an2.x > an2.z) ? wpos.zy : (an2.y > an2.z ? wpos.xz : wpos.xy);
 	vec3 pn = texture(pit_nrm, tuv * 0.9).rgb;
-	if (df > 0.01) pn = vec3(pn.xy + (texture(pit_nrm, tuv * 3.7 + 0.21).xy - 0.5) * 1.1 * df, pn.z);
+	if (df > 0.01) pn = vec3(pn.xy + (texture(pit_nrm, tuv * 3.7 + 0.21).xy - 0.5) * mix(1.1, 0.5, g1056) * df, pn.z);
 	NORMAL_MAP = pn;
 	NORMAL_MAP_DEPTH = nd;
 }

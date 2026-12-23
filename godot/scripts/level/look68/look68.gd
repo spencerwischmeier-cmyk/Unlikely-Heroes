@@ -594,6 +594,7 @@ static func _patch_panel(T: Transform3D, h: float) -> void:
 	var y := _rng.randf_range(0.8, maxf(1.0, minf(h - ph, 2.8)))
 	var x := _rng.randf_range(-0.5, 0.5)
 	var c := _paint()
+	if preload("res://scripts/level/g1056/g1056.gd").bare(T.origin): _rng.randf(); return      # not across the ship's door or the shack's window
 	G961.hold("patch", T, G961.box(x, y + ph / 2, w * 0.9, ph * 0.9))
 	_scrap("plate", T, Vector3(x, y + ph / 2, 0.05), Vector3(PI / 2, 0, _rng.randf_range(-0.05, 0.05)), Vector3(w, 1, ph), c, true)
 	for cx in [-1, 1]:

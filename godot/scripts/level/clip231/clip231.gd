@@ -14,6 +14,7 @@ extends Node
 ##    player, bots and collisions are untouched. (`--no-clip231-grid` leaves the grid as it was.)
 ## `--clip231-log` prints what moved and how many cells were blocked per layer.
 
+const L1083 := preload("res://scripts/level/l1083/l1083.gd")
 const O638 := preload("res://scripts/level/o638/o638.gd")
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const P499 := preload("res://scripts/level/perf499/perf499.gd")
@@ -507,6 +508,7 @@ func _grid_tail() -> bool:
 	var moved := 0
 	for p in crowd.people:
 		if not _blocked.has(int(p.layer)) or p.state == "gone" or p.state == "queue": continue
+		if L1083.at_spot(p): continue
 		var ly: Dictionary = lys[p.layer]
 		if crowd._walk_at(ly, crowd._cell(ly, p.pos)) == 0:
 			var c: Vector2i = crowd._nearest_walk(ly, p.pos)
@@ -571,6 +573,7 @@ func _repath_layer(li: int) -> void:
 	var ly: Dictionary = crowd.layers[li]
 	for p in crowd.people:
 		if int(p.layer) != li or p.state == "gone" or p.state == "queue": continue
+		if L1083.at_spot(p): continue
 		if crowd._walk_at(ly, crowd._cell(ly, p.pos)) == 0:
 			var c: Vector2i = crowd._nearest_walk(ly, p.pos)
 			if c.x >= 0 and not preload("res://scripts/level/l998/l998.gd").walks_out(crowd, p):   # l998

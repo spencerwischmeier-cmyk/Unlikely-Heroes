@@ -99,6 +99,11 @@ func _visit(d: Node) -> void:
 	elif d is MeshInstance3D:
 		if d.has_meta(&"i656"):
 			if part("wires"): _line(d)
+		elif d.has_meta(&"i1067"):      # i1067: the gardening corners
+			var m: Array = d.get_meta(&"i1067"); var nm: String = m[0]; var w: Array = preload("res://scripts/level/i1067/i1067.gd").ROW[nm]
+			if part(w[1]):
+				for c: Node in d.get_children(): if c.name.begins_with("P532_"): Fix499.drawn(c as MeshInstance3D)
+				Fix499.drawn(d); _thing(nm, w, d, d.global_transform, _boxes(w[0], m[1]), { mi = d, node = d, loc = d.transform })
 		elif I761.on() and part("props"):
 			var k := I761.model(d)
 			if k != "": _single(d, k)

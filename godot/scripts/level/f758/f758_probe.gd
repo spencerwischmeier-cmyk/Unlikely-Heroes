@@ -32,7 +32,7 @@ var _grace := 0.0         # s after he was put back
 var trace := OS.get_cmdline_user_args().has("--f758-trace")   # every frame under 0.6 m
 
 func _ready() -> void:
-	process_priority = 1500
+	process_priority = 2000      # f1040: after pc127 (1000) and jitter263 (1500) have put the lens where it is drawn; before them it read the frame before
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--f758="): out = a.get_slice("=", 1)
 		if a.begins_with("--f758-seed="): seed_n = int(a.get_slice("=", 1))
@@ -61,8 +61,10 @@ func _process(dt: float) -> void:
 	if who == "-": return
 	var p: Vector3 = Game.player.global_position
 	if Game.player.grounded and not places.any(func(q): return Vector3(q[0], q[1], q[2]).distance_to(p) < 2.0): places.append([p.x, p.y, p.z, who]); _save()
+	if float(trav.get("t")) < 0.1: return      # f1040: the test has just put him somewhere else and the camera is still on its way there
 	var d := _dist()
 	frames += 1
+	if trace and d < 1.3: print("[f758]   %s f %d t %.2f  %.2f m %s" % [who, frames, trav.get("t") if trav.get("t") is float else -1.0, d, _say()])
 	if d < NEAR: under[0] += 1
 	if d < 0.3: under[1] += 1
 	if d < NEAR and (spell.is_empty() or spell.who == who):
@@ -85,7 +87,8 @@ func _turn(dt: float) -> void:
 	if OS.get_cmdline_user_args().has("--f758-count"): _count(); return
 	t += dt
 	if i < 0 or t >= EACH:
-		if i >= 0 and now.d < NEAR: found.append(now)
+		if i >= 0 and now.d < NEAR: found.append(now); print("[f758] NOW %.2f m, %.2f s / %.2f s, place %d %s: %s" % [now.d, now.t, now.t3, i, now.who, now.s])
+		if i % 10 == 9: print("[f758] at %d: frames %d under %s steps %s" % [i, frames, under, steps])
 		i += 1; t = 0.0
 		if i >= places.size(): _end(); return
 		var q: Array = places[i]

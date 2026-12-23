@@ -14,7 +14,7 @@ const M319 := preload("res://scripts/level/mem319/mem319.gd")
 ## the small things a shot flies through -> what they are made of. The cases had no surface in i798's list
 const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a job nobody picks up before the game closes
 const KINDS := ["cone", "duffel", "sandbags", "sawhorse", "mk_jars", "mk_baskets", "mk_stools", "mk_crate_spill", "mk_crate_fruit", "mk_sacks", "mk_spice_sacks",
-	"mk_rug_rolls", "mk_tarp_pile"]
+	"mk_rug_rolls", "mk_tarp_pile", "garden_can", "garden_sack", "garden_barrow", "garden_rake"]      # (garden_*: i1067)
 const CASES := { "suitcase_teal": "cloth", "suitcase_coral": "cloth", "suitcase_mustard": "cloth" }
 const PAUSE := 0.3              # s before the same prop throws chips again. Its own clock: a fast shot often grazes the box a step before it is in
 const EVERY := 8                 # frames between two meshes read

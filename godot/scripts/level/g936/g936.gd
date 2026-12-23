@@ -12,6 +12,7 @@ extends RefCounted
 ##            (look64.gd dresses the walls before env361.gd adds the windows): both step into the free wall beside them.
 ## Same places, sizes, sills and shutters for every window.
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g936") and preload("res://scripts/device.gd").tier() == "pc" and not preload("res://scripts/device.gd").lite()
+const G1076 := preload("res://scripts/level/g1076/g1076.gd")
 const DARK := "k_glass_2a3a48"               # the market houses' own name for the glass of a window with nobody home
 const COOL := Vector3(0.6, 0.8, 1.0)         # what tints a room without a lamp
 const GLARE := 0.24                          # and how much sky its glass shows
@@ -74,6 +75,10 @@ static func _cut(a: Array, tex: Texture2D) -> ArrayMesh:
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var ov := PackedVector3Array(); var on := PackedVector3Array(); var ou := PackedVector2Array()
 	for t in range(0, ix.size(), 3):
 		var c := (uv[ix[t]] + uv[ix[t + 1]] + uv[ix[t + 2]]) * 250.0
+		if G1076.ON and G1076.roof(v[ix[t]], v[ix[t + 1]], v[ix[t + 2]]):
+			var up := (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]]).normalized()
+			for i in 3: ov.append(v[ix[t + i]]); on.append(up); ou.append(uv[ix[t + i]])
+			continue
 		for r in PANES:
 			if not (r.has_point(c) or r.has_point(uv[ix[t]] * 750.0) or r.has_point(uv[ix[t + 1]] * 750.0) or r.has_point(uv[ix[t + 2]] * 750.0)): continue
 			var face := (v[ix[t + 2]] - v[ix[t]]).cross(v[ix[t + 1]] - v[ix[t]]).normalized()

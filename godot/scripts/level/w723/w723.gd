@@ -8,6 +8,7 @@ extends RefCounted
 ## f758 (2026-12-23, `--no-f758` = off): up twice as fast, and further (measured along the traversal routes, f758_probe.gd).
 const Device := preload("res://scripts/device.gd")
 static var F758: bool = not OS.get_cmdline_user_args().has("--no-f758")
+const F1040 := preload("res://scripts/level/f1040/f1040.gd")
 const ROOM := 0.72         # m from his chest to the lens
 const CHEST := 1.2         # m over his feet
 const AHEAD := 0.1        # s of his rise looked ahead
@@ -22,14 +23,16 @@ static var _q := PhysicsShapeQueryParameters3D.new()
 
 ## `now` = the lift in hand; returns the next one
 static func lift(rig: Node3D, p: Node3D, vy: float, boom: float, now: float, dt: float, ex: Array[RID]) -> float:
-	var want := 0.0
+	var want := 0.0; var least := 0.0
 	var lens: Vector3 = rig.global_position + (rig.pitch_node as Node3D).global_basis.z * boom
 	if boom < SHORT:
 		var chest := p.global_position + Vector3(0, CHEST + maxf(vy, 0.0) * AHEAD, 0)
 		var side2 := Vector2(lens.x - chest.x, lens.z - chest.z).length_squared()
 		if side2 < ROOM * ROOM: want = clampf(chest.y + sqrt(ROOM * ROOM - side2) - lens.y, 0.0, MOST)
+		least = minf(F1040.at_once(side2, chest.y - lens.y), want)      # f1040
 	if want <= 0.0 and now < 0.002: return 0.0
 	var next := lerpf(now, want, 1.0 - exp(-(UP if want > now else DOWN) * dt))
+	next = maxf(next, least)
 	# never up into anything, the way back down included (he may have moved under a roof by then)
 	_ball.radius = 0.16
 	_q.shape = _ball; _q.collision_mask = 1; _q.exclude = ex

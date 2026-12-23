@@ -30,6 +30,7 @@ extends Node
 const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: nobody at rest
+const L1083 := preload("res://scripts/level/l1083/l1083.gd")   # l1083: people on benches keep their own height
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
@@ -87,7 +88,7 @@ func _process(dt: float) -> void:
 	if crowd.get("ready_") != true or crowd.get("paused") == true: return
 	for p in O620.awake(crowd):
 		if O620.ON and not (p.near and p.active):      # o620: out of range is the usual answer, asked first
-			if p.has("c256") and p.ap != null and p.state != "gone" and not _released(p.c256): _release(p)
+			if p.has("c256") and p.ap != null and p.state != "gone" and not _released(p.c256, p): _release(p)
 			continue
 		if p.ap == null or p.state == "gone": continue
 		var n: Node3D = p.node
@@ -107,13 +108,13 @@ func _rec(p: Dictionary, n: Node3D) -> Dictionary:
 ## a person who left the near range: the model goes back to its own height, any override is dropped
 func _release(p: Dictionary) -> void:
 	var r: Dictionary = p.c256
-	if is_instance_valid(r.m): (r.m as Node3D).position.y = 0.0
+	if is_instance_valid(r.m) and not L1083.held(p): (r.m as Node3D).position.y = 0.0
 	r.off = 0.0; r.fresh = true
 	if r.mode != "": r.mode = ""
 
 ## o620: _release has already done all it does
-func _released(r: Dictionary) -> bool:
-	return r.fresh and r.off == 0.0 and r.mode == "" and is_instance_valid(r.m) and (r.m as Node3D).position.y == 0.0
+func _released(r: Dictionary, p: Dictionary) -> bool:
+	return r.fresh and r.off == 0.0 and r.mode == "" and is_instance_valid(r.m) and ((r.m as Node3D).position.y == 0.0 or L1083.held(p))
 
 func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	var r := _rec(p, n)
@@ -223,6 +224,7 @@ func _match(ap: AnimationPlayer, clip: String, strides: Dictionary, v: float, sc
 func _ground(p: Dictionary, n: Node3D, r: Dictionary, ap: AnimationPlayer, sp: String, dt: float) -> void:
 	var m: Node3D = r.m
 	if m == null or not is_instance_valid(m): return
+	if L1083.held(p): r.off = m.position.y; return      # l1083: and on from there once they stand
 	var clip := String(ap.current_animation)
 	var tgt := 0.0
 	var offs: Dictionary = CL496.offsets(p, OFFSET.get(sp, {}))

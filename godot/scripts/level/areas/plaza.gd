@@ -16,6 +16,7 @@ const O834 := preload("res://scripts/level/o834/o834.gd")
 const I947 := preload("res://scripts/level/i947/i947.gd")
 const G503 := preload("res://scripts/level/goods503/goods503.gd")
 const G871 := preload("res://scripts/level/g871/g871.gd")
+const G1057 := preload("res://scripts/level/g1057/g1057.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: shop awnings stay hideable for the fight camera
@@ -365,12 +366,13 @@ static func shop(r: Rect2, face: String, wall: String, title: String, sub: Strin
 	bx(Vector3(ctr.x, (H - 0.4) / 2, ctr.y), Vector3(r.size.x, H - 0.4, r.size.y), wall, true)
 	bx(Vector3(ctr.x, H - 0.2, ctr.y), Vector3(r.size.x + 0.4, 0.4, r.size.y + 0.4), "roof", true)
 	bx(Vector3(ctr.x, H - 0.5, ctr.y), Vector3(r.size.x + 0.3, 0.2, r.size.y + 0.3), "brass")
-	bx(Vector3(ctr.x, 0.3, ctr.y), Vector3(r.size.x + 0.24, 0.6, r.size.y + 0.24), "stone")
+	var stone := bx(Vector3(ctr.x, 0.3, ctr.y), Vector3(r.size.x + 0.24, 0.6, r.size.y + 0.24), "stone")
 	bx(Vector3(ctr.x, 2.3, ctr.y), Vector3(r.size.x + 0.1, 0.14, r.size.y + 0.1), "teal")
 	var yaw: float = {"s": 0.0, "e": PI / 2, "n": PI, "w": -PI / 2}[face]
 	var along: float = r.size.x if face == "n" or face == "s" else r.size.y
 	var depth: float = r.size.y if face == "n" or face == "s" else r.size.x
 	var f := frame(Vector3(ctr.x, 0, ctr.y) + Vector3(sin(yaw), 0, cos(yaw)) * depth / 2, yaw)
+	G1057.doorway(stone, 0.12, f.transform, door, 0.8)      # g1057: the foot stops at the door
 	# pilasters
 	var bays := maxi(2, roundi(along / 3.0))
 	for i in bays + 1:
@@ -536,7 +538,8 @@ static func _bridges() -> void:
 static func _clock_tower() -> void:
 	var T := TOWER
 	var n546 := _made.size()
-	bx(T + Vector3(0, 0.3, 0), Vector3(5.6, 0.6, 5.6), "stone", true)
+	var stone := bx(T + Vector3(0, 0.3, 0), Vector3(5.6, 0.6, 5.6), "stone", true)
+	G1057.doorway(stone, 0.3, Transform3D(Basis(Vector3.UP, -PI / 2), T + Vector3(-2.5, 0, 0)), 0.0, 0.72)      # g1057
 	bx(T + Vector3(0, 2.5, 0), Vector3(5, 5.0, 5), "plaster", true)
 	bx(T + Vector3(-2.52, 1.15, 0), Vector3(0.1, 2.2, 1.3), "glass")
 	bx(T + Vector3(-2.56, 2.35, 0), Vector3(0.12, 0.16, 1.6), "brass")

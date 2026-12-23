@@ -542,10 +542,12 @@ func _physics_process(dt: float) -> void:
 		velocity.x = ledge_dir.x * 3.2; velocity.z = ledge_dir.z * 3.2
 	if slam > 0: _slam_step(dt)
 	if not h81.is_empty(): H81.step(self, dt)
+	preload("res://scripts/level/f1078/f1078.gd").hold(self)   # f1078: not over and past a narrow top he was pulled onto
 	var vy_before := velocity.y
 	var was_grounded := grounded
 	var hv_before := Vector3(velocity.x, 0, velocity.z)
 	var at498 := global_position
+	preload("res://scripts/level/s1049/s1049.gd").before_move(self)   # s1049: stuck497's gap fillers only stop him on the ground
 	move_and_slide()
 	grounded = is_on_floor()
 	if not O637.ON or (was_grounded and not grounded): grounded = D387.step_down(self, grounded, was_grounded, vy_before)   # dash387: down a step on the ground, not over the stairs
@@ -771,6 +773,7 @@ func _ledge_assist(wish: Vector3) -> void:
 	if x252 < 0.0: return
 	if preload("res://scripts/level/ledge359/ledge359.gd").deny(self, into, hit): return   # ledge359: only lips that look climbable
 	ledge_used = true; ledge_t = 0.16; ledge_dir = into; preload("res://scripts/level/f853/f853.gd").caught(hit.position.y, hit.collider)   # f853
+	preload("res://scripts/level/f1078/f1078.gd").caught(self, into, hit.position, hit.collider)
 	if OS.get_cmdline_user_args().has("--trace"): print("   LEDGE h=%.2f at %s vy=%.2f jumps=%d" % [h, global_position, velocity.y, jumps])
 	velocity.y = sqrt(2.0 * GRAV * (h + 0.3 + x252)); jump_cut = true; long_jump = false
 	land_t = 0.25

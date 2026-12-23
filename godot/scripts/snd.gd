@@ -579,6 +579,7 @@ func ready_track(t: String) -> void:
 
 ## crossfade to a track (fade seconds); area and combat themes resume where they left off
 func set_track(t: String, fade := 1.5, db := 0.0) -> void:
+	if preload("res://scripts/level/o1052/o1052.gd").wait(t, fade, db): return   # o1052: its files are still coming in; it is asked for again then
 	if t == track: return
 	track = t
 	for k in tracks: tracks[k].rate = 1.0 / maxf(fade, 0.05)
@@ -678,6 +679,7 @@ func bark(who: String, kind: String, chance := 1.0) -> void:
 	var ids := []
 	var pre := "%s_%s_" % [who, kind]
 	for k in script_lines: if k.begins_with(pre): ids.append(k)
+	ids = load("res://scripts/level/l1082/l1082.gd").fit(ids)     # l1082: no talk of bots with none left
 	if audio20 and ids.size() > 1: ids.erase(_bark_last.get(set_, ""))
 	if ids.size() > 0:
 		var id: String = preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").pick(ids)   # dodgerctx405: an unheard line of the set first
@@ -733,8 +735,15 @@ func _play_hold() -> bool:
 	voice_player.stream = w; voice_player.play()
 	return true
 
+## f1038: the window is back; a line that came due while it was away starts now, unless one is still being spoken
+func voice_go_on() -> void:
+	await get_tree().create_timer(0.1).timeout   # (a line that was paused reads as playing again a moment after)
+	if preload("res://scripts/level/focus329/focus329.gd").holding or voice_player == null or voice_player.playing or voice_queue.is_empty(): return
+	_voice_now(voice_queue.pop_front())
+
 func _voice_now(id: String) -> void:
 	if P457.defer(id): return   # pause457: not under the pause menu; it starts as the menu closes
+	if preload("res://scripts/level/focus329/focus329.gd").holding: voice_queue.push_front(id); return   # f1038: nor while a cutscene waits for the window
 	if T302.stale(id) or B388.drop(id) or preload("res://scripts/level/dodgerctx405/dodgerctx405.gd").drop(id):   # truth302: it waited in the queue and is no longer true (bark388: or no longer fits; dodgerctx405: a Dodger line judged as it starts): on to the next
 		if not voice_queue.is_empty(): _voice_now(voice_queue.pop_front())
 		return

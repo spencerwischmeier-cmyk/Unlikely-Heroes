@@ -14,6 +14,7 @@ extends RefCounted
 ## (-12.5, 2.4, 74.5). The intro's high shot from (1..3, 5.5..6.5, 98.5..99.5) stays clear of the shack roof.
 
 const J556 := preload("res://scripts/level/junk556/junk556.gd")
+const G1056 := preload("res://scripts/level/g1056/g1056.gd")      # the yard up close (PC)
 const M := preload("res://scripts/mats.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const P32 := preload("res://scripts/polish32.gd")
@@ -213,6 +214,7 @@ static func _home(L, B, rng: RandomNumberGenerator, life) -> void:
 	for s in [-0.35, 0.35]: L.box(tank_c + Vector3(-2.22, 1.7, s), Vector3(0.06, 3.4, 0.06), JK.mat("dark"), false)
 	J556.tank(L, had556)
 	L.block(15.3, 103.6, 2.0, 2.0, 1.2, 0, JK.mat("rust"), false)
+	G1056.clad(B, 15.3, 103.6, 2.0, 2.0, 1.2)
 	L.block(15.5, 106.6, 2.0, 2.6, 2.4, 0, JK.mat("rust"), false)
 	L.prop("crate_small", Vector3(16.0, 1.2, 103.0), 0.3, 0.6, false)
 	DocksDressing.place(L, "pipes", tank_c + Vector3(0.6, 0, -2.6), PI, 2.0, true, 0.6)
@@ -325,7 +327,7 @@ static func _heap(L, B, rng: RandomNumberGenerator, life) -> void:
 	L.crate_spots.append(lg + Vector3(-1.0, 0, -1.0))
 	# the big mound at the back with a scrap windmill on top
 	var mound := Vector3(-41.0, 0, 95.0)
-	JK.pile(B, rng, mound, 5.2, 8.5, 150)
+	G1056.heap(L, B, rng, mound, 5.2, 8.5, 150)
 	JK.cyl_collider(L, mound, 3.4, 5.5)
 	var mill := mound + Vector3(0.4, 7.4, 0.2)
 	L.cyl(mill, 0.1, 0.14, 4.0, JK.mat("dark"), 8)
@@ -366,12 +368,13 @@ static func _car(L, B, pos: Vector3, yaw: float, col: Color) -> void:
 	var n := Node3D.new(); n.position = pos; n.rotation = Vector3(0.05, yaw, 0.08); L.add_child(n)
 	L.box(Vector3(0, 0.75, 0), Vector3(1.8, 0.8, 3.6), JK.paint(col), false, n)
 	L.box(Vector3(0, 1.4, 0.2), Vector3(1.6, 0.6, 1.8), JK.paint(col.lightened(0.15)), false, n)
-	L.box(Vector3(0, 1.4, -0.71), Vector3(1.45, 0.45, 0.04), M.std(Color(0.2, 0.3, 0.35), 0.5, 0.2), false, n)
+	var pane: MeshInstance3D = L.box(Vector3(0, 1.4, -0.71), Vector3(1.45, 0.45, 0.04), M.std(Color(0.2, 0.3, 0.35), 0.5, 0.2), false, n)
 	for p in [Vector3(-0.92, 0.38, 1.1), Vector3(0.92, 0.38, 1.1), Vector3(-0.92, 0.38, -1.1)]:
 		var w := MeshInstance3D.new(); w.mesh = JK.mesh("tire"); w.material_override = JK.mat("rubber"); w.position = p; w.rotation.z = PI / 2
 		w.scale = Vector3.ONE * 0.85; n.add_child(w)
 	L.box(Vector3(0.6, 0.1, -1.6), Vector3(0.5, 0.2, 0.5), JK.mat("dark"), false, n)  # sat on a block where a wheel was
 	J556.car(n)
+	if J556.ON and G1056.on(): pane.material_override = G1056.glass()
 	JK.box_collider(L, pos + Vector3(0, 0.8, 0), Vector3(1.8, 1.6, 3.6), yaw)
 
 # ---------------------------------------------------------------- Hull Dock (east)
@@ -420,6 +423,7 @@ static func _hull_dock(L, B, rng: RandomNumberGenerator, life) -> void:
 	J556.poles(L, had556)
 	L.railing(sc.x + 1.15, sc.z - 4, sc.x + 1.15, sc.z + 4, 2.4)
 	L.block(38.4, 93.6, 2.0, 2.4, 1.2, 0, JK.mat("rust"), false)
+	G1056.clad(B, 38.4, 93.6, 2.0, 2.4, 1.2)
 	L.prop("crate_small", Vector3(37.3, 2.4, 85.0), 0.5, 1.0, true)
 	# hanging tools off the scaffold rail
 	for i in 4:
@@ -530,7 +534,8 @@ static func _lookout(L, B, rng: RandomNumberGenerator, life) -> void:
 		var a := i * TAU / 3
 		var leg := MeshInstance3D.new(); var lm := CylinderMesh.new(); lm.top_radius = 0.03; lm.bottom_radius = 0.04; lm.height = 1.5
 		leg.mesh = lm; leg.material_override = JK.mat("dark"); leg.position = Vector3(cos(a) * 0.3, 0.72, sin(a) * 0.3)
-		leg.rotation = Vector3(sin(a) * 0.22, 0, -cos(a) * 0.22); tel.add_child(leg)
+		var lean := -0.22 if G1056.on() else 0.22      # g1056: the tripod stood upside down, feet together and tops apart
+		leg.rotation = Vector3(sin(a) * lean, 0, -cos(a) * lean); tel.add_child(leg)
 	var tube := MeshInstance3D.new(); var tb := CylinderMesh.new(); tb.top_radius = 0.1; tb.bottom_radius = 0.15; tb.height = 1.3
 	tube.mesh = tb; tube.material_override = JK.mat("brass"); tube.position = Vector3(0, 1.6, -0.2); tube.rotation.x = -1.2; tel.add_child(tube)
 	J556.telescope(tel)

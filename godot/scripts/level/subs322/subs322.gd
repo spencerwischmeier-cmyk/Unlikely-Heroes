@@ -72,8 +72,10 @@ static func hold_back(id: String, sp: String, text: String) -> bool:
 	var t := now()
 	var r := rank(sp, v[1], float(v[0]))
 	if not busy() or r > shown_rank or (r == shown_rank and (r > 0 or I675.cuts_in(sp, shown_sp))):
-		if busy() and shown_rank == 0 and r > 0 and shown_voice_end - t > 1.0 and shown_text != text:
+		if busy() and shown_rank == 0 and r > 0 and shown_voice_end - t > 1.0 and shown_text != text \
+				and not I675.moves_up(shown_sp, shown_text, shown_voice_end, t + maxf(float(v[0]), need(text))):      # t1095
 			pending.push_front({id = shown_id, sp = shown_sp, text = shown_text, end = shown_voice_end})
+		elif busy() and shown_rank == 0 and r > 0 and shown_text != text: I675.carry(shown_sp, shown_text, maxf(shown_voice_end + 0.1, shown_at + shown_need), t)      # a1085
 		return false
 	if r == 0 and I675.shout(sp, text, float(v[0]), t, maxf(shown_voice_end, shown_at + shown_need)): return true   # i675: a short shout that would be dropped gets its own line
 	pending.append({id = id, sp = sp, text = text, end = t + (float(v[0]) if float(v[0]) > 0.0 else 8.0), text_only = float(v[0]) <= 0.0})

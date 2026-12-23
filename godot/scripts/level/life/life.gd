@@ -375,7 +375,7 @@ func _b_kids(g: Dictionary, d: Dictionary) -> bool:
 	_clip(kid, "run", 0.95)
 	var pet := Props.pet(); g.root.add_child(pet)
 	var tl := Props.tail(); pet.add_child(tl); tl.position = Vector3(0, 0.3, -0.3)
-	g.p = {who = kid, pet = pet, tail = tl, a = randf() * TAU, rad = rad, dir = 1.0 if randf() < 0.5 else -1.0, flip = randf_range(14.0, 24.0), y = gy}
+	g.p = {who = kid, pet = pet, tail = tl, a = preload("res://scripts/level/l1065/l1065.gd").start(c, rad, randf() * TAU), rad = rad, dir = 1.0 if randf() < 0.5 else -1.0, flip = randf_range(14.0, 24.0), y = gy}
 	return true
 
 func _t_kids(p: Dictionary, dt: float) -> void:

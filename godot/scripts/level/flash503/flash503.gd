@@ -7,6 +7,7 @@ extends RefCounted
 ## moments, same reduced-flashing rule (a11y217), same warning glows (the roller's fuse, a falling hornet and a killing
 ## blow own the emission colour, so they clear this first). The emission slot is already in every one of these
 ## materials' shaders, so no new shader is built and nothing is added to the scene.
+const G1035 := preload("res://scripts/level/g1035/g1035.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-flash503")
 
 const BOT_LIFT := Color(0.30, 0.27, 0.22)    # the flat part of a bot's flash (warm white), on top of its own paint
@@ -28,6 +29,7 @@ static func vesk_color(was: Color) -> Color:
 
 ## A hit landed on `b` (anything with flash_mats): put the paint in the glow until clear().
 static func hit(b: Object) -> void:
+	if b.get(&"shade_lift"): G1035.drop(b)     # g1035
 	if not ON or b.has_meta(&"f503"): return
 	b.set_meta(&"f503", true)
 	for m: StandardMaterial3D in b.flash_mats:
@@ -37,6 +39,7 @@ static func hit(b: Object) -> void:
 
 ## The flash is over, or a warning or death glow takes the emission colour from here (it sets its own after this).
 static func clear(b: Object, back := Color.WHITE) -> void:
+	if b.get(&"shade_lift"): G1035.drop(b)     # g1035: whoever clears is about to own the glow
 	if not b.has_meta(&"f503"): return
 	b.remove_meta(&"f503")
 	for m: StandardMaterial3D in b.flash_mats: m.emission_texture = null; m.emission = back
