@@ -53,7 +53,7 @@ static func _lobed(root: Vector3, t: Vector3, o: Vector3, ln: float, hw: float, 
 
 ## The finished mesh: what `st` already holds (the dark core, a calyx) and the leaves.
 static func mesh(st: SurfaceTool) -> ArrayMesh:
-	st.index(); var a := st.commit_to_arrays(); var ids := PackedInt32Array(); var less := PackedInt32Array(); var at := 0
+	var a := preload("res://scripts/level/f755/f755.gd").arrays(st); var ids := PackedInt32Array(); var less := PackedInt32Array(); var at := 0
 	if a[Mesh.ARRAY_VERTEX] == null or a[Mesh.ARRAY_VERTEX].is_empty():
 		a = []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = _v; a[Mesh.ARRAY_NORMAL] = _n; a[Mesh.ARRAY_COLOR] = _c
 	else:

@@ -84,7 +84,7 @@ func setup(c: Node, b: Node, d: Dictionary) -> void:
 	f_stamp = load("res://fonts/BlackOpsOne-Regular.ttf")
 	if ResourceLoader.exists("res://textures/signs/grudd_icon.png"): icon = load("res://textures/signs/grudd_icon.png")
 	# the freeze frame: the last rendered frame, graded in a shader
-	var img := C.get_viewport().get_texture().get_image()
+	var img: Image = preload("res://scripts/level/f755/f755.gd").frame(C.get_viewport())
 	if img == null or img.is_empty(): img = Image.create(4, 4, false, Image.FORMAT_RGB8)   # headless/dummy renderer has no frame
 	freeze = TextureRect.new()
 	freeze.texture = ImageTexture.create_from_image(img)
