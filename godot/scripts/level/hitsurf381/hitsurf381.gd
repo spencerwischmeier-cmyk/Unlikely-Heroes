@@ -5,6 +5,7 @@ extends RefCounted
 const S204 := preload("res://scripts/level/step204/step204.gd")
 const I336 := preload("res://scripts/level/impactfx336/impactfx336.gd")
 const X496 := preload("res://scripts/level/fx496/fx496.gd")
+const I656 := preload("res://scripts/level/i656/i656_rec.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-hitsurf381")
 static var stats := { glass = 0, plain = 0, soft_sparks = 0, mark_glow = 0, mark_sign = 0, mark_curve = 0, mark_curve_half = 0, mark_moved = 0 }
 
@@ -189,6 +190,8 @@ static func surf(col: Object, p: Vector3, now: String, n := Vector3.ZERO) -> Str
 	if not ON: return now
 	var a := _at(p, n)
 	if int(a[0]) & GLASS: stats.glass += 1; last_surf = "glass"; return "glass"
+	var own := I656.made_of(p, n)      # i798: crates, barrels, carts, goods: as they are drawn
+	if own != "": last_surf = own; return own
 	if I336.at(p) == "" and I336.surface(col) == "":
 		var c: String = a[1]
 		if c == "": c = _own_class(col)     # the hit point missed the small boxes (a prop's collider sits cm off its mesh)
