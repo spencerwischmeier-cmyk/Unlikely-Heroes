@@ -30,7 +30,10 @@ func _ready() -> void:
 	_ok("birds, drones and fans are treated, turbines this far off keep TAA (kit.gd turns them at 1.8 rad/s)", o.has("birds") and o.has("drone") and o.has("fan") and int(o.get("turbine", 0)) == 0, str(o))
 	_ok("(they do move)", before != g.movers.map(func(p) -> Transform3D: return p.g.global_transform if is_instance_valid(p.g) else Transform3D()))
 	var from: Vector3 = L.turbines[0].rotor.global_position + Vector3(0, 12, 0)
-	o = await _treated(30, from); _ok("a turbine 12 m away is treated", o.has("turbine"), str(o))
+	var tb: Dictionary = L.turbines[0]; var idle: float = tb.spin      # f785: a turbine without power idles too slowly to need it
+	tb.spin = 9.0; tb.now = 9.0
+	o = await _treated(30, from); tb.spin = idle; tb.now = idle
+	_ok("a turbine 12 m away is treated", o.has("turbine"), str(o))
 	await _treated(20); o = await _treated(10); _ok("and left alone again", int(o.get("turbine", 0)) == 0, str(o))
 	_ok("the camera's far plane is left alone", eye.far == far, str(far))
 	_ok("the rope is left alone", not g.movers.any(func(p) -> bool: return p.g == Game.player.rope))
