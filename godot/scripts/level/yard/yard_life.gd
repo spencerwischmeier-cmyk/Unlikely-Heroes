@@ -407,7 +407,7 @@ func _pose_chains(_dt: float) -> void:
 		s.node.position = s.a.lerp(s.b, u)
 
 func _pose_sway(dt: float) -> void:
-	for b in beacons: b.rotation.y += dt * 4.0
+	for b in beacons: if not b.has_meta("off"): b.rotation.y += dt * 4.0
 	for sw in swayers:
 		sw.node.rotation = sw.rot + Vector3(sin(t * 1.1 + sw.phase) * 0.06, 0, sin(t * 0.7 + sw.phase) * 0.03)
 
