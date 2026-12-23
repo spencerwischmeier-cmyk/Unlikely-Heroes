@@ -25,17 +25,26 @@ const AREAS := [
 ## drawn pieces fly339's map leaves out, found by the test: the mast's rigging and cables by the gallery
 const KEEP := [AABB(Vector3(18, 9, -33), Vector3(4, 8, 4)), AABB(Vector3(9.5, 11, -43), Vector3(3, 4, 3))]
 const FAR_OLD := "VERTEX.y += sin(TIME * sp + ph) * side * 0.9;\n\tVERTEX.y += sin(TIME * 0.7 + ph) * 0.6;"
-const FAR_NEW := """// air499: beats, then a glide; its own way inside the flock, banked into it; up when a gust passes
+const FAR_BEAT := """// air499: beats, then a glide
 	float q = INSTANCE_CUSTOM.y;
 	float beat = smoothstep(-0.3, 0.3, sin(TIME * (0.5 + 0.35 * q) + ph * 3.0));
 	VERTEX.y += side * mix(0.2 + 0.06 * sin(TIME * 1.7 + ph), sin(TIME * sp + ph) * 0.8, beat);
+	"""
+const FAR_WAY := """// air499: its own way inside the flock, banked into it; up when a gust passes
 	float w = 0.31 + 0.1 * q;
 	float roll = -0.45 * cos(TIME * w + ph);
 	float yaw = 0.3 * cos(TIME * w + ph);
-	VERTEX.xy = mat2(vec2(cos(roll), sin(roll)), vec2(-sin(roll), cos(roll))) * VERTEX.xy;
-	VERTEX.xz = mat2(vec2(cos(yaw), -sin(yaw)), vec2(sin(yaw), cos(yaw))) * VERTEX.xz;
+	mat2 rolled = mat2(vec2(cos(roll), sin(roll)), vec2(-sin(roll), cos(roll)));
+	mat2 turned = mat2(vec2(cos(yaw), -sin(yaw)), vec2(sin(yaw), cos(yaw)));
+	VERTEX.xy = rolled * VERTEX.xy;
+	VERTEX.xz = turned * VERTEX.xz;
 	VERTEX += vec3(sin(TIME * w + ph), 0.6 * sin(TIME * 0.43 + ph * 1.7), cos(TIME * 0.23 + ph * 2.3)) * (1.4 + 1.2 * q);
 	VERTEX.y += (w225_g(MODEL_MATRIX[3].xyz) - 0.85) * 1.5;"""
+## a724: flock588's rounded birds (the PC look since PR 505) beat and glide by themselves; only the way they fly is added, in place
+## of the bob the whole bird had. `--no-a724` = off
+const FAR_588 := "VERTEX.y += sin(TIME * 0.7 + ph) * 0.6;\n\tshade = UV2.x;"
+const FAR_588_NEW := "float q = INSTANCE_CUSTOM.y;\n\t" + FAR_WAY + "\n\tNORMAL.xy = rolled * NORMAL.xy;\n\tNORMAL.xz = turned * NORMAL.xz;\n\tshade = UV2.x;"
+const FAR_ROOM := 6.0   # m a bird may stray from its place in the flock (drift, bob and gust, at the biggest size)
 
 class Bird:
 	var spots: Array              # its area's open spots
@@ -96,13 +105,19 @@ func _ready() -> void:
 ## the flocks' shared shader, rewritten in place (its text has to match, or it is left as it was)
 func _far() -> void:
 	if not W225.on(): return
+	var part588 := not OS.get_cmdline_user_args().has("--no-a724")
+	var done := {}
 	for m in (L as Node).find_children("*", "MultiMeshInstance3D", true, false):
 		var mat := (m as MultiMeshInstance3D).material_override as ShaderMaterial
 		if mat == null and m.multimesh != null and m.multimesh.mesh != null and m.multimesh.mesh.get_surface_count() > 0: mat = m.multimesh.mesh.surface_get_material(0) as ShaderMaterial
-		if mat == null or mat.shader == null or not mat.shader.code.contains(FAR_OLD): continue
-		W225.ensure()
-		mat.shader.code = mat.shader.code.replace("void vertex() {", W225.HELPER + "\nvoid vertex() {").replace(FAR_OLD, FAR_NEW)
-		stats.far += 1
+		if mat == null or mat.shader == null: continue
+		if not done.has(mat.shader.get_instance_id()):
+			if not (mat.shader.code.contains(FAR_OLD) or (part588 and mat.shader.code.contains(FAR_588))): continue
+			W225.ensure()
+			mat.shader.code = mat.shader.code.replace("void vertex() {", W225.HELPER + "\nvoid vertex() {").replace(FAR_OLD, FAR_BEAT + FAR_WAY).replace(FAR_588, FAR_588_NEW)
+			done[mat.shader.get_instance_id()] = true
+			stats.far += 1
+		m.extra_cull_margin = maxf(m.extra_cull_margin, FAR_ROOM)
 	if log_on: print("[air499] far flocks: %d shaders" % stats.far)
 
 # ------------------------------------------------------------------ building: a try or two a tick, once fly339's map is there
