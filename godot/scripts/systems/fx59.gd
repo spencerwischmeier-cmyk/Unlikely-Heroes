@@ -253,7 +253,7 @@ func _big(pos: Vector3, scale: float, final: bool) -> void:
 		if not X495.ON: FX._emit(pos + Vector3(0, 1.0, 0), FX._smoke_mesh, FX._bill(Color(0.18, 0.18, 0.22), 1.0, false, true, 0.65), 12, 3.2, Vector2(0.6, 2.4), Vector3(0, 2.4, 0), Vector2(2.0, 4.5) * scale, 50, Vector3.UP)
 		for i in 3:
 			var off := Vector3(randf_range(-1.8, 1.8), randf_range(0.0, 1.6), randf_range(-1.8, 1.8)) * scale * 0.7
-			get_tree().create_timer(0.25 + 0.22 * i).timeout.connect(func(): if is_inside_tree(): _boom(pos + off, scale * 0.7, false))
+			get_tree().create_timer(0.25 + 0.22 * i, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(func(): if is_inside_tree(): _boom(pos + off, scale * 0.7, false))
 
 # ---------------------------------------------------------------- weapon muzzle extras
 func _muzzle(id: String, pos: Vector3, dir: Vector3, lv: int, kind: String) -> void:

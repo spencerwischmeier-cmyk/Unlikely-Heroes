@@ -104,8 +104,9 @@ func _self_test() -> void:
 		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 2.0): return
 		for x in _birds: if x.t >= 0.0: flown += 1
 	print("[skp-test] gulls %d, flown %d" % [_birds.size(), flown])
-	print("[skp-test] done")
-	get_tree().quit()
+	var left := [KEY_BOARD, KEY_CARDS, KEY_RADIO].filter(func(k): return not _keys().has(k))      # t859: a verdict, not only a log
+	print("[skp-test] %s" % ("ALL PASS: every find paid" if left.is_empty() else "FAIL: never paid %s" % [left]))
+	get_tree().quit(0 if left.is_empty() else 1)
 
 func _keys() -> Array:
 	var out := []
@@ -237,7 +238,7 @@ func _radio_hit(w: Yard.Whack, _n: int) -> void:
 	Snd.at("cutscenes_radio_crackle" if Snd.has_sound("cutscenes_radio_crackle") else "melee_hit", c, -10, 0.1, 0.0)
 	_radio_n += 1
 	var s: String = STATIONS[_radio_n % STATIONS.size()]
-	if Snd.has_sound(s): get_tree().create_timer(0.35).timeout.connect(Snd.at.bind(s, c, -9, 0.0, 0.0))   # fix165: no captured node
+	if Snd.has_sound(s): get_tree().create_timer(0.35, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(Snd.at.bind(s, c, -9, 0.0, 0.0))   # fix165: no captured node
 	if _paid(KEY_RADIO): return
 	_pay(KEY_RADIO, func():
 		_say("dodger", "Request line! Smooth sky jazz. Four out of ten.", "skp_radio_1")

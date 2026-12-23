@@ -159,6 +159,7 @@ static func _drop_particles_near(L: Node3D, p: Vector3, r: float) -> void:
 static func _ember_field(parent: Node3D, pos: Vector3, box: Vector3) -> void:
 	var p := GPUParticles3D.new()
 	p.amount = 260; p.lifetime = 7.0; p.preprocess = 7.0
+	p.set_meta(&"o741_field", true)     # o741: rests when seen from too far off
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = box * 0.5
 	pm.direction = Vector3(0.2, 1, 0.4); pm.spread = 40.0

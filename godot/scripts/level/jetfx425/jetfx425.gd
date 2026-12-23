@@ -47,6 +47,7 @@ static func setup(p) -> void:
 		sm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 		sm.distance_fade_min_distance = NEAR_MIN
 		sm.distance_fade_max_distance = NEAR_MAX
+	preload("res://scripts/level/g964/g964.gd").follow(true)
 
 ## the extra burst for this tick (a landing brake), 0 when none
 static func burst(p) -> float:
@@ -102,6 +103,7 @@ static func dim(p) -> void:
 	for i in _mats.size():
 		var sm := _mats[i] as StandardMaterial3D
 		sm.albedo_color.a = float(_base_a[i]) * _ret_k
+	preload("res://scripts/level/g964/g964.gd").follow()
 
 class Late extends Node:
 	var p: Node

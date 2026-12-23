@@ -17,7 +17,7 @@ const PLAIN := ["--no-", "--title", "--save=", "--load2", "--load3", "--load4", 
 static var _plain := _is_plain()
 static func _is_plain() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if not PLAIN.any(func(p: String) -> bool: return a.begins_with(p)): return false
+		if a.ends_with("-test") or not PLAIN.any(func(p: String) -> bool: return a.begins_with(p)): return false      # (t859: --title-test is not --title)
 	return true
 
 ## "is any of these points within `r` of p on the floor plan and 6 m in height": looks in the 4 m cells round p instead of
@@ -58,7 +58,7 @@ static func dev(path: String) -> Script: return null if plain() else load(path)
 
 const TEST_SYSTEMS := ["zz_camera_test", "zz_combat_probe", "zz_dodger_test", "zz_draw_audit", "zz_econ_audit", "zz_enemy_test", "zz_feel_probe",
 	"zz_fix495_test", "zz_fix496_test", "zz_fix498_test", "zz_fix499_test", "zz_foes_probe", "zz_geo_probe", "zz_mem89_scan", "zz_move_probe",
-	"zz_perf_probe", "zz_qa_test", "zz_systems_test", "zz_weapon_test"]
+	"zz_f788_test", "zz_f820_test", "zz_f849_test", "zz_perf_probe", "zz_qa_test", "zz_systems_test", "zz_t767_test", "zz_weapon_test"]
 ## main.gd's list of systems, without the test ones in a plain launch
 static func systems(names: Array) -> Array:
 	return names.filter(func(f: String) -> bool: return not TEST_SYSTEMS.has(f.get_basename())) if plain() else names

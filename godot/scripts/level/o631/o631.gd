@@ -36,28 +36,28 @@ std transparency=1 blend_mode=1 cull_mode=2 texture_filter=3 texture_repeat bill
 std transparency=1 blend_mode=1 cull_mode=2 vertex_color_use_as_albedo texture_filter=3 texture_repeat distance_fade_mode=1 @34359742481/3
 std transparency=1 blend_mode=1 cull_mode=2 vertex_color_use_as_albedo texture_filter=3 texture_repeat proximity_fade_enabled distance_fade_mode=1 @34359742481/3
 std transparency=1 blend_mode=1 cull_mode=2 texture_filter=3 texture_repeat billboard_mode=1 @prim
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=5 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=5 texture_repeat roughness_texture_channel=1 @34896613399/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat @34359742471/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat @34896613383/3
 std transparency=1 cull_mode=2 texture_filter=3 texture_repeat @prim
 std transparency=1 cull_mode=2 texture_filter=3 texture_repeat @34359738375/3
-std cull_mode=2 shading_mode=1 normal_enabled texture_filter=5 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34359738375/3
+std cull_mode=2 shading_mode=1 normal_enabled texture_filter=5 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34359738375/3
 std transparency=1 blend_mode=1 cull_mode=2 disable_fog vertex_color_use_as_albedo texture_filter=3 texture_repeat billboard_mode=3 billboard_keep_scale distance_fade_mode=1 @prim
 std transparency=1 vertex_color_use_as_albedo texture_filter=3 texture_repeat @34359742479/3
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @prim
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @prim
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled uv1_triplanar texture_filter=5 texture_repeat @34896613383/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled uv1_triplanar texture_filter=5 texture_repeat @34359742471/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled uv1_triplanar texture_filter=5 texture_repeat distance_fade_mode=2 @34896613383/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled uv1_triplanar texture_filter=5 texture_repeat distance_fade_mode=2 @34359742471/3
 shader res://shaders/spark516_tail.gdshader @prim
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=3 texture_repeat metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=3 texture_repeat roughness_texture_channel=1 @34896613399/3
 std shading_mode=1 emission_enabled emission_operator=1 texture_filter=5 texture_repeat @prim
 std shading_mode=1 emission_enabled normal_enabled uv1_triplanar texture_filter=5 texture_repeat @prim
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=3 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=3 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34896613399/3
 std shading_mode=1 emission_enabled emission_operator=1 texture_filter=5 texture_repeat distance_fade_mode=2 @prim
 std shading_mode=1 emission_enabled normal_enabled uv1_triplanar texture_filter=5 texture_repeat distance_fade_mode=2 @prim
-std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=5 texture_repeat distance_fade_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 @34896613399/3
+std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled texture_filter=5 texture_repeat distance_fade_mode=2 roughness_texture_channel=1 @34896613399/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat distance_fade_mode=2 @34359742471/3
 std cull_mode=2 shading_mode=1 emission_enabled normal_enabled rim_enabled uv1_triplanar texture_filter=5 texture_repeat distance_fade_mode=2 @34896613383/3
 std shading_mode=1 texture_filter=3 texture_repeat @34359767111/3

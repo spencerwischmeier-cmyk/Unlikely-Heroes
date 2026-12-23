@@ -19,6 +19,7 @@ const Chaos := preload("res://scripts/level/layout/chaos.gd")
 const Scatter := preload("res://scripts/level/layout/scatter.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const G636 := preload("res://scripts/level/g636/g636.gd")   # g636: clipped hedges, stems, turf edges (PC)
+const G813 := preload("res://scripts/level/g813/g813.gd")   # g813: clover, grass feet, turf foot, stepping stones (PC)
 const LEAF_SHADER := "res://shaders/leaf_clump.gdshader"
 const GRASS_SHADER := "res://shaders/grass_tuft.gdshader"
 const SURF_SHADER := "res://shaders/garden_surface.gdshader"
@@ -49,6 +50,7 @@ static func build(L) -> void:
 	var leaves := _foliage(K, root, extra)
 	_koi_pond(K, root)
 	var surf := _surfaces(K, root)
+	G813.shaders(); G813.stones(root)
 	G636.lawns(K, root)
 	_grass_seed(L, K, root)
 	_mist(L)
@@ -427,7 +429,7 @@ static func _surfaces(K, root: Node3D) -> int:
 	(K.lawn_mat as ShaderMaterial).shader = load("res://shaders/lawn_hd.gdshader")
 	# clear water with depth, refraction and foam; glassy falls breaking into white. The kit's flowing
 	# channels duplicate water_mat but share its Shader, so swapping the code reaches all of them.
-	preload("res://scripts/level/o618/once618.gd").water((K.water_mat as ShaderMaterial).shader, preload("res://scripts/level/i658/i658.gd").extend((load("res://shaders/water_hd.gdshader") as Shader).code))   # o618: the shared wind from the start
+	preload("res://scripts/level/o618/once618.gd").water((K.water_mat as ShaderMaterial).shader, preload("res://scripts/level/i658/i658.gd").extend(preload("res://scripts/level/g749/g749.gd").shader((load("res://shaders/water_hd.gdshader") as Shader).code)))   # o618: the shared wind from the start
 	# fall511: the streaks no longer squeeze into grain as the game runs (`--no-fall511` = the old sheet)
 	var fall := "fall_hd" if OS.get_cmdline_user_args().has("--no-fall511") else "fall511"
 	(K.fall_mat as ShaderMaterial).shader.code = (load("res://shaders/%s.gdshader" % fall) as Shader).code
@@ -454,7 +456,7 @@ static func _grass_seed(L: Node3D, K, root: Node3D) -> void:
 				var xf := mm.get_instance_transform(i)
 				var s := xf.basis.get_scale()
 				var gp := root.global_transform * xf.origin
-				pave.append([Vector2(gp.x, gp.z), maxf(s.x, s.z) * (0.6 if c.name == "MM_stone" else 1.0) + 0.15])
+				pave.append([Vector2(gp.x, gp.z), maxf(s.x, s.z) * (0.6 if c.name == "MM_stone" else 1.0) + 0.15 + (G813.CLEAR if G813.ON else 0.0)])
 	var seeder := GrassSeeder.new(); seeder.name = "GardenGrass"
 	seeder.lawns = lawns; seeder.pave = pave
 	L.add_child(seeder)            # world space: the tufts are placed at the raycast hits

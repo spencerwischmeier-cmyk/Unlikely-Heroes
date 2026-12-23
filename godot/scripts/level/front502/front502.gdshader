@@ -7,6 +7,7 @@ render_mode cull_back;
 uniform float gain = 1.0;                       // front502.gd: the old window material's brightness now (lights226 breathes it)
 uniform float boost = 1.0;                      // front503.gd: COLOR.b holds its rooms' light divided by this
 uniform vec3 warm = vec3(1.0, 0.72, 0.4);
+uniform float glare = 0.0;                      // g936: how much of the sky an unlit window shows (a dark room is too weak behind plain glass)
 
 varying flat vec3 id;         // kind, seed, light: flat, so the seed is the same number at every pixel
 varying flat float own;       // COLOR.a: 1 = draw the frame and its bars; front503's panes sit in a model's own frame: 0.5 = bars only, 0 = glass only
@@ -162,4 +163,12 @@ void fragment() {
 	ROUGHNESS = mix(0.08, door ? 0.45 : 0.6, wood);
 	SPECULAR = 0.5;
 	EMISSION = enc(c * mix(vec3(1.0), warm, cab ? 0.0 : 0.55) * gain * boost * id.z * shade * (1.0 - wood));
+	if (glare > 0.0) {
+		vec3 rw = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		float up = rw.y + 0.05 * sin(dot(rw.xz, vec2(9.0, 7.0)) + seed * 20.0);                      // old glass is never quite flat
+		vec3 sky = mix(vec3(0.24, 0.36, 0.45), vec3(0.5, 0.72, 0.82), smoothstep(-0.25, 0.12, up));      // seen in bluish glass
+		sky = mix(sky, vec3(0.3, 0.55, 0.78), smoothstep(0.12, 0.6, up));
+		float f = glare + (1.0 - glare) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0) * 0.7;
+		EMISSION += enc(sky) * f * shade * (1.0 - wood);
+	}
 }

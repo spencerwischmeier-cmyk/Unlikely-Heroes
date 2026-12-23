@@ -15,6 +15,7 @@ const Tune := preload("res://scripts/systems/tuneup.gd")
 const U495 := preload("res://scripts/level/ui495/ui495.gd")   # ui495: PC spacing / alignment fixes (--no-ui495)
 const HD := preload("res://scripts/ui/hud_draw.gd")
 const P496 := preload("res://scripts/level/pad496/pad496.gd")
+const F861 := preload("res://scripts/level/f861/f861.gd")
 const HintDev := preload("res://scripts/level/hint_devices.gd")
 const DW := 1600.0
 const DH := 900.0
@@ -416,7 +417,7 @@ func _node(r: int, c: int, id: String) -> void:
 		draw_rect(tg, GOLD if not dim else Color(0.2, 0.24, 0.36))
 		HD.text(self, body, Vector2(tg.get_center().x, tg.end.y - 4), "FINISHER", 11, Color(0.17, 0.11, 0.0) if not dim else Color(0.45, 0.5, 0.65), 1, 0)
 		ty = rr.position.y + 72
-	HD.text(self, font, Vector2(tx, ty - (8 if not fin else 0)), String(it.name), 19 if not fin else 21, Color.WHITE if not dim else Color(0.45, 0.5, 0.66), 0, 5)
+	HD.text(self, font, Vector2(tx, ty - (8 if not fin else 0)), String(it.name), F861.fit(font, String(it.name), 19 if not fin else 21, rr.end.x - tx - 12.0), Color.WHITE if not dim else Color(0.45, 0.5, 0.66), 0, 5)
 	var sub := ""
 	var sc := Color(0.75, 0.93, 1.0)
 	match st:

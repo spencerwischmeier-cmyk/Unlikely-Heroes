@@ -66,7 +66,7 @@ var _tick := 0.0
 var _last := Vector3.INF
 
 static func now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 static func _say(s: String) -> void:
 	if _log_on: print("[story495] ", s)

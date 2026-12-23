@@ -172,6 +172,9 @@ func _process(dt: float) -> void:
 		if (done and _force < 0.0) or _force >= 1.0: _end(); return
 		if pn == null or not (pn as Node3D).visible: return            # the panic has not begun: as main
 		_state = "out"; _t_panic = _t
+		if preload("res://scripts/level/f757/f757.gd").resumed():      # f757: a Continue: the power failed long ago
+			_t_panic = _t - 60.0; _tick = 0.0
+			for w in _w: w.out = 1.0
 		if log_on: print("[atmos501] the panic begins: power fails across the districts")
 	var k := _k(done)
 	if _force < 0.0 and done and _state == "out":
