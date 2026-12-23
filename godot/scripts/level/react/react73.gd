@@ -29,6 +29,9 @@ const RESPAWN := 30.0
 static func on() -> bool:
 	return not OS.get_cmdline_user_args().has("--no-react73")
 
+const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a prop taken away while it is still listed
+var _left1036 := 0             # frames until the lists are looked through (0: nothing left)
+func left1036() -> void: _left1036 = 1
 var items: Array = []          # every reactive thing (Dictionary)
 var near: Array = []
 var active: Array = []         # things that are moving
@@ -285,12 +288,16 @@ func _make_pot(p: Vector3, sub: String) -> void:
 
 func _reg(it: Dictionary) -> void:
 	items.append(it)
+	F1036.watch(self, it)
 
 # ---------------------------------------------------------------- per-frame
 func _process(dt: float) -> void:
 	if items.is_empty() or _off: return
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl): return
+	if _left1036 > 0:
+		_left1036 -= 1
+		if _left1036 == 0 and F1036.tidy(self): _left1036 = F1036.AGAIN
 	_t += dt
 	var pp: Vector3 = pl.global_position
 	_near_t -= dt
