@@ -21,7 +21,7 @@ const EXPECT := {
 	"ground:planks": "wood", "ground:tread": "metal", "ground:concrete": "concrete", "ground:side": "stone", "ground:sandstone": "stone",
 	"ground:timber": "wood", "ground:curb": "stone", "tex:wood": "wood", "tex:deck": "metal", "tex:paint": "metal", "tex:rubber": "metal", "tex:brass": "metal",
 	"tex:hazard": "metal", "tex:planks": "wood", "tex:cobble": "stone", "tex:concrete": "concrete", "tex:flagstone": "stone",
-	"tex:junk": "gravel", "tex:tread": "metal", "tex:terracotta": "tile", "tex:sandstone": "stone", "tex:grass": "grass", "tex:leaf": "grass",
+	"tex:junk": "gravel", "tex:tread": "metal", "tex:terracotta": "tile", "tex:sandstone": "stone", "tex:plaster": "stone", "tex:limestone": "stone", "tex:grass": "grass", "tex:leaf": "grass",
 }
 
 

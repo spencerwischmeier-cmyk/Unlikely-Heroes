@@ -12,6 +12,7 @@ extends RefCounted
 const M := preload("res://scripts/mats.gd")
 const Look501 := preload("res://scripts/level/look501/look501.gd")
 const G503 := preload("res://scripts/level/goods503/goods503.gd")
+const G871 := preload("res://scripts/level/g871/g871.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const LIFE := preload("res://scripts/level/plaza/plaza_life.gd")
 const C325 := preload("res://scripts/level/cam325/cam325.gd")   # cam325: shop awnings stay hideable for the fight camera
@@ -114,11 +115,11 @@ static func mat(key: String) -> Material:
 	if _mats.has(key): return _mats[key]
 	var m: Material
 	match key:
-		"plaster": m = M.surface("paint", Color(0.97, 0.92, 0.83), 0.0, 0.8, 0.6, true)
-		"plaster_teal": m = M.surface("paint", Color(0.56, 0.8, 0.78), 0.0, 0.8, 0.6, true)
-		"plaster_peach": m = M.surface("paint", Color(0.98, 0.74, 0.56), 0.0, 0.8, 0.6, true)
-		"plaster_blue": m = M.surface("paint", Color(0.6, 0.72, 0.9), 0.0, 0.8, 0.6, true)
-		"stone": m = M.surface("deck", Color(0.68, 0.64, 0.6), 0.05, 0.8, 0.5, true)
+		"plaster": m = G871.wall(M.surface("paint", Color(0.97, 0.92, 0.83), 0.0, 0.8, 0.6, true), "plaster")
+		"plaster_teal": m = G871.wall(M.surface("paint", Color(0.56, 0.8, 0.78), 0.0, 0.8, 0.6, true), "plaster")
+		"plaster_peach": m = G871.wall(M.surface("paint", Color(0.98, 0.74, 0.56), 0.0, 0.8, 0.6, true), "plaster")
+		"plaster_blue": m = G871.wall(M.surface("paint", Color(0.6, 0.72, 0.9), 0.0, 0.8, 0.6, true), "plaster")
+		"stone": m = G871.wall(M.surface("deck", Color(0.68, 0.64, 0.6), 0.05, 0.8, 0.5, true), "limestone")
 		"roof": m = M.worn("deck", Color(0.86, 0.8, 0.72), 0.14, 0.2, 0.7, 0.35)
 		"brass": m = M.brass(true)
 		"teal": m = M.paint(Color(0.16, 0.5, 0.53), true)
@@ -331,7 +332,7 @@ static func _floor_art() -> void:
 	# sacks of produce by the north stalls
 	for p in [Vector3(1.9, 0, 16.6), Vector3(7.1, 0, 16.2), Vector3(12.6, 0, 17.4)]:
 		for j in 2:
-			var sk := sphere(p + Vector3(j * 0.5, 0.32, j * 0.2), 0.36, "c9a46a"); sk.scale = Vector3(1, 0.9, 0.85)
+			var sk := sphere(p + Vector3(j * 0.5, 0.32, j * 0.2), 0.36, "cloth_c9a46a" if G871.ON else "c9a46a"); sk.scale = Vector3(1, 0.9, 0.85)
 			var heap := sphere(p + Vector3(j * 0.5, 0.62, j * 0.2), 0.2, ["e8543c", "f2a33a", "a5d04a"][j], null, true)
 			Look501.sack(sk, heap)
 	# a compass rose of tiles under the arch
@@ -634,10 +635,11 @@ static func stall(pos: Vector3, yaw: float, title: String, stripes: Array, goods
 		var g: String = goods[i % goods.size()]
 		var p := Vector3(-1.25 + (i % 5) * 0.62 + rng.randf_range(-0.1, 0.1), 1.17, 0.45 + (0.35 if i >= 5 else 0.0))
 		if i % 3 == 0: bx(p + Vector3(0, -0.02, 0), Vector3(0.45, 0.18, 0.3), "wood", false, f)
-		G503.dress(sphere(p + Vector3(0, 0.1, 0), rng.randf_range(0.1, 0.15), g, f), title)
-		G503.dress(sphere(p + Vector3(0.14, 0.08, 0.05), 0.09, goods[(i + 1) % goods.size()], f), title)
+		for one: MeshInstance3D in [sphere(p + Vector3(0, 0.1, 0), rng.randf_range(0.1, 0.15), g, f), sphere(p + Vector3(0.14, 0.08, 0.05), 0.09, goods[(i + 1) % goods.size()], f)]:
+			G503.dress(one, title)
+			G871.rest(one, i % 3 == 0)
 	for i in 5:
-		bx(Vector3(-1.2 + i * 0.6, 1.5, -0.5), Vector3(0.4, 0.35, 0.25), goods[i % goods.size()], false, f)
+		G871.box(bx(Vector3(-1.2 + i * 0.6, 1.5, -0.5), Vector3(0.4, 0.35, 0.25), goods[i % goods.size()], false, f), Vector3(0.4, 0.35, 0.25), mat("cream"))
 	var bot := model("res://models/docks/dock_bot.glb", Vector3(-0.6, 0, -0.15), PI, 1.25, 0.0, false, 0.85, f)
 	if bot: life.bob(bot)
 	var lt := sphere(Vector3(1.1, 2.15, 0.9), 0.12, "lantern", f)
