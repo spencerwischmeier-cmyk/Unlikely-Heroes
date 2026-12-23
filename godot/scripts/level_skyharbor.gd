@@ -14,6 +14,7 @@ extends Node3D
 ## Debug: `-- --at=<spot>` starts at a named spot (see debug_spots).
 
 const G553 := preload("res://scripts/level/guard553/guard553.gd")
+const F785 := preload("res://scripts/level/f785/f785.gd")      # the dock turbines' speed (PC)
 const A498 := preload("res://scripts/level/a11y498/a11y498.gd")
 const M := preload("res://scripts/mats.gd")
 const Spread := preload("res://scripts/level/layout/spread.gd")
@@ -825,7 +826,7 @@ func _physics_process(dt: float) -> void:
 		var ring: Node3D = h.get_meta("ring")
 		ring.rotate_y(dt)
 	for tb in turbines:
-		tb.rotor.rotate_object_local(Vector3.FORWARD, tb.spin * dt)
+		F785.turn(tb, dt)
 	if dish_pivot:
 		dish_pivot.rotation.y = lerp_angle(dish_pivot.rotation.y, dish_target.x, 1.0 - exp(-2.0 * dt))
 		dish_pivot.rotation.x = lerpf(dish_pivot.rotation.x, dish_target.y, 1.0 - exp(-2.0 * dt))
