@@ -17,6 +17,7 @@ extends RefCounted
 ##            spot at its edge. They speak from there now (up to 4.5 m), and go back to their own patch afterwards: they
 ##            kept a 4 x 4 m home where Vesk had stood and paced in it for good.
 ## The panic is untouched: STALL, HOPS and SHOUT only for calm or freed people. Phones keep the old behaviour.
+const L827 := preload("res://scripts/level/l827/l827.gd")   # l827: sooner when it is Vesk who stands there
 const Device := preload("res://scripts/device.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l763") and not Device.phone()
 const STALL_S := 1.6
@@ -39,13 +40,13 @@ static func stalled(c, p: Dictionary, tgt: Vector3, dt: float) -> bool:
 		# asked for every frame by a walker whose way round Vesk is blocked
 		w.pi = p.pi; w.tgt = tgt; w.best = d
 		if p.pos.distance_to(w.at) > 0.6: w.at = p.pos; w.t = 0.0; w.skip = false
-	elif d < float(w.best) - 0.25:
+	elif d < float(w.best) - 0.25 and L827.gained(p, w):
 		w.best = d; w.t = 0.0; w.skip = false; w.at = p.pos
 	w.t = float(w.t) + dt
 	if w.t > STALL_S and not w.skip:
 		w.skip = true
 		if p.pi + 1 < p.path.size() and _clear(c, p, p.path[p.pi + 1]): p.pi += 1; stats.skip += 1
-	if w.t < GIVE_UP_S: return false
+	if w.t < L827.patience(c, p, GIVE_UP_S): return false
 	p.erase("l763"); stats.gave_up += 1
 	preload("res://scripts/level/use371/use371.gd")._release(p)
 	p.erase("l495_last")

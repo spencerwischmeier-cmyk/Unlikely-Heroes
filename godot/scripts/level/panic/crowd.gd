@@ -32,6 +32,7 @@ const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlo
 const C498 := preload("res://scripts/level/crowd498/crowd498.gd")   # crowd498: cheaper while off screen
 const P500 := preload("res://scripts/level/perf500/perf500.gd")   # perf500: placed every drawn frame, so no smoothing
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: people at rest cost next to nothing
+const L827 := preload("res://scripts/level/l827/l827.gd")   # l827: room to pass, round Vesk, gestures end
 const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: nobody walks on the spot or hops for ever
 const SF493 := preload("res://scripts/level/sitfight493/sitfight493.gd")   # sitfight493: sitters get up before the fight reactions take them
 var d105: Dictionary = {}
@@ -440,7 +441,7 @@ func _go(p: Dictionary, run := true) -> void:
 				if c.x < 0: continue
 				var d := D364.flee_score(self, p, _world(ly, c), k)   # danger364: away from it, out of Vesk's line, spread out
 				if d > best: best = d; to = c
-		if to.x < 0: to = _random_cell(ly, area)
+		if to.x < 0: to = L827.pick(self, p, ly, area, _random_cell(ly, area))
 	if to.x < 0:
 		_react(p, "look", 2.0); return
 	p.dest = to; p.want_path = true
@@ -598,6 +599,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	match p.state:
 		"react", "cower":
 			p.t -= dt
+			L827.ease_off(self, p, dt)
 			_face(p, U371.face(p, (pp - p.pos) if d < 9.0 and p.state == "react" and not preload("res://scripts/level/afk301/afk301.gd").no_cheers() else Vector3.ZERO), dt, 3.0)     # afk301: they stop turning to a Vesk who isn't moving
 			if p.t <= 0.0: _go(p, true)
 		"walk":
@@ -655,7 +657,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 		return
 	var tgt: Vector3 = p.path[p.pi]
 	var v: Vector3 = tgt - p.pos; v.y = 0
-	if v.length() < 0.45:
+	if v.length() < 0.45 or L827.under_vesk(self, p, tgt, _pp):
 		p.pi += 1; return
 	if L763.stalled(self, p, tgt, dt): return
 	var step: Vector3 = v.normalized() * p.speed * dt
@@ -692,6 +694,7 @@ func _steer(p: Dictionary, dir: Vector3) -> Vector3:
 	if ahead < 0.0: return dir
 	var side := Vector3(-dir.z, 0, dir.x)
 	if side.dot(dp) > 0.0: side = -side
+	side = L827.side(self, p, side, dir)
 	var w := clampf((2.4 - d) / 1.4, 0.0, 1.0) * (0.4 + ahead)
 	return (dir + side * w * 1.6).normalized()
 

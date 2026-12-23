@@ -42,6 +42,7 @@ const AREAS := {
 }
 const SPECIES := {"frog": "cit_frog", "bird": "cit_bird", "mole": "cit_mole", "goat": "cit_goat"}
 const BARK := {"cit_frog": "frog", "cit_bird": "bird", "cit_mole": "mole", "cit_goat": "goat"}
+const L827 := preload("res://scripts/level/l827/l827.gd")
 const L763 := preload("res://scripts/level/l763/l763.gd")   # l763: the tipper stops where the floor ends, and gets their own patch back
 const WHO := {"frog": "dockhand", "bird": "traveler", "mole": "shopkeeper", "goat": "tourist"}
 const STALLS := ["res://models/market/mk_stall_fruit.glb", "res://models/market/mk_stall_pots.glb", "res://models/market/mk_stall_spice.glb"]
@@ -609,6 +610,7 @@ func _tip_step(dt: float) -> void:
 			var len := _say(p, preload("res://scripts/level/roam496/roam496.gd").tip_line(AREAS[tp.area].who, tp.area), 1.0)   # roam496: a thank-you when the thing is already found
 			tp.pay_at = clampf(len * 0.35, 0.8, 2.0)
 			return
+		if (d < 2.6 or L763.tip_near(crowd, p, d)) and L827.tip_wait(crowd, p): return      # l827: wait for a quiet moment standing
 		tp.path_t -= dt
 		if (tp.path_t <= 0.0 or p.state != "walk") and p.state != "cower" and tp.t > 0.6:
 			tp.path_t = 1.2

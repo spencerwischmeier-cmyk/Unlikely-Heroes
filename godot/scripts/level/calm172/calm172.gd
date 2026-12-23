@@ -23,6 +23,7 @@ const KEEP_STORY := 0.5      # at most this share of the luggage goes
 const WRECK_LINE := 3.5      # a toppled stall this close to the walking line goes
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: positions side by side
 const F360 := preload("res://scripts/level/farlife360/farlife360.gd")
+const L827 := preload("res://scripts/level/l827/l827.gd")
 const L763 := preload("res://scripts/level/l763/l763.gd")
 const MIN_GAP := 1.15
 const HERO_GAP := 0.95
@@ -216,7 +217,9 @@ func _process(dt: float) -> void:
 			if dd >= MIN_GAP or absf(a.pos.y - b.pos.y) > 1.5: continue
 			if a.state == "queue" and b.state == "queue": continue
 			var dir := dv / dd if dd > 0.01 else Vector2(cos(i * 2.4 + j), sin(i * 2.4 + j))
-			var move := minf(MIN_GAP - dd, step * 2.0)
+			var gap: float = L827.gap(cr, a, b, MIN_GAP)      # l827: closer in a narrow place, or nobody gets by
+			if dd >= gap: continue
+			var move := minf(gap - dd, step * 2.0)
 			var qa: bool = a.state == "queue" or a.get("u371_on", false); var qb: bool = b.state == "queue" or b.get("u371_on", false)   # (use371: someone at a prop stays put)
 			if qa: _nudge(cr, b, L763.round_them(b, a, -dir * move))      # l763: a walker goes round them
 			elif qb: _nudge(cr, a, L763.round_them(a, b, dir * move))
