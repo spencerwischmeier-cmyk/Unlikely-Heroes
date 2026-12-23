@@ -30,7 +30,9 @@ var counts := {"plastic": 0, "bright": 0, "default": 0, "stretch": 0}
 static func wanted() -> bool:
 	return ON and Device.tier() == "pc" and not Device.lite()
 
-func _physics_process(dt: float) -> void: gtime += dt
+func _physics_process(dt: float) -> void:
+	if F789.ON and gtime > 0.5 and get_tree().paused: return      # f789: a long title is not play (24 s of it, and the late look came before tex143's textures)
+	gtime += dt
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -45,7 +47,10 @@ func _ready() -> void:
 			var got = await S504.search(self, Game.level, ["GeometryInstance3D"])
 			if got == null: return
 			await _pass(got[0], true)
-		else: await _pass(Game.level.find_children("*", "GeometryInstance3D", true, false))
+		else:
+			_early = F789.ON
+			await _pass(Game.level.find_children("*", "GeometryInstance3D", true, false))
+			if F789.ON: await _again()
 		if at > 1.0 and preload("res://scripts/level/o801/o801.gd").baking: preload("res://scripts/level/o801/o801.gd").write(); get_tree().quit()
 	if log_on: print("[mat362] done: %s (%d materials looked at)" % [counts, done.size()])
 	while is_inside_tree():
@@ -57,7 +62,21 @@ func _ready() -> void:
 
 var pending: Array = []
 func _added(n: Node) -> void:
-	if (n is MeshInstance3D or n is MultiMeshInstance3D) and gtime >= 24.0: pending.append(n)
+	if (n is MeshInstance3D or n is MultiMeshInstance3D) and (gtime >= 24.0 or _early): pending.append(n)
+
+## f789: what the first look left to tex143 and what was built meanwhile (the reaction props, the batches) is looked at once tex143
+## is through, as the title goes. It waited for the 24 s look: 2,000 pale rails went darker in one frame, in front of the player
+const F789 := preload("res://scripts/level/f789/f789.gd")
+const SETTLE := 1.0           # s of play at least (react44 builds in the first)
+var _early := false           # keep what is added
+var _left := false            # tex143 is through: nothing is left to it
+func _again() -> void:
+	var tex: Node = Game.level.get_node_or_null("Tex143")
+	while gtime < 0.5 + SETTLE or (is_instance_valid(tex) and tex.is_processing()): await get_tree().physics_frame
+	_early = false; _left = true
+	var l := pending; pending = []
+	await _pass(l, S504.ON)
+	if log_on: print("[mat362] again: %d pieces, %s" % [l.size(), counts])
 
 func _pass(list: Array, by_time := false) -> void:
 	var t0 := Time.get_ticks_usec()
@@ -80,7 +99,10 @@ func _pass(list: Array, by_time := false) -> void:
 				var m: Material = (n as MeshInstance3D).get_active_material(s) if n is MeshInstance3D else mesh.surface_get_material(s)
 				if m: mats.append(m)
 		for m in mats:
-			if done.has(m) or gtime < 24.0 and Tex143.waiting(m): continue      # (tex500: tex143 gives it its texture first)
+			if done.has(m): continue
+			if gtime < 24.0 and not _left and Tex143.waiting(m):      # (tex500: tex143 gives it its texture first)
+				if _early: pending.append(n)
+				continue
 			done[m] = true
 			if m is StandardMaterial3D: _fix(m, n)
 			elif m is ShaderMaterial: _fix_sh(m, n)
@@ -109,6 +131,7 @@ func _fix(b: StandardMaterial3D, n: Node) -> void:
 	if b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: return
 	if b.emission_enabled or b.metallic >= 0.95 and b.roughness < 0.2: return
 	var key := (b.resource_name + " " + b.resource_path + " " + String(n.name)).to_lower()
+	if F789.ON: key = key.replace("water_tower", "")      # f789: a tank, not water: its cream paint is on 30 barrels too, and which piece came first was chance
 	for w in SKIP_MAT:
 		if key.contains(w): return
 	var plain := b.albedo_texture == null and not b.normal_enabled and not b.detail_enabled and b.roughness_texture == null and not b.vertex_color_use_as_albedo

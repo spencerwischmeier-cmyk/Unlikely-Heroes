@@ -482,6 +482,7 @@ func _quit_to_title() -> void:
 	if preload("res://scripts/level/seams340/seams340.gd").hold_quit(self, _quit_to_title): return   # seams340: fade to black first, held over the reload
 	Game.save()
 	preload("res://scripts/level/pause457/pause457.gd").dropped()   # pause457: sounds held under the menu go with the scene
+	preload("res://scripts/level/f789/f789.gd").quit()     # f789: the lines still waiting too
 	Game.reset_data()     # the reloaded scene starts blank, like a fresh launch (Continue reads the file back)
 	for n in Snd.loops: Snd.loop(n, false)     # held loops (grind, weld, heartbeat...) fade out under the title
 	preload("res://scripts/level/story152/story152.gd").drop_old_links()     # story152: the old scene's autoload links go with it
