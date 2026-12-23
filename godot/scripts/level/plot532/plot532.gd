@@ -48,7 +48,7 @@ class Kit532 extends J500.Shapes500:
 
 static func _put(to: Node3D, ms: Dictionary, mats: Dictionary, at := Transform3D.IDENTITY) -> void:
 	for k in ms:
-		var mi := MeshInstance3D.new(); mi.name = "P532_" + k; mi.mesh = ms[k]; mi.material_override = mats[k]; mi.transform = at
+		var mi := MeshInstance3D.new(); mi.name = "P532_" + k; mi.mesh = preload("res://scripts/level/o834/o834.gd").far(ms[k]); mi.material_override = mats[k]; mi.transform = at
 		to.add_child(mi)
 
 static func _hide(n: Node, keep: Array = []) -> void:
