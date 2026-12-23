@@ -31,17 +31,31 @@ extends RefCounted
 ## timer; audio308's un-park.
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-pause457")
+## f912 (2026-12-23, `--no-f912` = before): paused with the weapon wheel open, the wheel's slow motion (0.2) was kept as the game's own
+## pace. The wheel shuts under the menu, so nothing ended it: the game ran at a fifth of its speed from the resume on.
+static var F912 := not OS.get_cmdline_user_args().has("--no-f912")
 static var _ts := -1.0
 static var _held: Array = []
 static var _menu := false
 static var _deferred: Array = []
 static var _later: Array = []
+## f820 (`--no-f820`): only a sound that comes due in the menu's first DUE seconds still belongs to the moment the game stopped at.
+## Bells, gulls, horns and leaves go on being asked for (audio_director's one-shots run while paused), about eight a minute, and
+## all of them started in the same frame on the resume.
+const DUE := 3.0
+static var F820: bool = not OS.get_cmdline_user_args().has("--no-f820")
+static var _since := 0      # ms, when the menu opened
+
+## t787: is the pause menu up? audio_director (it runs on under the menu) hangs no new looping sounds on things meanwhile
+static var _t787 := not OS.get_cmdline_user_args().has("--no-t787")
+static func under_menu() -> bool: return ON and _menu and _t787
+static func game_time() -> bool: return ON and _t787
 
 ## menus.open_pause, before it changes anything
 static func opened() -> void:
 	if not ON: return
-	_ts = Engine.time_scale
-	_menu = true
+	_ts = 1.0 if F912 and Game.combat != null and Game.combat.wheel_open else Engine.time_scale
+	_menu = true; _since = Time.get_ticks_msec()
 	_held.clear()
 	for arr in [Snd.pool, Snd.pool3]:
 		for p in arr:
@@ -87,7 +101,9 @@ static func started3(p: AudioStreamPlayer3D) -> void:
 	if not ON or not _menu or not p.playing: return
 	# (stream_paused set on the frame of play() is cleared again when the engine sets the playback up a frame later,
 	# audio308's note: so it is stopped and started from its top as the menu closes)
-	p.stop(); _later.append(p)
+	p.stop()
+	if F820 and Time.get_ticks_msec() - _since > int(DUE * 1000.0): return
+	_later.append(p)
 
 ## Snd._free_player: a sound held under the menu is not free
 static func held(p: Object) -> bool:

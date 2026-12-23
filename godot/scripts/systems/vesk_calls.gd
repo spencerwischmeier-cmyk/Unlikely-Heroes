@@ -45,7 +45,7 @@ func _count(k: String) -> void:
 	if debug: print("[vesk-calls] ", k, " ", counts)
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _on_line(id: String, speaker: String, _text: String) -> void:
 	if speaker == "dodger" or id.begins_with("dodger"):
@@ -68,7 +68,7 @@ func leads(kind: String) -> bool:
 		return false
 	_count(kind + ":vesk_leads")
 	next_ok[kind] = _now() + float(CALLS[kind][2])
-	get_tree().create_timer(0.25).timeout.connect(_speak.bind(kind, 0))
+	get_tree().create_timer(0.25, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_speak.bind(kind, 0))
 	return true
 
 var asked := {}                 # kind -> frame leads() was last asked
@@ -77,14 +77,14 @@ func _crack_check(frame: int) -> void:
 
 func _speak(kind: String, tries: int) -> void:
 	if _talking():
-		if tries < 6: get_tree().create_timer(0.5).timeout.connect(_speak.bind(kind, tries + 1))
+		if tries < 6: get_tree().create_timer(0.5, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_speak.bind(kind, tries + 1))
 		return
 	Snd.bark("vesk", kind)
 	_count(kind + ":spoken")
 
 func _want(kind: String) -> void:
 	if _now() < float(next_ok.get(kind, 0.0)): return
-	get_tree().create_timer(CALLS[kind][0]).timeout.connect(_try.bind(kind, 0))
+	get_tree().create_timer(CALLS[kind][0], not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_try.bind(kind, 0))
 
 func _talking() -> bool:
 	return Snd.voice_player != null and Snd.voice_player.playing
@@ -98,7 +98,7 @@ func _try(kind: String, tries: int) -> void:
 	if now < float(next_ok.get(kind, 0.0)): return
 	if _talking() or now < dodger_until:
 		# he can answer Dodger once Dodger is done (a quake jump is a now-or-never moment)
-		if kind != "quakeJump" and tries < 7: get_tree().create_timer(1.0).timeout.connect(_try.bind(kind, tries + 1))
+		if kind != "quakeJump" and tries < 7: get_tree().create_timer(1.0, not preload("res://scripts/level/f939/f939.gd").ON).timeout.connect(_try.bind(kind, tries + 1))
 		else: _count(kind + ":skipped_talking")
 		return
 	next_ok[kind] = now + float(CALLS[kind][2]) * 0.5   # even a lost roll waits a while

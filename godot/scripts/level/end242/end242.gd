@@ -33,7 +33,7 @@ const L61 := preload("res://scripts/systems/lines61.gd")
 var _down_t := -99.0
 
 static func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _ready() -> void:
 	if not on: set_process(false); return

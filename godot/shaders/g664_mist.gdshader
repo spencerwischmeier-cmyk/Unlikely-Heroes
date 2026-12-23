@@ -48,6 +48,8 @@ void fragment() {
 	float n = billow(q0 * size + drift) * 0.6 + billow(q1 * size - drift + 11.0) * 0.4;
 	// how near its end is the solid behind here (1 = at the foot or below): cloud is thickest there, with no hollows
 	vec3 hit = o + d * far;
+	// (that height wanders by a few metres, or a wide stone pier is cut off along a level line)
+	hit.y += (n3((mid + hit * rad) * 0.42) - 0.5) * 0.36 + (n3((mid + hit * rad) * 1.1 + 5.0) - 0.5) * 0.14;
 	float low = smoothstep(0.42, 0.02, hit.y) * smoothstep(1.0, 0.7, length(hit));
 	h2 -= smoothstep(0.72, 0.3, n) * mix(0.5, 0.12, low);      // the hollows eat into the edge
 	if (h2 <= 0.0) discard;

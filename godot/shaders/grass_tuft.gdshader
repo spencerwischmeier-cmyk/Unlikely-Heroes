@@ -8,12 +8,17 @@ uniform vec3 root_col : source_color = vec3(0.12, 0.26, 0.09);
 uniform vec3 tip_col : source_color = vec3(0.55, 0.78, 0.3);
 uniform vec3 dry_col : source_color = vec3(0.78, 0.74, 0.36);
 uniform float wind = 0.09;
+uniform vec2 g778_fade = vec2(0.0, -1.0);   // m from the main camera: starts to thin out, gone (y < 0: never)
+varying flat float g778_k;
 
 varying vec3 org;
 
 float h1(float x) { return fract(sin(x * 91.3458) * 47453.5453); }
 
 void vertex() {
+	// g778: how much of this tuft is still there (1 = all), by its distance from the main camera, in shadow passes too
+	float g778_d = distance(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+	g778_k = g778_fade.y > 0.0 ? clamp((g778_fade.y - g778_d) / max(0.01, g778_fade.y - g778_fade.x), 0.0, 1.0) : 1.0;
 	org = MODEL_MATRIX[3].xyz;
 	float ph = org.x * 0.45 + org.z * 0.37;
 	float k = UV.y * UV.y;
@@ -23,6 +28,8 @@ void vertex() {
 }
 
 void fragment() {
+	// g778: thin out pixel by pixel in the distance as pop222 does (the engine's own fade does nothing on an alpha scissor)
+	if (g778_k < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= g778_k) discard;
 	// 9 blades across the card, each with its own height, lean and width
 	float x = UV.x * 9.0;
 	float i = floor(x);

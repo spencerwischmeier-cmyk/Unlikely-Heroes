@@ -17,6 +17,7 @@ extends Node3D
 ## are looked at less often unless Vesk is within 5 m, and nothing is done for litter where there is none.
 ## air498 (`--no-air498` = off): a bit that comes down while the gust still blows goes straight up again.
 ## No colliders, no lights, nothing additive, no signs; grade, tonemap, glow and fog untouched.
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const W365 := preload("res://scripts/level/windsnd365/windsnd365.gd")
@@ -453,7 +454,7 @@ func _step(dt: float) -> void:
 	if _f <= 130: return
 	var pl = Game.player
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return
-	dt = minf(dt, 0.05); _t += dt; _turn += 1
+	dt = F887.cap(dt); _t += dt; _turn += 1
 	if LEAN and _turn % 2 == 0 and (_live > 0 or _gn != null and _gn.visible):
 		var c := get_viewport().get_camera_3d()
 		if c != null:

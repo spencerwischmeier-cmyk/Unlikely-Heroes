@@ -36,7 +36,7 @@ func _process(_dt: float) -> void:
 
 ## a City Run's countdown or course, and a breath after it for the result card and its sting: talk that can wait does
 static func hush() -> bool:
-	return ON and (load(R496P).running() or V176.now() - _run_t < AFTER)
+	return ON and (load(R496P).running() or V176.now() - _run_t < AFTER or preload("res://scripts/level/l858/l858.gd").citizen_talks())     # l858: a citizen near him has the word
 
 ## lines61: a pending line that can wait (moments 2: arrivals; chatter 3, idle 4)
 static func l61_waits(p: Dictionary) -> bool:

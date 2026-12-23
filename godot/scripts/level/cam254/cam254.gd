@@ -21,6 +21,7 @@ const D506 := preload("res://scripts/level/draw506/draw506.gd")   # its put() mo
 const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495: split-out triangles were lost
+const O735 := preload("res://scripts/level/o735/o735.gd")
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
 static var _dummy := DisplayServer.get_name() == "headless"
@@ -304,11 +305,14 @@ func _split_many(mi: MeshInstance3D, ks: Array, cands: Array, dry: bool) -> void
 			if ov: mi.set_surface_override_material(rest.get_surface_count() - 1, ov)
 		for n in ks.size():
 			if (ia[n] as PackedInt32Array).is_empty(): continue
-			var a_in := arr0.duplicate(); a_in[Mesh.ARRAY_INDEX] = ia[n]
+			var a_in: Array = O735.part(arr0, ia[n])     # o735: only the corners it uses, not the whole merged mesh's
 			var om: ArrayMesh = outs[n]
 			om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_in, [], {}, fl); om.surface_set_material(om.get_surface_count() - 1, ov if ov else mat)
 	if not is_instance_valid(mi): return
 	mi.mesh = rest
+	# o735: drawn by distance as before (that is measured from the middle of the box, so it stays the merged mesh's)
+	if O735.ON and mi.visibility_range_end > 0.0:
+		for o in outs: if o != null: (o as ArrayMesh).custom_aabb = am.get_aabb()
 	for n in ks.size():
 		var e: Dictionary = cands[ks[n]]
 		e.b = S495.body_of(e.b)

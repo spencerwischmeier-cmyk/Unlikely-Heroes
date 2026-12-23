@@ -17,6 +17,7 @@ extends Node
 ## Cost: a list twice a second, per-frame work only for people in a habit or holding a tool within REACH.
 ## `--w652-log` prints each habit; `--w652-test` is the check (w652_test.gd).
 
+const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
 const L77 := preload("res://scripts/level/life77/life77.gd")
 const Props := preload("res://scripts/level/life/life_props.gd")
@@ -24,6 +25,10 @@ const Mod := preload("res://scripts/level/w652/pose_mod.gd")
 const Poses := preload("res://scripts/level/w652/poses.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-w652")
 static var inst: Node = null
+## t859 (`--no-t859`): g652 hangs the broom from its pivot another way and holds it in both hands. Moving the pivot here as well
+## put the brush 0.8 m under the ground, so where g652 has the broom a rest only stops the sweeping.
+static var T859: bool = not OS.get_cmdline_user_args().has("--no-t859")
+static func g652_has(r: Dictionary) -> bool: return T859 and r.k == "sweep" and (r.n as Node3D).has_meta("g652")
 
 const REACH := 38.0                 # m from Vesk
 const NEAR := 3.5
@@ -67,7 +72,7 @@ func _process(dt: float) -> void:
 	if stats.frames % 1800 == 0: print("[w652] %.1f us a frame, %s" % [stats.us / 1800.0, stats]); stats.us = 0
 
 func _tick(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = F887.cap(dt)
 	t += dt
 	if l43 == null or not is_instance_valid(l43):
 		l43 = get_parent().get_node_or_null("Life43")
@@ -188,8 +193,8 @@ func start(r: Dictionary, h: String, at := Vector3.INF) -> void:
 	r.dur = rng.randf_range(DUR[h].x, DUR[h].y)
 	_last = t
 	stats.started[h] = int(stats.started.get(h, 0)) + 1
-	if h != "sit": l43._clip(r.it, "idle")
-	if h == "broom":                                         # crowd145 has him in a slow walk behind life43's back
+	if h != "sit" and not g652_has(r): l43._clip(r.it, "idle")
+	if h == "broom" and not g652_has(r):                                         # crowd145 has him in a slow walk behind life43's back
 		var ap: AnimationPlayer = r.it.ap
 		r.back = String(ap.current_animation); r.back_sp = ap.speed_scale
 		if r.back != "idle": ap.play("idle", 0.4); ap.speed_scale = r.it.rate
@@ -236,7 +241,7 @@ func _step(r: Dictionary, dt: float, pp: Vector3) -> void:
 	if r.h == "" and r.w <= 0.0 and not r.turned and r.sat == "":
 		if r.k == "fisher" and _mod(r):
 			r.mod.active = true; r.mod.w = 1.0; _rod_hand(r)
-		elif r.k == "sweep" and _mod(r):
+		elif r.k == "sweep" and not g652_has(r) and _mod(r):
 			r.mod.active = true; r.mod.w = 1.0; _broom_hands(r)
 		return
 	var it: Dictionary = r.it
@@ -280,11 +285,12 @@ func _step(r: Dictionary, dt: float, pp: Vector3) -> void:
 			"sit": pass
 			_: Poses.apply(m, h, r.t, r.at)
 		if r.k == "fisher": m.w = 1.0; _rod_hand(r)
+		elif r.k == "sweep" and g652_has(r): m.w = 0.0
 		elif r.k == "sweep": m.w = 1.0; _broom_hands(r)
 		else: m.w = k
 		m.active = m.w > 0.001
 	if r.h != "" and not live and r.w <= 0.0 and r.sat == "":
-		if r.h == "broom" and not taken and String(r.back) != "idle" and (it.ap as AnimationPlayer).has_animation(r.back):
+		if r.h == "broom" and not g652_has(r) and not taken and String(r.back) != "idle" and (it.ap as AnimationPlayer).has_animation(r.back):
 			(it.ap as AnimationPlayer).play(r.back, 0.3); (it.ap as AnimationPlayer).speed_scale = r.back_sp
 		r.h = ""
 		r.next = t + rng.randf_range(GAP.x, GAP.y)
@@ -307,6 +313,9 @@ func _counter(r: Dictionary) -> void:
 func _broom(r: Dictionary, dt: float) -> void:
 	r.rest = move_toward(float(r.rest), 1.0 if r.h == "broom" and not r.cut and r.t < r.dur else 0.0, dt * 1.6)
 	r.p.w652 = r.rest > 0.0
+	if g652_has(r):
+		if r.rest > 0.0: (r.p.piv as Node3D).rotation = (r.p.piv as Node3D).rotation.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * dt))
+		return
 	var e := smoothstep(0.0, 1.0, float(r.rest))
 	var piv: Node3D = r.p.piv
 	var s := sin(l43.t * 3.3) * (1.0 - e)

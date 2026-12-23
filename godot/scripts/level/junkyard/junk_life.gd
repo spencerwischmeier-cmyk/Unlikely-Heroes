@@ -105,11 +105,19 @@ func _player_pos() -> Vector3:
 	if g and g.get("player") and is_instance_valid(g.player): return to_local(g.player.global_position)
 	return center
 
+const O736 := preload("res://scripts/level/o736/o736.gd")     # o736: sleeps while nobody can see it
+const Rest736 := preload("res://scripts/level/o736/rest736.gd")
+var _r_hang := Rest736.new(self, "junkyard hanging things", _pose_hang, func(): return (swingers + spinners + bobbers).map(func(s): return s.node), Vector3(3, 3, 3))
+
 func _process(dt: float) -> void:
 	var pp := _player_pos()
 	if pp.distance_to(center) > 120.0: return
 	t += dt
 	_talks(pp, dt)
+	_r_hang.run(dt)
+	_cranes_and_sounds(dt, pp)
+
+func _pose_hang(dt: float) -> void:
 	for s in swingers:
 		var n: Node3D = s.node
 		var w: float = t * s.speed + s.phase
@@ -118,6 +126,8 @@ func _process(dt: float) -> void:
 		(s.node as Node3D).rotate_object_local(s.axis, s.speed * dt)
 	for b in bobbers:
 		(b.node as Node3D).position.y = b.base_y + b.amp * sin(t * b.speed + b.phase)
+
+func _cranes_and_sounds(dt: float, pp: Vector3) -> void:
 	for c in cranes:
 		var w: float = t * c.speed
 		(c.jib as Node3D).rotation.y = c.base + c.amp * sin(w)

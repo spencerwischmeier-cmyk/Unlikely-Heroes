@@ -31,6 +31,8 @@ const LENS_MIN := 1.7           # closest he comes to the camera
 const Pass495 := preload("res://scripts/level/dodger495/dodger495.gd")
 const Pass497 := preload("res://scripts/level/dodger497/dodger497.gd")
 const Fix354 := preload("res://scripts/level/fix354/fix354.gd")   # fix354: out of the scenery that has no collider (fly339's map)
+const F884 := preload("res://scripts/level/f884/f884.gd")
+const L765 := preload("res://scripts/level/l765/l765.gd")
 
 var d: Node                     # systems/dodger.gd
 var phone := Device.phone()
@@ -86,11 +88,22 @@ func _init(owner_: Node) -> void:
 	_ball.radius = R
 	_sq.shape = _ball; _sq.collision_mask = 1
 	_rq.collision_mask = 1
-	Game.player_hurt.connect(func(_h): react("flinch"))
-	Game.collectible_found.connect(func(_k, id): react(preload("res://scripts/level/finds497/finds497.gd").body(id, "spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop")); _find_t = t)   # dodger199: a quick second find gets a hop
-	Game.boss_defeated.connect(func(_n): react("cheer"))
-	Game.boss_started.connect(func(_n): _hide_from_big())
-	Game.combat_event.connect(_on_event)
+	_listen(Game.player_hurt, func(_h): react("flinch"))
+	_listen(Game.collectible_found, func(_k, id): react(preload("res://scripts/level/finds497/finds497.gd").body(id, "spin" if t - _find_t > 4.0 or OS.get_cmdline_user_args().has("--no-dodger199-cp") else "hop")); _find_t = t)   # dodger199: a quick second find gets a hop
+	_listen(Game.boss_defeated, func(_n): react("cheer"))
+	_listen(Game.boss_started, func(_n): _hide_from_big())
+	_listen(Game.combat_event, _on_event)
+	if not OS.get_cmdline_user_args().has("--no-t859"): owner_.tree_exiting.connect(_let_go)
+
+## t859: Game outlives the scene. After a restart the old Dodger's helper still heard every shot and failed on its freed owner,
+## one more of them with each restart: it lets go when he leaves.
+var _heard: Array = []           # [signal, callable]
+func _listen(s: Signal, c: Callable) -> void:
+	s.connect(c); _heard.append([s, c])
+
+func _let_go() -> void:
+	for h in _heard: if (h[0] as Signal).is_connected(h[1]): (h[0] as Signal).disconnect(h[1])
+	_heard.clear()
 
 func _on_event(kind: String, at: Vector3) -> void:
 	if kind == "chief_seen": hide(at, 2.4)
@@ -125,8 +138,9 @@ func _objective() -> Vector3:
 	var r: Rect2 = st.zones[i].rect
 	return Vector3(r.get_center().x, float(st.zones[i].get("y", 0.0)) + 2.0, r.get_center().y)
 
+static var F851 := not OS.get_cmdline_user_args().has("--no-f851")
 func _ok() -> bool:
-	return d.state == "follow" and d.drone != null
+	return d.state == "follow" and d.drone != null and (d.drone.is_inside_tree() or not F851)      # f851: a find picked up in the level's first ticks: he isn't in it yet
 
 ## a body beat: "roll" | "hop" | "spin" | "flinch" | "cheer" | "peek" | "curious" | "duck" | "point"
 ## ("cheer" is also the happy loop after a fight). Each one emits d.reacted(kind, position).
@@ -182,7 +196,7 @@ func follow(dt: float) -> void:
 	_blocked_t -= dt
 	if _blocked_t > 0.0 and not zipping and Pass495.ON and p.distance_to(head) > 18.0: _blocked_t = 0.0; _trail.fill(head)   # dodger495: Vesk respawned while he was caught on a wall: pop back (below), don't chase the old path
 	if _blocked_t > 0.0 and not zipping: goal = _around(p, goal)
-	if p.distance_to(goal) > 16.0 and not zipping:
+	if not zipping and (p.distance_to(goal) > 16.0 or F884.cut_off(self, p, head, dt)):   # f884: or under a floor he can't get through
 		FX.puff(goal, Color(0.6, 0.9, 1.0)); drone.global_position = goal; d.vel = Vector3.ZERO; return
 	# a soft spring, a touch under-damped so he swings in and settles instead of locking on; it is fed most
 	# of Vesk's own velocity, so he keeps up on a run and only lags (and swings) on starts, stops and turns
@@ -266,7 +280,7 @@ func _goal(dt: float, pl: Node3D, head: Vector3) -> Vector3:
 	var off := g - head
 	if off.length() < FACE_MIN: g = head + (off.normalized() if off.length() > 0.01 else right * side) * FACE_MIN
 	g = preload("res://scripts/level/dodge464/dodge464.gd").final(self, head, g)   # dodge464: still on a threat after the clamps? slide off it, in frame
-	g = preload("res://scripts/level/dodge483/dodge483.gd").final(self, head, g, _clamp(head, Fix354.goal(self, head, g, dt)))   # fix354: out of scenery with no collider (then the collider clamp); dodge483: off Vesk's aim line
+	g = preload("res://scripts/level/dodge483/dodge483.gd").final(self, head, g, _clamp(head, F884.goal(self, head, Fix354.goal(self, head, g, dt), dt)))   # fix354: out of scenery with no collider (then the collider clamp); f884: where the player can see him; dodge483: off Vesk's aim line
 	return Pass497.settle(self, head, g, dt)   # dodger497: he keeps a spot that is in nobody's way
 
 func _right() -> Vector3:
@@ -416,6 +430,7 @@ func _orient(dt: float, pl: Node3D) -> void:
 	var jl := Vector2(clampf(-_acc_s.dot(aheadv) * 0.02, -0.5, 0.5) + fl, clampf(_acc_s.dot(sidev) * 0.02, -0.5, 0.5) - fl)
 	drone.jet_lean = drone.jet_lean.lerp(jl, 1.0 - exp(-9.0 * dt))
 	drone.jet_kick = maxf(0.0, drone.jet_kick - dt * 2.5) + clampf(_acc_s.length() * 0.008, 0.0, 0.4) * dt * 6.0
+	drone.jet_max = L765.longest(drone, fight_k)   # l765: no long flames over the fight
 
 func _tick_look(dt: float, pl: Node3D) -> void:
 	_chirp_cd -= dt
@@ -551,5 +566,5 @@ func rest() -> void:
 	var drone: Node3D = d.drone
 	if drone == null: return
 	drone.pose_pos = Vector3.ZERO; drone.pose_rot = Vector3.ZERO; drone.aperture = 1.0; drone.squint = 0.0
-	drone.jet_lean = Vector2.ZERO; drone.jet_kick = 0.0
+	drone.jet_lean = Vector2.ZERO; drone.jet_kick = 0.0; drone.jet_max = 99.0
 	act = ""; hide_t = 0.0; hide_k = 0.0; idle_t = 0.0; poi_on = false; poi_k = 0.0

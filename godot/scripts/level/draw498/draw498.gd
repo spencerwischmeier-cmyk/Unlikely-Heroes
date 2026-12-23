@@ -27,7 +27,6 @@ extends Node
 ## o628 (`--no-o628`): small meshes made in code too (the close-up shape layers): read a few a frame once the rest is sorted (level/o628/o628.gd).
 const T := preload("res://scripts/level/draw498/draw498_twin.gd")
 const O628 := preload("res://scripts/level/o628/o628.gd")
-const O894 := preload("res://scripts/level/o894/shade894.gd")      # o894: lighter versions for further off
 static var ON := not OS.get_cmdline_user_args().has("--no-draw498")
 static var ON504 := not OS.get_cmdline_user_args().has("--no-draw504")
 const BIG := 40.0                # draw504: a floor slab longer than this stays on its own (its batch would reach into every cascade)
@@ -132,7 +131,7 @@ func _process(dt: float) -> void:
 			_t += dt
 			if _t < WATCH: return
 			var t0 := Time.get_ticks_usec()
-			while _state == 2 and Time.get_ticks_usec() - t0 < SLICE_US and (_shade_id < 0 or WorkerThreadPool.is_task_completed(_shade_id)): _build()
+			while _state == 2 and Time.get_ticks_usec() - t0 < SLICE_US: _build()
 			_worst = maxi(_worst, Time.get_ticks_usec() - t0)
 			_follow(); _flush()
 		3: _follow(); _flush()
@@ -255,15 +254,10 @@ func _build() -> void:
 		_end = 0.0
 	if _todo.is_empty() or _verts.size() > MAX_VERTS:
 		_todo = []
-		if _shade_id >= 0: WorkerThreadPool.wait_for_task_completion(_shade_id); _shade_id = -1
-		elif O894.ON and not _shade.is_empty(): _shade_id = WorkerThreadPool.add_task(O894.build.bind(_shade, _far), false, "o894"); return
 		_put_up()
 	else:
 		_read(_todo.pop_back())
 
-var _shade: Array = []           # o894: the pieces as they came, their lighter versions, and the task that makes them
-var _far := {}
-var _shade_id := -1
 var _made: Array[int] = []       # rows of the batch just put up, not handed over yet
 var _new: Array[int] = []        # rows of the batch being made
 var _todo: Array = []
@@ -317,7 +311,6 @@ func _read(c: Array) -> void:
 		var uv := PackedVector2Array(); uv.resize(src.size()); uv.fill(f if f is Vector2 else Vector2(0.0, -1.0))
 		_uv.append_array(uv)
 	var base := _verts.size()
-	if O894.ON: _shade.append([t.mesh.get_instance_id(), src, si.duplicate(), base, maxf(maxf(xf.basis.x.length(), xf.basis.y.length()), xf.basis.z.length()), xf.basis.determinant() < 0.0, line])
 	if xf.basis.determinant() < 0.0: si.reverse()             # mirrored: keep the same side facing out
 	for j in si.size(): si[j] += base
 	_ix.append_array(si)
@@ -333,7 +326,6 @@ static func _times(v: Array, n: int) -> PackedFloat32Array:
 	return out
 
 func _put_up() -> void:
-	_shade = []
 	if _new.is_empty(): return
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
@@ -342,7 +334,7 @@ func _put_up() -> void:
 	out[Mesh.ARRAY_CUSTOM0] = _c0
 	out[Mesh.ARRAY_CUSTOM1] = _c1
 	if not _uv.is_empty(): out[Mesh.ARRAY_TEX_UV] = _uv
-	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], _far,
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {},
 		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 	_mesh.surface_set_material(0, _material(_key[1]))
 	var mi := MeshInstance3D.new()
@@ -356,7 +348,6 @@ func _put_up() -> void:
 	mi.position = _org
 	add_child(mi)
 	n_batches += 1
-	_far = {}
 	_made = _new
 	_new = []
 	_verts = PackedVector3Array(); _ix = PackedInt32Array(); _c0 = PackedFloat32Array(); _c1 = PackedFloat32Array(); _uv = PackedVector2Array()
@@ -415,7 +406,6 @@ static func weld(v: PackedVector3Array, ix: PackedInt32Array) -> Array:
 
 func _exit_tree() -> void:
 	if _weld_id >= 0: WorkerThreadPool.wait_for_group_task_completion(_weld_id); _weld_id = -1
-	if _shade_id >= 0: WorkerThreadPool.wait_for_task_completion(_shade_id); _shade_id = -1
 	if _live == get_instance_id(): _live = 0; kept.clear()
 
 ## the widening follows the lens and the window like aa280's

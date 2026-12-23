@@ -36,7 +36,7 @@ const WORDS := [
 	["flatbed", "metal"], ["forklift", "metal"], ["barrel", "metal"], ["bollard", "metal"], ["vent_stack", "metal"], ["lamp_post", "metal"],
 	["generator", "metal"], ["turbine", "metal"], ["antenna", "metal"], ["water_tower", "metal"], ["gantry", "metal"], ["control_hut", "metal"],
 	["vault", "metal"], ["dish", "metal"], ["shack", "metal"], ["grate", "metal"], ["girder", "metal"],
-	["sandstone", "stone"], ["fountain", "stone"], ["chimney", "stone"], ["rock", "stone"], ["planter", "stone"], ["brick", "stone"],
+	["sandstone", "stone"], ["plaster", "stone"], ["limestone", "stone"], ["fountain", "stone"], ["chimney", "stone"], ["rock", "stone"], ["planter", "stone"], ["brick", "stone"],
 	["crate", "wood"], ["wood", "wood"], ["plank", "wood"], ["timber", "wood"], ["bench", "wood"], ["porch_chair", "wood"],
 	["cable_spool", "wood"], ["tea_house", "wood"], ["spice_stall", "wood"], ["pier", "wood"], ["boardwalk", "wood"],
 ]

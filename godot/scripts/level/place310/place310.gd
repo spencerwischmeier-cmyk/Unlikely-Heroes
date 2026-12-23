@@ -56,28 +56,20 @@ func _ready() -> void:
 
 func _physics_process(_dt: float) -> void:
 	_frames += 1
-	if O952.ON and _frames > 24 and _frames < 40:      # o952: one area looked up a tick, ready for 40
-		var all: Array = (STEPS + FREE).map(func(e): return "Secrets" if e[0] == "cache" else e[0])
-		var names := {}
-		for n in all: names[n] = true
-		if _frames - 25 < names.size(): O952.child(L, names.keys()[_frames - 25], _hosts)
 	if _frames < 40: return   # the life passes and the Secrets node have placed theirs; collision is in the space
 	set_physics_process(false)
 	for e in STEPS: _step(e[0], e[1], e[2])
 	for e in FREE: _free(e[0], e[1])
-	_hosts.clear()
 	if log_on: print("[place310] moved %d: %s" % [moved.size(), moved])
 
-const O952 := preload("res://scripts/level/o952/o952.gd")
-var _hosts := {}      # area name -> its node (all used in one tick)
 func _entries(host: String) -> Array:
 	var out: Array = []
 	if host == "cache":
-		var sec: Node = O952.child(L, "Secrets", _hosts)
+		var sec: Node = L.find_child("Secrets", true, false)
 		if sec and "caches" in sec:
 			for c in sec.caches: out.append([c, c.node, "pos"])
 		return out
-	var h: Node = O952.child(L, host, _hosts)
+	var h: Node = L.find_child(host, true, false)
 	if h == null or not ("sprockets" in h): return out
 	for s in h.sprockets:
 		var nd = s.get("node", s.get("n"))

@@ -79,8 +79,9 @@ func _self_test() -> void:
 			busk.damage(1.0, busk.center(), Vector3.FORWARD)
 			if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 1.5): return
 			print("[pp-test] busker hit %d: wallet %d -> %d, keys %s" % [i + 1, n0, Game.nuts(), _keys()])
-	print("[pp-test] done")
-	get_tree().quit()
+	var left := [KEY_LOOKOUT, KEY_SCALE, KEY_SHELF, "plaza:busker"].filter(func(k): return not _keys().has(k))      # t859: a verdict, not only a log
+	print("[pp-test] %s" % ("ALL PASS: every find paid" if left.is_empty() else "FAIL: never paid %s" % [left]))
+	get_tree().quit(0 if left.is_empty() else 1)
 
 func _keys() -> Array:
 	var out := []
