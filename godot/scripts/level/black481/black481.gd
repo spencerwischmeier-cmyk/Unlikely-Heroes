@@ -51,7 +51,7 @@ func _scan() -> void:
 
 ## emitters built later (areas finishing deferred, env airs, env477 ...): looked at once they're set up
 func _on_added(n: Node) -> void:
-	if n is CPUParticles3D and L != null and is_instance_valid(L) and L.is_ancestor_of(n): _one.call_deferred(n)
+	if n is CPUParticles3D and L != null and is_instance_valid(L) and L.is_ancestor_of(n): preload("res://scripts/level/f1037/f1037.gd").later(_one, n)     # f1037
 
 func _one(p: CPUParticles3D) -> void:
 	if not is_instance_valid(p) or _done.has(p.get_instance_id()): return

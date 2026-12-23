@@ -22,6 +22,7 @@ const Device := preload("res://scripts/device.gd")
 const C92 := preload("res://scripts/level/cam92/cam92.gd")
 const S495 := preload("res://scripts/level/stuck495/stuck495.gd")   # stuck495: split-out triangles were lost
 const O735 := preload("res://scripts/level/o735/o735.gd")
+const F1037 := preload("res://scripts/level/f1037/f1037.gd")
 const MAX_SPLIT_TRIS := 4000        # a body whose box takes more than this from one merged mesh is left alone (not a prop)
 
 static var _dummy := DisplayServer.get_name() == "headless"
@@ -108,6 +109,7 @@ static func _cells(b: AABB) -> Array:
 	return out
 
 func prepare(L: Node3D) -> void:
+	F1037.begin()
 	var t0 := Time.get_ticks_usec()
 	_log("prepare at frame %d" % Engine.get_process_frames())
 	var scan := OS.get_cmdline_user_args().has("--cam254-scan")
@@ -173,6 +175,7 @@ func prepare(L: Node3D) -> void:
 			for mi in e.pieces:
 				if not is_instance_valid(mi): continue
 				var xf := (mi as Node3D).global_transform
+				F1037.took(mi)     # f1037: so that a door or a lock can have its piece back
 				(mi as Node).get_parent().remove_child(mi); (e.b as Node).add_child(mi); (mi as Node3D).global_transform = xf
 				(mi as Node).set_meta("cam254", true)     # (zzz_batcher leaves anything with a note on it as it is)
 				(e.ms as Array).append(mi)
@@ -435,6 +438,7 @@ func _ready() -> void:
 var _t := 0.0
 func _process(dt: float) -> void:
 	_t += dt
+	if done: F1037.watch()
 	if log_on and _t - dt < 8.0 and _t >= 8.0: _check()
 	var pl := Game.player
 	if not handles.is_empty(): _mirror(pl)

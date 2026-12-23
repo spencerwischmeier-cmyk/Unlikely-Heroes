@@ -79,6 +79,7 @@ func _apply(lk: Dictionary, open_: bool, animate: bool) -> void:
 	lk["open_now"] = open_
 	var pad: Node3D = lk.get("pad")
 	var body: Node3D = pad.get_parent() if pad else null
+	if open_: preload("res://scripts/level/f1037/f1037.gd").home([lk.get("node"), lk.get("door")])     # f1037: the wheel, bar and clamps go with their door and lock again
 	if body:
 		if open_ and animate:
 			var tw := body.create_tween()
