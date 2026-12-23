@@ -152,7 +152,7 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	var cn: String = p.anim
 	var cur: String = ap.current_animation
 	var strides: Dictionary = STRIDE.get(sp, {})
-	var walk_state: bool = p.state == "walk" or p.state == "board" or p.state == "queue"
+	var walk_state: bool = p.state == "walk" or p.state == "board" or p.state == "queue" or preload("res://scripts/level/l763/l763.gd").bent(p)      # l763: a carrier bending to a crate stands
 	r.hold = maxf(r.hold - dt, 0.0)
 	if r.mode != "" and cur != r.mc:
 		r.mode = ""                                  # the crowd (or someone) started another clip: theirs now
