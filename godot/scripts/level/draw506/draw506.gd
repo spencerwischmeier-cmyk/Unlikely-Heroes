@@ -54,6 +54,8 @@ static func keep(m: ArrayMesh, st: SurfaceTool, mat: Material) -> void:
 ## a surface added to a kit's mesh afterwards (front503's window panes)
 static func keep_more(m: ArrayMesh, a: Array, mat: Material) -> void:
 	if not _kept.has(m) or _kept[m] == null: return
+	if F1005 and a[Mesh.ARRAY_CUSTOM0] is PackedByteArray and G630._rods.has(m.get_instance_id()):      # f1005: g630's own values: only its shaders read them, no shadow does
+		a = a.duplicate(); a[Mesh.ARRAY_CUSTOM0] = null
 	var plain: bool = mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 	_kept[m].append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], null if plain else a])
 
@@ -84,7 +86,18 @@ static func put(mm: MultiMesh, i: int, xf: Transform3D) -> void:
 
 func _exit_tree() -> void:
 	if _tid >= 0: WorkerThreadPool.wait_for_group_task_completion(_tid); _tid = -1
+	if F1005: _hand_on()
 	for r in _rows: _twin.erase((r[1] as MultiMesh).get_instance_id())
+
+## f1005 (`--no-f1005` = off): the kits keep their meshes over a reload, but their corners were let go with the plan. A quit to the title
+## before all shadow meshes were up left the rest of them out for good: those props cast surface by surface for the whole session.
+static var F1005 := not OS.get_cmdline_user_args().has("--no-f1005")
+const G630 := preload("res://scripts/level/g630/g630.gd")
+func _hand_on() -> void:
+	for j: Array in _jobs:
+		if j[3] == null or _made.has(j[0]): continue      # up already
+		_kept[j[0]] = j[1]
+		if not (j[5] as Array).is_empty(): O612._old[(j[0] as Mesh).get_instance_id()] = j[5]
 
 func _physics_process(dt: float) -> void:     # (instances are written in physics ticks: warn419)
 	match _state:
