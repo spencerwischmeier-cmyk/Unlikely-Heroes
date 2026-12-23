@@ -311,7 +311,7 @@ func equip(id: String) -> bool:
 	tap_buf = 0.0
 	if C24.quick_draw:
 		# combat24: each weapon keeps its own refire timer; the one coming out is ready in 0.12 s at most
-		var now := Time.get_ticks_msec()
+		var now := preload("res://scripts/level/f939/f939.gd").ms()
 		ready_ms[current] = now + int(maxf(cool, 0.0) * 1000.0)
 		current = id
 		var carried := cool     # what the old shared timer would have carried over
@@ -842,7 +842,7 @@ func _seek_target(origin: Vector3, dir: Vector3, max_d: float, skip: Array) -> N
 func _hit(t: Node, dmg: float, point: Vector3, dir: Vector3, wpn: String) -> bool:
 	if t == null or t.dead: return false
 	var was_bot: bool = t.is_in_group("bots") or t.is_in_group("boss")
-	var now_ms := Time.get_ticks_msec()
+	var now_ms := preload("res://scripts/level/f939/f939.gd").ms()
 	if int(t.get_meta("cling_ms", 0)) > now_ms: dmg = snappedf(dmg * 1.2, 0.1)   # Static Cling: charged bots take more
 	var base := dmg
 	dmg = C24.cash_in(t, dmg, true)     # combat24: a rattled bot takes blaster hits harder
@@ -991,7 +991,7 @@ var no_turns := false
 
 func claim_aim(who: Node3D, dur: float) -> bool:
 	if no_turns: return true
-	var now := Time.get_ticks_msec()
+	var now := preload("res://scripts/level/f939/f939.gd").ms()
 	var id := who.get_instance_id()
 	for k in aimers.keys():
 		if aimers[k] < now or not is_instance_id_valid(k): aimers.erase(k)
@@ -1018,7 +1018,7 @@ func claim_aim(who: Node3D, dur: float) -> bool:
 ## True while `who` holds an aim turn (winding up a shot), for the HUD's off-screen warning.
 func is_aiming(who: Node) -> bool:
 	var id := who.get_instance_id()
-	return aimers.has(id) and aimers[id] >= Time.get_ticks_msec()
+	return aimers.has(id) and aimers[id] >= preload("res://scripts/level/f939/f939.gd").ms()
 
 func enemy_shot(from: Vector3, to: Vector3) -> void:
 	var dir := (to - from).normalized()
@@ -1031,7 +1031,7 @@ func enemy_shot(from: Vector3, to: Vector3) -> void:
 	X59.dress_shot(mi)   # fx59: outline, white-hot core and tail so shots read on every area's colours
 	shots.append({ node = mi, vel = dir * 17.0, life = 3.0 })
 	shots_fired += 1
-	last_shot_ms = Time.get_ticks_msec(); if OS.get_cmdline_user_args().has("--shot-log"): print("[shot] t=%.2f aimers %d" % [last_shot_ms / 1000.0, aimers.size()])
+	last_shot_ms = preload("res://scripts/level/f939/f939.gd").ms(); if OS.get_cmdline_user_args().has("--shot-log"): print("[shot] t=%.2f aimers %d" % [last_shot_ms / 1000.0, aimers.size()])
 	Snd.at("hornet_shot", from, -4, 0.1, 0.02)
 
 ## Sends an enemy shot back, homing on the nearest bot in front of Vesk (or straight back).

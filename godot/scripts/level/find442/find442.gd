@@ -37,7 +37,7 @@ func _ready() -> void:
 	_rq.collision_mask = 1
 	Snd.line_started.connect(func(_id, _sp, _tx): _line_t = _now())
 
-func _now() -> float: return Time.get_ticks_msec() / 1000.0
+func _now() -> float: return preload("res://scripts/level/f939/f939.gd").sec()
 
 func _process(dt: float) -> void:
 	_tick += dt

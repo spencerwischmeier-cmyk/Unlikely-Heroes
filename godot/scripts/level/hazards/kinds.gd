@@ -731,7 +731,7 @@ class Sprinkler extends Hazard:
 					state = "idle"; next = randf_range(8.0, 11.0); set_target(true)
 
 	func _zap() -> void:
-		var now := Time.get_ticks_msec()
+		var now := preload("res://scripts/level/f939/f939.gd").ms()
 		for e in bots_near(global_position + Vector3(0, 0.8, 0), R, 3.0):
 			var b: Node3D = e[0]
 			if now - int(b.get_meta("shorted_ms", -100000)) < 900: continue

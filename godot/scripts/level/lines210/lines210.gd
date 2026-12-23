@@ -23,7 +23,7 @@ static var _cs: Node
 const F911 := preload("res://scripts/level/f911/f911.gd")   # f911: the lines that wait are in the save too (`--no-f911`)
 
 static func now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return preload("res://scripts/level/f939/f939.gd").sec()
 
 ## voice176 priority for this id, or -1 to leave it to voice176
 static func prio(id: String) -> int:
