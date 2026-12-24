@@ -29,6 +29,10 @@ static func add(m: StandardMaterial3D) -> StandardMaterial3D:
 		if _live: _wear(m)
 	return m
 
+## t1111: `c` was copied from `m` (swim579). If `m` is a steel still waiting for its wear, `c` waits with it; a worn one was copied worn
+static func copied(m: Material, c: Material) -> void:
+	if ON and _all.has(m.get_instance_id()) and not _undo.has(m.get_instance_id()): add(c as StandardMaterial3D)
+
 ## the colour the steel had before
 static func tint(m: BaseMaterial3D) -> Color:
 	var u = _undo.get(m.get_instance_id())
