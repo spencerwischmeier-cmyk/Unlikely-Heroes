@@ -778,6 +778,10 @@ func _self_test() -> void:
 	Game.boss_started.emit("TEST"); Snd.music("boss", 0.5)
 	if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.5): return
 	Game.boss_health.emit("TEST", 0.45)
+	# o1052: far from the story's boss the theme's files are read only now; it starts once they are in
+	for k in 50:
+		if Snd.track == "boss_b": break
+		if not await preload("res://scripts/level/flake265/flake265.gd").wait(self, 0.1): return
 	var b_ok := Snd.track == "boss_b"
 	print("[audio-test] %s boss phase two: track=%s" % ["PASS" if b_ok else "FAIL", Snd.track])
 	ok = ok and b_ok
