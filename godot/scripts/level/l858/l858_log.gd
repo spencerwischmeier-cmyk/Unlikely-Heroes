@@ -116,4 +116,4 @@ func _go_on(to: Vector3) -> void:
 			if jt > 0.6 and Game.player.get("grounded"): jt = -1.0; _jump(false)
 		await get_tree().physics_frame
 	_rel()
-	if _pp().distance_to(to) > 4.0: _stuck_n += 1; _go(to)
+	if _pp().distance_to(to) > 4.0: _stuck_n += 1; _row("PUT\t%.1f\t%s\tstuck at %s on the way to %s\t%s" % [t, area, _pp().snapped(Vector3.ONE * 0.1), to.snapped(Vector3.ONE * 0.1), "standing still" if still > 3.0 else ("no way" if way.is_empty() else "out of time")]); _go(to)   # f1113: where, not only how often
