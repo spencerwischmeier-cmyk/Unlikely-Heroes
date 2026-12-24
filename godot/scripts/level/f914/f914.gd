@@ -8,6 +8,7 @@ extends RefCounted
 ## 0.6 s never filled up; leaning on an edge or standing for a blink counts as hanging now (a ramp or a plain floor does not). The other sat where every hop was
 ## blocked, between a tank and a wall in the corner of its zone: the way out is looked for first, as low as one is free.
 ##   --f914-log   say who hopped and where
+const A1109 := preload("res://scripts/level/a1109/a1109.gd")
 const Device := preload("res://scripts/device.gd")
 const HANG := 0.6          # s in the air on the spot; an ordinary hop is 0.26
 const UP := 4.5
@@ -39,7 +40,7 @@ static func settle(b: CharacterBody3D, dt: float) -> void:
 	to = to.rotated(b.hang_n * 1.9)
 	var way := _way(b, p, to) if F943 else Vector3.ZERO
 	b.velocity = way if way != Vector3.ZERO else Vector3(to.x * OFF, UP + 1.5 * mini(b.hang_n, 3), to.y * OFF)
-	b.hop_go = Vector3(way.x, 0, way.z); b.hang_n += 1; b.hang_t = 0.0
+	b.hop_go = Vector3(way.x, 0, way.z); b.hang_n += 1; b.hang_t = 0.0; A1109.hop(b)
 	if _log: print("[f914] %s hops off at %s, try %d" % [b.name, p.snappedf(0.1), b.hang_n])
 
 ## it stands on the thing right below it: a ramp or a floor, not an edge
