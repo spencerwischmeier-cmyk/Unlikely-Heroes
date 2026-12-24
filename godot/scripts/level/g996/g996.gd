@@ -23,7 +23,7 @@ const STEEL := [
 static func steel() -> void:
 	if not ON: return
 	var sh := load("res://shaders/painted_steel.gdshader") as Shader
-	if sh == null or sh.code.contains("g996_k"): return
+	if sh == null or sh.code.contains("g996_k") or sh.code.contains("float fit = 1.0;"): return      # (g1104: g812 and g967 brought the same band to the shader itself)
 	var c := sh.code
 	for r in STEEL:
 		if not c.contains(r[0]): push_warning("[g996] painted_steel changed, left as it is"); return
