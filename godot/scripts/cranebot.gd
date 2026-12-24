@@ -65,6 +65,7 @@ const MagnetCrate := preload("res://scripts/magnet_crate.gd")
 const G931 := preload("res://scripts/level/g931/g931.gd")     # g931: he falls on the floor, not into it
 const O696 := preload("res://scripts/level/o696/o696.gd")   # o696: glows written on a change, idle parts not called
 const Finale := preload("res://scripts/chars/crane_finale.gd")
+static var BOLTED: bool = not OS.get_cmdline_user_args().has("--no-post1102")
 const Polish := preload("res://scripts/chars/crane_polish.gd")
 const Spec := preload("res://scripts/chars/crane_spec.gd")
 const K318 := preload("res://scripts/level/knock318/knock318.gd")   # knock318 (`--no-knock318`)
@@ -1029,6 +1030,7 @@ func _pull_crates(at: Vector3) -> void:
 	# other systems' crates (group "crate") get dragged too, without the knockdown
 	for c in get_tree().get_nodes_in_group("crate"):
 		if c.is_in_group("magnet_crate") or not (c is Node3D) or c.get("dead"): continue
+		if BOLTED and c is Finale.Piece: continue     # post1102: the yard magnets' 8 m posts are bolted down (they slid up to 16 m across the yard)
 		var d: Vector3 = (c as Node3D).global_position - at; d.y = 0
 		if d.length() > PULL_R or d.length() < 2.2: continue
 		var tw := (c as Node3D).create_tween()
