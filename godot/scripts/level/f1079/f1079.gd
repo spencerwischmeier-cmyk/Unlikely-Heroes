@@ -5,6 +5,7 @@ extends RefCounted
 ## for bots that hang on an edge: the lowest free one first, onto a level floor inside its zone, toward Vesk. Each further try goes
 ## another way. The waiting ring and the rush (closer than NEAR) are left alone here; f1107 sees to the ones penned in there.
 ##   --f1079-log   say who hopped and where
+const A1109 := preload("res://scripts/level/a1109/a1109.gd")
 const F914 := preload("res://scripts/level/f914/f914.gd")
 const F228 := preload("res://scripts/level/foes228/foes228.gd")
 const F1107 := preload("res://scripts/level/f1107/f1107.gd")
@@ -30,5 +31,5 @@ static func settle(b: CharacterBody3D, dt: float) -> void:
 	var way := F914._way(b, p, to.normalized().rotated(b.pen_n * 1.9))
 	b.pen_n += 1
 	if way == Vector3.ZERO: return
-	b.velocity = way; b.hop_go = Vector3(way.x, 0, way.z); b.hang_t = 0.0
+	b.velocity = way; b.hop_go = Vector3(way.x, 0, way.z); b.hang_t = 0.0; A1109.hop(b)
 	if _log: print("[f1079] %s hops out at %s, try %d" % [b.name, p.snappedf(0.1), b.pen_n])

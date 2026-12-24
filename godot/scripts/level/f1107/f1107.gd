@@ -4,6 +4,7 @@ extends RefCounted
 ## enough. After PEN seconds in one place the floor round it is walked in small steps; only when no way leads REACH metres off, or to
 ## Vesk, is it penned in, and then it takes f914's way out. It never lands on Vesk's heels: from there it comes in like any other.
 ##   --f1107-log   say what each check found
+const A1109 := preload("res://scripts/level/a1109/a1109.gd")
 const F914 := preload("res://scripts/level/f914/f914.gd")
 const PEN := 3.0
 const AWAY := 2.5          # some pace to and fro in a nook: being this near for PEN seconds is only the reason to look
@@ -28,7 +29,7 @@ static func settle(b: CharacterBody3D, to: Vector2, dt: float) -> void:
 	var pen := {}; var way := Vector3.ZERO
 	if penned(b, p, to, pen):
 		way = _out(b, p, to, pen); b.near_n += 1
-		if way != Vector3.ZERO: b.velocity = way; b.hop_go = Vector3(way.x, 0, way.z); b.hang_t = 0.0
+		if way != Vector3.ZERO: b.velocity = way; b.hop_go = Vector3(way.x, 0, way.z); b.hang_t = 0.0; A1109.hop(b)
 	else: b.near_n = 0
 	if _log: print("[f1107] %s at %s, %.1f m from Vesk: %s, %d us" % [b.name, p.snappedf(0.1), to.length(), "free" if b.near_n == 0 else "penned in, no way out" if way == Vector3.ZERO else "penned in, hops out", Time.get_ticks_usec() - us])
 
