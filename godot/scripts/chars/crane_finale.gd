@@ -648,6 +648,7 @@ class Counterweight extends Piece:
 	var latch: MeshInstance3D
 	var cable: MeshInstance3D
 	var ring: MeshInstance3D
+	var calm: Material             # the ring's stripes while he is not under it
 	var vy := 0.0
 	var spin := Vector3.ZERO
 	var over := false
@@ -665,6 +666,8 @@ class Counterweight extends Piece:
 		cable.top_level = true
 		ring = Look.piece(self, Look.torus(kit.CW_R - 0.25, kit.CW_R, 96 if preload("res://scripts/level/lip520/lip520.gd").ON else 40), Look.mat("hazard"), Vector3.ZERO, false)
 		ring.top_level = true; ring.scale = Vector3(1, 0.06, 1)
+		preload("res://scripts/systems/swim579.gd").at_birth(self)      # g1102: it sways, falls and is hoisted all fight long
+		calm = ring.material_override
 		_target(true)
 
 	func center() -> Vector3:
@@ -704,7 +707,7 @@ class Counterweight extends Piece:
 					block.scale = Vector3.ONE * maxf(0.05, k)
 					if st <= 0.0: state = "hang"; block.scale = Vector3.ONE; _target(true)
 				over = state == "hang" and kit._fighting() and _crane_d() < kit.CW_HIT - 0.3
-				var rm: Material = Look.mat("glow:#ffb43a:5") if over and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.3) < 0.2) else Look.mat("hazard")
+				var rm: Material = Look.mat("glow:#ffb43a:5") if over and preload("res://scripts/level/a11y495/a11y495.gd").blink(fmod(kit.t, 0.3) < 0.2) else calm
 				if not kit.O696.ON or ring.material_override != rm: ring.material_override = rm
 				if over: kit._hint("cw", center() + Vector3(0, 1.2, 0), "SHOOT THE LATCH!", Color(1, 0.75, 0.35), 2)
 			"fall":

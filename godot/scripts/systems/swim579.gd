@@ -5,6 +5,7 @@ extends Node
 ## its material that places the same pattern by the piece's own shape.
 ##   Moving = under an AnimatableBody3D, or seen in another place in two looks at the level. A piece in view and near is
 ##   left until it is out of view, so nothing changes in front of the player.
+##   Parts that may stand still through every look and move later: their root is in the group LATE (g1102, `--no-g1102`).
 ##   `--swim579-log` prints what was changed; `--swim579-test` also fails a piece that still swims (swim579_test.gd).
 const Device := preload("res://scripts/device.gd")
 const BUDGET := 400           # us a frame for walking the level
@@ -12,6 +13,7 @@ const LOOKS := 7              # how often the whole level is walked
 const LOOK_GAP := 1.5         # s to the second look; every further gap is this much longer (some things pause for seconds)
 const MOVED := 0.02           # m, or the same as a change of direction: less is a nudge (zfight240 and the like)
 const NEAR := 30.0
+const LATE := &"swim579_late"
 const AT := "(MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;"
 const OWN := "VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); // swim579"
 
@@ -19,6 +21,7 @@ static var copies := {}       # "<material id>|<scale>" -> the copy
 static var shaders := {}      # source code -> Shader
 static var asked := {}        # material id -> by_world(), kept for one look
 var on := true
+var late := true              # g1102
 var stack: Array[int] = []    # instance ids of nodes still to walk (nodes can be freed in between)
 var last := {}                # instance id -> Transform3D at the last look
 var due: Array[int] = []      # instance ids waiting to be out of view
@@ -32,6 +35,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	say = "--swim579-log" in args or "--swim579-test" in args
 	on = not "--no-swim579" in args and Device.tier() == "pc"
+	late = not "--no-g1102" in args
 	set_process(on)
 	if "--swim579-test" in args: add_child(load("res://scripts/level/swim579/swim579_test.gd").new())
 	copies.clear()     # (a reload builds new materials)
@@ -77,7 +81,7 @@ static func moved(a: Transform3D, b: Transform3D, by := MOVED) -> bool:
 func _carried(n: Node) -> bool:
 	var p := n.get_parent()
 	while p:
-		if p is AnimatableBody3D: return true
+		if p is AnimatableBody3D or late and p.is_in_group(LATE): return true
 		p = p.get_parent()
 	return false
 
@@ -118,6 +122,13 @@ static func _by_world(mat: Material) -> bool:
 ## the paint shaders whose world position only feeds the pattern (kitbash, painted_steel, look47_mats and their patched copies)
 static func _known(c: String) -> bool:
 	return (c.contains("uniform vec3 base_col") or c.contains("uniform float paint_metal")) and c.contains("wpos = " + AT) or c.contains("uniform float grate") and c.contains("wp = " + AT)
+
+## g1102: for a thing built after the looks are over and always on the move (the boss arena's counterweight): all of it, at once
+static func at_birth(top: Node) -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--no-g1102" in args or "--no-swim579" in args or Device.tier() != "pc": return
+	asked.clear()
+	for m: MeshInstance3D in top.find_children("*", "MeshInstance3D", true, false): if needs(m): apply(m)
 
 static func apply(m: MeshInstance3D) -> void:
 	var s := m.global_transform.basis.get_scale().abs().snappedf(0.001)
