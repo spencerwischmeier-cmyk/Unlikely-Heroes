@@ -29,6 +29,8 @@ const O736 := preload("res://scripts/level/o736/o736.gd")
 var _nap := 0
 var _nap_dt := 0.0
 
+func _init() -> void: add_to_group("swim579_late")      # g1102: a bar may first swing long after the load
+
 ## o736: with Vesk far off, a bar that is lying still or fully up only looks at its rail or lift every 8th tick
 func _physics_process(dt: float) -> void:
 	if O736.ON and side_done and _nap > 0:
