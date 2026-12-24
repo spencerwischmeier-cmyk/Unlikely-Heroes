@@ -8,6 +8,7 @@ extends Node
 ##   Parts that may stand still through every look and move later: their root is in the group LATE (g1102, `--no-g1102`).
 ##   `--swim579-log` prints what was changed; `--swim579-test` also fails a piece that still swims (swim579_test.gd).
 const Device := preload("res://scripts/device.gd")
+const G750 := preload("res://scripts/level/g750/g750.gd")
 const BUDGET := 400           # us a frame for walking the level
 const LOOKS := 7              # how often the whole level is walked
 const LOOK_GAP := 1.5         # s to the second look; every further gap is this much longer (some things pause for seconds)
@@ -19,6 +20,7 @@ const OWN := "VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].
 
 static var copies := {}       # "<material id>|<scale>" -> the copy
 static var shaders := {}      # source code -> Shader
+static var worn: bool = not OS.get_cmdline_user_args().has("--no-t1111")
 static var asked := {}        # material id -> by_world(), kept for one look
 var on := true
 var late := true              # g1102
@@ -149,6 +151,7 @@ static func own(mat: Material, s: Vector3) -> Material:
 	else:
 		(r as ShaderMaterial).shader = shader(mat.shader.code)
 	for x in mat.get_meta_list(): r.set_meta(x, mat.get_meta(x))
+	if worn: G750.copied(mat, r)      # t1111: a copy made before g750's worn steel is put on gets it too
 	copies[k] = r
 	return r
 
