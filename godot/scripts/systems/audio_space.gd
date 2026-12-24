@@ -366,7 +366,24 @@ var chief_on := true
 var chiefs := {}             # instance id -> [last brain, reinforced]
 var chief_voice: AudioStreamPlayer3D
 
+## t1112: the Crew Chief finishes one shout before the next. "EVERYBODY IN!" was cut after 0.2 to 0.6 s by the rally that comes
+## right behind it. The next one waits its turn, 2.2 s at most; backup and medic calls are never pushed out (`--no-t1112`).
+var chief_turns := not OS.get_cmdline_user_args().has("--no-t1112")
+var chief_next: Array = []   # [chief's instance id, kind, seconds waited], or empty
+
+func _chief_call(b: Node3D, kind: String) -> void:
+	if not chief_turns or chief_voice == null or not chief_voice.playing: chief_next = []; _chief_say(b, kind)
+	elif chief_next.is_empty() or not chief_next[1] in ["everybody", "medic"]: chief_next = [b.get_instance_id(), kind, 0.0]
+
+func _chief_turn() -> void:
+	if chief_next.is_empty(): return
+	chief_next[2] += get_process_delta_time()
+	var b = instance_from_id(chief_next[0])
+	if b == null or b.get("dead") == true or not b.is_inside_tree() or chief_next[2] > 2.2: chief_next = []
+	elif not chief_voice.playing: var k: String = chief_next[1]; chief_next = []; _chief_say(b, k)
+
 func _update_chief() -> void:
+	_chief_turn()
 	for b in get_tree().get_nodes_in_group("bots"):
 		var sc: Script = b.get_script()
 		if sc == null or not sc.resource_path.ends_with("enemy_chief.gd") or b.get("dead") == true: continue
@@ -380,14 +397,14 @@ func _update_chief() -> void:
 				"rev": Snd.at("chief_engine_rev", c, -1.0, 0.05, 0.3)
 				"charge": Snd.at("chief_skid_charge", c, -1.5, 0.05, 0.3)
 				"dazed": Snd.at("chief_bonk", c + Vector3(0, 0.8, 0), 0.0, 0.05, 0.3)
-				"order": _chief_say(b, "weld" if String(b.get("order_kind")) == "weld" else "rally")
-				"shield": _chief_say(b, "line")     # its hoarding panel goes up (chars/chief_kit.gd)
+				"order": _chief_call(b, "weld" if String(b.get("order_kind")) == "weld" else "rally")
+				"shield": _chief_call(b, "line")     # its hoarding panel goes up (chars/chief_kit.gd)
 			if debug: print("[audio-space] chief ", br)
 		var rf: bool = b.get("reinforced") == true
-		if rf and not e[1]: _chief_say(b, "everybody")
+		if rf and not e[1]: _chief_call(b, "everybody")
 		var kit = b.get("kit")
 		var md: bool = kit != null and kit.patch_called
-		if md and not (e.size() > 2 and e[2]): _chief_say(b, "everybody" if kit.get("backup_called") == true else "medic")   # (foes41)
+		if md and not (e.size() > 2 and e[2]): _chief_call(b, "everybody" if kit.get("backup_called") == true else "medic")   # (foes41)
 		chiefs[id] = [br, rf, md]
 
 func _chief_say(b: Node3D, kind: String) -> void:
