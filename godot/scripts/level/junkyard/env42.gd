@@ -60,6 +60,7 @@ static func _south_guard(L, rng: RandomNumberGenerator, e) -> void:
 	# sinks flush into the deck while the lift is docked within a step, and rises when it pulls away
 	var gate := Node3D.new(); gate.name = "Env42LiftGate"; root.add_child(gate)
 	Edges.rope_rail(L, gate, Vector3(-2.3, 0, 119.7), Vector3(2.3, 0, 119.7), 1.1, true, true)
+	gate.add_to_group("swim579_late")      # g1102: first moves when the lift does, long after swim579's looks
 	e.gate = gate
 
 # ---------------------------------------------------------------- worn dirt on the pale floor

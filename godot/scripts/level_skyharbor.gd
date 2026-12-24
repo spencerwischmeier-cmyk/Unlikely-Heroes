@@ -301,7 +301,7 @@ func bounce_pad(pos: Vector3, power_: float) -> void:
 	bouncers.append({ pos = pos, power = power_, node = n, squash = 0.0 })
 
 func hook(pos: Vector3) -> void:
-	var n := Node3D.new(); n.position = pos; add_child(n)
+	var n := Node3D.new(); n.position = pos; add_child(n); n.add_to_group("swim579_late")   # g1102: it sways only when he hangs on it
 	var tor := TorusMesh.new(); tor.inner_radius = 0.42; tor.outer_radius = 0.66
 	var ring := mesh_at(tor, mat_brass, Vector3.ZERO, n); ring.rotation_degrees.x = 90
 	var s := SphereMesh.new(); s.radius = 0.22; s.height = 0.44
@@ -376,7 +376,7 @@ func set_rail_locked(i: int, v: bool) -> void:
 
 ## a red force-field gate; open_gate(id) drops it
 func gate(id: String, center: Vector3, width: float, height := 4.0, along_x := true) -> void:
-	var n := Node3D.new(); n.position = center; add_child(n)
+	var n := Node3D.new(); n.position = center; add_child(n); n.add_to_group("swim579_late")   # g1102: its posts sink when it opens
 	var field := M.std(Color(1, 0.25, 0.2, 0.35), 0.0, 0.2)
 	field.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; field.emission_enabled = true
 	field.emission = Color(1, 0.3, 0.2); field.emission_energy_multiplier = 1.5
