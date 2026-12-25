@@ -35,6 +35,7 @@ extends Node
 ## within 1.5 m of a spot every 3 s (state, cell, path, queue slot).
 ## Nothing is kept by Node or Object: people are the crowd's own dicts, citizens are instance ids.
 static var ON := not OS.get_cmdline_user_args().has("--no-crowd488")
+const T1128 := preload("res://scripts/level/t1128/t1128.gd")
 const EDGE_OFF := 0.2
 const SOFT_OFF := 0.1
 
@@ -217,6 +218,7 @@ func _hit(space: PhysicsDirectSpaceState3D, floor_y: float, q: PhysicsShapeQuery
 		var col: Object = r.collider
 		if col == null or not (col is StaticBody3D) or col is AnimatableBody3D: continue   # (lifts and platforms move)
 		if col == Game.player or (col as Node).is_in_group("bots") or (col as Node).is_in_group("crate"): continue
+		if T1128.ON and T1128.passing(col): continue      # t1128: gone after the fight
 		if col.get_instance_id() == lip: continue
 		if log_on and note:
 			var nm := String((col as Node).name) if (col as Node).get_parent() == null else String((col as Node).get_parent().name) + "/" + String((col as Node).name)

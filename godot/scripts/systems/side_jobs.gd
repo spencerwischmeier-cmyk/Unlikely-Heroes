@@ -650,8 +650,9 @@ func _near_lines(pp: Vector3) -> void:
 			elif not close and done and dn < 9.0: Snd.bark("mabbet", "bye", 0.8); npc_cd = t + 45.0
 		if close and not npc_near: npc_near_at = t
 		npc_near = close
-		_npc_play(preload("res://scripts/level/l763/l763.gd").mabbet("wave" if dn < 6.0 and not record("cams").get("done", false) else ("hop" if dn < 6.0 else "idle"), t - npc_near_at))      # l795: with pauses
-		if dn < 6.0:
+		var fear: String = preload("res://scripts/level/t1128/t1128.gd").mabbet(npc, npc_anim)      # t1128: she minds the bots
+		_npc_play(fear if fear != "" else preload("res://scripts/level/l763/l763.gd").mabbet("wave" if dn < 6.0 and not record("cams").get("done", false) else ("hop" if dn < 6.0 else "idle"), t - npc_near_at))      # l795: with pauses
+		if dn < 6.0 and fear == "":
 			var to := pp - npc.global_position
 			npc.rotation.y = lerp_angle(npc.rotation.y, atan2(to.x, to.z), 0.3)
 

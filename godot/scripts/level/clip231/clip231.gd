@@ -15,6 +15,7 @@ extends Node
 ## `--clip231-log` prints what moved and how many cells were blocked per layer.
 
 const L1083 := preload("res://scripts/level/l1083/l1083.gd")
+const T1128 := preload("res://scripts/level/t1128/t1128.gd")
 const O638 := preload("res://scripts/level/o638/o638.gd")
 const P289 := preload("res://scripts/level/perf289/perf289.gd")
 const P499 := preload("res://scripts/level/perf499/perf499.gd")
@@ -309,6 +310,7 @@ func _scan_step(until: int) -> bool:
 		if n.name == "SkyWorld" or n == Game.player or n == crowd: continue
 		if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): continue
 		if n.is_in_group("bots"): continue
+		if T1128.ON and T1128.passing(n): continue      # t1128: gone after the fight
 		if n is CollisionObject3D and not (n is StaticBody3D): continue   # things that move or get knocked about
 		for c in n.get_children(): st.append(c)
 		if not (n is GeometryInstance3D) or not (n as GeometryInstance3D).is_visible_in_tree(): continue
