@@ -32,6 +32,7 @@ const Device := preload("res://scripts/device.gd")
 const O620 := preload("res://scripts/level/o620/o620.gd")   # o620: nobody at rest
 const L1083 := preload("res://scripts/level/l1083/l1083.gd")   # l1083: people on benches keep their own height
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")   # citlook496: strides per person, standing
+const L1147 := preload("res://scripts/level/l1147/l1147.gd")
 
 static func a(f: String) -> bool: return OS.get_cmdline_user_args().has(f)
 static func on() -> bool: return not a("--no-crowd256")
@@ -110,6 +111,7 @@ func _release(p: Dictionary) -> void:
 	var r: Dictionary = p.c256
 	if is_instance_valid(r.m) and not L1083.held(p): (r.m as Node3D).position.y = 0.0
 	r.off = 0.0; r.fresh = true
+	if L1147.ON: L1147.let_go(p, r)
 	if r.mode != "": r.mode = ""
 
 ## o620: _release has already done all it does
@@ -158,7 +160,8 @@ func _step(p: Dictionary, n: Node3D, dt: float) -> void:
 	r.hold = maxf(r.hold - dt, 0.0)
 	if r.mode != "" and cur != r.mc:
 		r.mode = ""                                  # the crowd (or someone) started another clip: theirs now
-	if p.has("g496") and r.mode == "":               # citlook496: own stride per person, stands instead of stepping on the spot
+	if L1147.ON and p.has("g496") and r.mode == "" and L1147.crowd(crowd, p, r, not walk_state, dpos, v, CL496.strides(p, strides), sc, dt): pass      # l1147: pushed or stepping aside
+	elif p.has("g496") and r.mode == "":               # citlook496: own stride per person, stands instead of stepping on the spot
 		if walk_state and on_stride:
 			var wc := CL496.step(p, v, dt)
 			if wc != "": _match(ap, wc, CL496.strides(p, strides), v, sc)
