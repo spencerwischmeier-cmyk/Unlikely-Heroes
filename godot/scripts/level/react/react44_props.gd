@@ -7,6 +7,7 @@ extends RefCounted
 ##   kinds: knock (cans, buckets, crates, cones, scrap: tumble and settle), swing (hanging things and metal that
 ##   wobbles: lantern, bell, banner, drum, sheet), bend (foliage), puddle (splashes), vend (vending machine)
 
+const G1140 := preload("res://scripts/level/g1140/g1140.gd")   # cans and bottles behind the vending machines' windows (PC)
 const K524 := preload("res://scripts/level/kick524/kick524.gd")
 const Mats := preload("res://scripts/mats.gd")
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
@@ -47,7 +48,7 @@ static func mat(key: String) -> Material:
 		"sheet": m = _m(Color(0.5, 0.52, 0.55), 0.35, 0.45)
 		"vend_a": m = _m(Color(0.78, 0.2, 0.2), 0.15, 0.45)
 		"vend_b": m = _m(Color(0.2, 0.5, 0.7), 0.15, 0.45)
-		"vend_glass": m = Mats.glow(Color(0.5, 0.85, 1.0), 1.1)
+		"vend_glass": m = G1140.window() if G1140.on("vend") else Mats.glow(Color(0.5, 0.85, 1.0), 1.1)
 		"vend_stripe": m = _m(Color(0.96, 0.8, 0.2), 0.1, 0.5)
 		"vend_btn_r": m = _m(Color(0.86, 0.18, 0.14), 0.1, 0.4)
 		"vend_btn_g": m = _m(Color(0.2, 0.7, 0.3), 0.1, 0.4)

@@ -11,6 +11,7 @@ const B506 := preload("res://scripts/level/bloom506/bloom506.gd")   # bloom506: 
 const G749 := preload("res://scripts/level/g749/g749.gd")   # wet edge and froth along the stone, calm far water (PC)
 const L582 := preload("res://scripts/level/lily582/lily582.gd")   # coping stones along the streams (PC)
 const G636 := preload("res://scripts/level/g636/g636.gd")   # g636: clipped hedges, stems, turf edges (PC)
+const G1140 := preload("res://scripts/level/g1140/g1140.gd")   # stitched pennants on the bunting (PC)
 const DIR := "res://models/gardens/"
 
 var L: Node3D
@@ -494,6 +495,8 @@ func islet(c: Vector3, r: float) -> Node3D:
 ## a string of little pennant flags sagging between a and b
 var _pennant: ArrayMesh
 func bunting(a: Vector3, b: Vector3, sag := 0.6) -> void:
+	var sewn: bool = G1140.on("pennants")
+	if _pennant == null and sewn: _pennant = G1140.pennant()
 	if _pennant == null:
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for v in [Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(0, -1.2, 0)]:
@@ -511,7 +514,7 @@ func bunting(a: Vector3, b: Vector3, sag := 0.6) -> void:
 			add_inst("rope", box_mesh, plank_mat, Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())).scaled_local(Vector3(0.02, d.length(), 0.02)), (p + prev) / 2), Color.WHITE, false)
 		if i > 0 and i < n:
 			var c: Color = cols[i % cols.size()]
-			add_inst("pennant_" + c.to_html(false), _pennant, _petal_mat(c), xf_at(p, Vector3(0.28, 0.28, 0.28), yaw, Vector3(rng.randf_range(-0.15, 0.15), 0, 0)), Color.WHITE, false)
+			add_inst("pennant_" + c.to_html(false), _pennant, G1140.cloth(c) if sewn else _petal_mat(c), xf_at(p, Vector3(0.28, 0.28, 0.28), yaw, Vector3(rng.randf_range(-0.15, 0.15), 0, 0)), Color.WHITE, false)
 		prev = p
 
 ## an upright sign on brass posts with a name board (both faces)

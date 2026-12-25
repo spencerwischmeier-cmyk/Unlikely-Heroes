@@ -81,7 +81,7 @@ static func _bake(k: Dictionary, old: Mesh) -> Mesh:
 
 ## the Junkyard's scrap surface with less rust, so the paint colours show
 static func _paint() -> Material:
-	if not _made.has("_paint"): _made["_paint"] = JK.scrap_shader_mat(0.45, 0.85)
+	if not _made.has("_paint"): _made["_paint"] = JK.G1140.scrap(JK.scrap_shader_mat(0.45, 0.85))
 	return _made["_paint"]
 
 ## a spot on the slope (u 0 top .. 1 foot, a round it), with y pointing out of the slope and a loose tilt
