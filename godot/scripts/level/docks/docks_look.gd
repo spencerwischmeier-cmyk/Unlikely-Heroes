@@ -12,6 +12,7 @@ extends Node3D
 ##   --no-docks-look   leave the docks as they were
 
 const G1026 := preload("res://scripts/level/g1026/g1026.gd")   # g1026: signs that need no posts
+const G1140 := preload("res://scripts/level/g1140/g1140.gd")   # g1140: the flags hang on a cord (PC)
 const RL := preload("res://scripts/level/routes/routes_look.gd")
 const Device := preload("res://scripts/device.gd")
 const DK := "res://models/dockskit/"
@@ -231,7 +232,10 @@ func _bunting(a: Vector3, b: Vector3, sag: float) -> void:
 	var names := ["rt_pennant_a", "rt_pennant_b", "rt_pennant_c"]
 	var n := int(a.distance_to(b) / 0.55)
 	var d := b - a
+	var corded: bool = G1140.on("flags")
+	if corded: add_child(G1140.cord(a, b, sag))
 	for i in n:
 		var u := (i + 0.5) / n
 		var p := a.lerp(b, u) + Vector3(0, -sag * 4.0 * u * (1.0 - u), 0)
 		put("res://models/routes/" + names[i % 3] + ".glb", p, atan2(-d.z, d.x))
+		if corded: G1140.along(batches["res://models/routes/" + names[i % 3] + ".glb"], d, sag, u)
