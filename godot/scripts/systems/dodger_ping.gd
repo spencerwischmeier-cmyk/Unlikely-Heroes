@@ -710,7 +710,8 @@ func _trail_test(p: Node3D) -> Array:
 			short += 1
 		else:
 			legs += 1
-			if dots.size() < 3: bad.append("only %d dots" % dots.size())
+			# t1115: dots lie 2.2, 4.6, 7.0 m out and stop 2 m short of the goal, so a straight way under 9 m has room for two
+			if dots.size() < (3 if far > 9.0 else 2): bad.append("only %d dots" % dots.size())
 			else:
 				if from.distance_to(dots[0]) > 5.0: bad.append("starts %.1f m from him" % from.distance_to(dots[0]))
 				for d: Vector3 in dots:
