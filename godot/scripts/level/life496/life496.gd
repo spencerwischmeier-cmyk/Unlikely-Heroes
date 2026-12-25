@@ -19,6 +19,7 @@ extends Node
 ## check twice a second whether a layer's path grid was swapped.
 ## `--life496-log` prints the counts, the colliders behind the blocks and crowd145-test's path check every 30 s.
 
+const T1128 := preload("res://scripts/level/t1128/t1128.gd")
 const L1083 := preload("res://scripts/level/l1083/l1083.gd")
 const U371 := preload("res://scripts/level/use371/use371.gd")
 static var ON := not OS.get_cmdline_user_args().has("--no-life496")
@@ -173,7 +174,7 @@ func _note(col: Object) -> void:
 	by_what[k] = int(by_what.get(k, 0)) + 1
 
 static func _solid(col: Object) -> bool:
-	return col != null and col is StaticBody3D and col != Game.player
+	return col != null and col is StaticBody3D and col != Game.player and not (T1128.ON and T1128.passing(col))      # t1128: gone after the fight
 
 func _open_round(ly: Dictionary, c: Vector2i) -> int:
 	var n := 0
