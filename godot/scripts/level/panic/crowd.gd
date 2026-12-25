@@ -24,6 +24,7 @@ const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
 const L1127 := preload("res://scripts/level/l1127/l1127.gd")
 const T1128 := preload("res://scripts/level/t1128/t1128.gd")
+const L1142 := preload("res://scripts/level/l1142/l1142.gd")   # l1142: freed areas calm down
 const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: fight paths and steering clear of bots
 const D364 := preload("res://scripts/level/danger364/danger364.gd")   # danger364: reactions to danger
 const U371 := preload("res://scripts/level/use371/use371.gd")   # use371: calm people use the props round them
@@ -630,6 +631,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 	match p.state:
 		"react", "cower":
 			p.t -= dt
+			if p.has("l1142"): L1142.settle(self, p, dt)
 			L827.ease_off(self, p, dt)
 			if T1128.ON: T1128.settle(self, p, dt)      # t1128: off or onto the step they stand on, also after a nudge
 			elif p.has("l1127"): L1127.settle(p, dt)      # l1127: off or onto the step they stopped on
@@ -687,9 +689,9 @@ func _follow(p: Dictionary, dt: float) -> void:
 		if p.role == "evac": acts = ["wave", "wave", "shout", "hop", "look"]
 		if calm: acts = ["hop", "wave", "hop", "idle"]
 		elif p.get("lib", false): acts = ["idle", "look", "wave", "idle", "hop", "look"]   # their area is liberated (liberation.gd)
-		acts = L763.acts(self, p, acts)
+		acts = L1142.acts(self, p, L763.acts(self, p, acts))
 		var act := D364.pick(self, p, acts)        # danger364: no waving by a bot; cower by cover
-		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L1006.stay(p, L763.stay(p, rng.randf_range(1.2, 3.5)))); L1127.stop(self, p)
+		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L1142.stay(self, p, act, L1006.stay(p, L763.stay(p, rng.randf_range(1.2, 3.5))))); L1127.stop(self, p)
 		return
 	var tgt: Vector3 = p.path[p.pi]
 	var v: Vector3 = tgt - p.pos; v.y = 0
@@ -700,6 +702,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 	if _r31: step = _steer(p, v.normalized()) * p.speed * dt * _slow(p, v)
 	if P209.ON: step = P209.steer(self, p, step, dt)
 	step = L1006.round_them(self, p, step)      # l1006: and round the townsfolk who are not in the crowd
+	step = L1142.set_off(self, p, v, step)      # l1142: turn first
 	var np: Vector3 = p.pos + step
 	var ly: Dictionary = layers[p.layer]
 	if not d105.is_empty() and D105.hold(self, p, np):
@@ -746,7 +749,7 @@ func _slow(p: Dictionary, dir: Vector3) -> float:
 
 func _face(p: Dictionary, dir: Vector3, dt: float, rate: float) -> void:
 	if dir.length_squared() < 0.01: return
-	p.yaw = lerp_angle(p.yaw, atan2(dir.x, dir.z), 1.0 - exp(-rate * dt))
+	p.yaw = L1142.turn(self, p, lerp_angle(p.yaw, atan2(dir.x, dir.z), 1.0 - exp(-rate * dt)), dt)
 
 ## keep people out of each other and out of Vesk's way
 ## People are bucketed on a 0.75 m grid first so each only checks the 3x3 cells round it, not everyone
