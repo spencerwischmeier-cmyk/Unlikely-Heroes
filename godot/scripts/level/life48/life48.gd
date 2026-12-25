@@ -51,6 +51,8 @@ var wait := 1.2
 var fight := false
 var fight_t := 0.0                      # how long the current fight has run
 var cheer_t := 0.0
+var boss_n: Node3D = null                 # l1127: the living boss near Vesk
+const L1127 := preload("res://scripts/level/l1127/l1127.gd")
 var bots_pos: Array = []
 var bot_clock := 0.0
 var shown := true
@@ -323,6 +325,8 @@ func _process(dt: float) -> void:
 		var f := false
 		for q in bots_pos:
 			if (q as Vector3).distance_to(pp) < 34.0: f = true; break
+		boss_n = L1127.boss(get_tree(), pp)
+		if boss_n: f = true
 		if f: fight_t += 0.3
 		else:
 			if fight and fight_t > 5.0: cheer_t = 7.0
@@ -394,6 +398,11 @@ func _person_step(it: Dictionary, dt: float, pp: Vector3, d: float, frame: int) 
 				clip = "wave" if it.kind != "chat" else "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "water" and d < 3.0: clip = "look"; face = atan2(pp.x - it.pos.x, pp.z - it.pos.z)
 		if it.kind == "chat" and it.greet <= 0.0 and d >= 8.0: clip = it.base
+	if boss_n != null and is_instance_valid(boss_n) and not scared and not hide:      # l1127
+		var c := L1127.does(boss_n, it.pos, it.clip)
+		if c != "":
+			var bp := boss_n.global_position; var away := -1.0 if c == "cower" else 1.0
+			scared = true; clip = c; face = atan2((bp.x - it.pos.x) * away, (bp.z - it.pos.z) * away)
 	clip = preload("res://scripts/level/l763/l763.gd").shouter(clip, t, it.ph) if not scared and it.cheer == "" else clip      # l763
 	if Life77.held(it) and not scared:       # life77: a greeting, a cheer or a duck from a fight
 		clip = it.h77c; face = it.h77f; want_off = 0.0
