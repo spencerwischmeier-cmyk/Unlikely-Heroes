@@ -22,6 +22,7 @@ const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep 
 const Device := preload("res://scripts/device.gd")
 const R31 := preload("res://scripts/systems/rails31.gd")
 const D105 := preload("res://scripts/level/docks105/fight_clear.gd")   # docks105: keep clear of an active fight and the camera line
+const L1127 := preload("res://scripts/level/l1127/l1127.gd")
 const P209 := preload("res://scripts/level/panic209/panic209.gd")   # panic209: fight paths and steering clear of bots
 const D364 := preload("res://scripts/level/danger364/danger364.gd")   # danger364: reactions to danger
 const U371 := preload("res://scripts/level/use371/use371.gd")   # use371: calm people use the props round them
@@ -629,6 +630,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 		"react", "cower":
 			p.t -= dt
 			L827.ease_off(self, p, dt)
+			if p.has("l1127"): L1127.settle(p, dt)      # l1127: off or onto the step they stopped on
 			_face(p, U371.face(p, (pp - p.pos) if d < 9.0 and p.state == "react" and not preload("res://scripts/level/afk301/afk301.gd").no_cheers() else Vector3.ZERO), dt, 3.0)     # afk301: they stop turning to a Vesk who isn't moving
 			if p.t <= 0.0: _go(p, true)
 		"walk":
@@ -685,7 +687,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 		elif p.get("lib", false): acts = ["idle", "look", "wave", "idle", "hop", "look"]   # their area is liberated (liberation.gd)
 		acts = L763.acts(self, p, acts)
 		var act := D364.pick(self, p, acts)        # danger364: no waving by a bot; cower by cover
-		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L1006.stay(p, L763.stay(p, rng.randf_range(1.2, 3.5))))
+		if not (act == "cower" and D364.to_cover(self, p)): _react(p, act, L1006.stay(p, L763.stay(p, rng.randf_range(1.2, 3.5)))); L1127.stop(self, p)
 		return
 	var tgt: Vector3 = p.path[p.pi]
 	var v: Vector3 = tgt - p.pos; v.y = 0
