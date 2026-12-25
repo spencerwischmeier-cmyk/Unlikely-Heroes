@@ -9,6 +9,7 @@ extends RefCounted
 
 const V176 := preload("res://scripts/level/voice176/voice176.gd")
 const A670 := preload("res://scripts/level/a670/a670.gd")   # a670: a smaller dip under calm lines too
+const A1138 := preload("res://scripts/level/a1138/a1138.gd")   # a1138: higher caps in a fight
 const LO := 300.0
 const HI := 3400.0
 const TARGET := 6.0        # speech-band margin wanted over the bed, dB
@@ -65,7 +66,8 @@ static func process(snd: Node, dt: float) -> void:
 	var want_s := 0.0
 	var fight: bool = fighting(snd)
 	var live: bool = snd.talking() and not Game.input_locked and (fight or A670.ON)
-	var m_max: float = MUSIC_MAX if fight else A670.CALM_MAX
+	var m_max: float = (A1138.MUSIC if A1138.ON else MUSIC_MAX) if fight else A670.CALM_MAX
+	var s_max: float = A1138.SFX if A1138.ON else SFX_MAX
 	if live:
 		var v := band("Voice")
 		_venv = maxf(v, _venv - 8.0 * dt)
@@ -74,7 +76,7 @@ static func process(snd: Node, dt: float) -> void:
 		var s := band("SFX") + sd
 		if _venv > -120.0:
 			while want_m < m_max and _venv - psum(m - want_m, s) < TARGET: want_m += 0.5
-			while fight and want_m >= MUSIC_MAX and want_s < SFX_MAX and _venv - psum(m - want_m, s - want_s) < TARGET: want_s += 0.5
+			while fight and want_m >= m_max and want_s < s_max and _venv - psum(m - want_m, s - want_s) < TARGET: want_s += 0.5
 	else:
 		_venv = -200.0
 	md = move_toward(md, want_m, dt * (ATTACK if want_m > md else RELEASE))
