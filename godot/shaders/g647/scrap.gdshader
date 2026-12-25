@@ -11,6 +11,7 @@ uniform float grime = 0.75;
 uniform float pit_depth = 0.5;
 uniform sampler2D pit_nrm : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float pit_scale = 2.5;
+uniform float g1140 = 0.0;     // 1 = open faces show their paint, dirt and rust keep to the corners (g1140.gd)
 uniform float g841 = 0.0;      // 1 = a long beam's dents are not stretched with it
 
 varying vec3 wpos;
@@ -53,7 +54,9 @@ vec3 layers(vec3 p, float edge, float cav, float n1, float k, float f) {
 
 void fragment() {
 	float edge = UV2.x;
-	float cav = UV2.y;
+	// g647.gd bakes open faces at 0.84 and corners at 1: over the rust's threshold everywhere, so every piece was the same brown
+	float corner = clamp((UV2.y - 0.84) / 0.16, 0.0, 1.0);
+	float cav = mix(UV2.y, 0.16 + 0.8 * corner, g1140);
 	float px = length(fwidth(wpos));
 	float k = 1.0 - smoothstep(0.012, 0.04, px);
 	float f = 1.0 - smoothstep(0.004, 0.013, px);
@@ -63,8 +66,9 @@ void fragment() {
 	float chipm = l.x;
 	// pale paints (cream, sky blue, pink) age down so they don't glare in the low sun; everything gets a
 	// patchy dirt film so flat plates don't read as clean cards
-	float lum = dot(tint.rgb, vec3(0.3, 0.59, 0.11));
-	vec3 paint = tint.rgb * mix(1.0, 0.6, smoothstep(0.4, 0.8, lum)) * (0.82 + 0.3 * n1);
+	vec3 tc = mix(tint.rgb, pow(tint.rgb, vec3(2.2)), g1140);      // the paint list is in screen colours
+	float lum = dot(tc, vec3(0.3, 0.59, 0.11));
+	vec3 paint = tc * mix(1.0, 0.6, smoothstep(0.4, 0.8, lum)) * (0.82 + 0.3 * n1);
 	paint = mix(paint, paint * vec3(0.62, 0.55, 0.48), smoothstep(0.4, 0.75, fbm3(wpos * 0.6 + 11.0)) * grime);
 	// fine scratches: thin curved lines, a few long ones across each face
 	float s1 = noise(wpos * vec3(5.0, 9.0, 3.0) + 31.0);
@@ -81,7 +85,7 @@ void fragment() {
 	float down = clamp(-wnrm.y, 0.0, 1.0);
 	float up = clamp(wnrm.y, 0.0, 1.0);
 	c *= 1.0 - grime * clamp(cav * 0.75 + down * 0.3, 0.0, 0.85);
-	c *= 1.0 - 0.45 * smoothstep(0.88, 1.0, cav);      // the corners themselves (g647.gd: open faces sit at 0.84)
+	c *= 1.0 - 0.45 * mix(smoothstep(0.88, 1.0, cav), corner, g1140);      // the corners themselves (g647.gd: open faces sit at 0.84)
 	c = mix(c, vec3(0.42, 0.36, 0.3), up * 0.18 * grime * n1);
 	ALBEDO = c;
 	METALLIC = mix(0.12, 0.92, chipm) * (1.0 - rr);

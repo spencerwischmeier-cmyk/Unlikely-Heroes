@@ -94,6 +94,7 @@ static func kit(path: String) -> Dictionary:
 		am = preload("res://scripts/level/gas598/gas598.gd").shape(full, am)   # gas598: the balloon barge's envelope (PC)
 		am = preload("res://scripts/level/gate599/gate599.gd").shape(full, am)   # gate599: the Lantern Bridge's gateways (PC)
 		preload("res://scripts/level/o612/o612.gd").remember(full, was, am)   # o612: the old model is the far version
+		am = preload("res://scripts/level/g1140/g1140.gd").flag(full, am)   # g1140: flags of cloth (PC)
 		preload("res://scripts/level/front502/front503.gd").kit(full, am, order.map(func(m): return m.resource_name))   # rooms behind the windows (PC)
 		preload("res://scripts/level/room615/room615.gd").kit(full, am, order.map(func(m): return m.resource_name))   # room615: the ticket booth's and the gantry cab's rooms (PC)
 		preload("res://scripts/level/barge548/barge548.gd").kit(full, am, order.map(func(m): return m.resource_name))   # the balloon barge's plated hull (PC)

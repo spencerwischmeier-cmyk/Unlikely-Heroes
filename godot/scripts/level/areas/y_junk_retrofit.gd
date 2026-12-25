@@ -12,6 +12,7 @@ extends RefCounted
 ## instead of per-instance shader values: the compat renderer (web, phones, desktop gl_compatibility) has
 ## room for only 256 pieces with instance uniforms in the whole scene, and the web build strips them.
 
+const G1140 := preload("res://scripts/level/g1140/g1140.gd")      # full paint colours (PC)
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
 const J556 := preload("res://scripts/level/junk556/junk556.gd")
 
@@ -85,7 +86,7 @@ static func _mat(src: StandardMaterial3D, wood_hint := false) -> ShaderMaterial:
 		var tp := src.albedo_texture.resource_path
 		for k in TEX_MEAN:
 			if tp.contains(k): c *= TEX_MEAN[k]
-	m.set_shader_parameter("base_col", Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("base_col", G1140.kit(c))
 	m.set_shader_parameter("metal", src.metallic)
 	m.set_shader_parameter("wood", 1.0 if wood else 0.0)
 	# bright cream/teal paint chips more, dark metal rusts more

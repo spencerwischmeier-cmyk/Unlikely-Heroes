@@ -7,6 +7,7 @@ const M := preload("res://scripts/mats.gd")
 const DIR := "res://models/junkyard/"
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const G647 := preload("res://scripts/level/g647/g647.gd")         # the scrap's finish up close (PC)
+const G1140 := preload("res://scripts/level/g1140/g1140.gd")      # the scrap's paint shows (PC)
 const R583 := preload("res://scripts/level/rope583/rope583.gd")   # boards, ropes, links, bulbs and tarps up close (PC)
 
 # scrap paint colours (vertex-tinted, so one material per piece shape)
@@ -61,7 +62,7 @@ static func mat(kind: String) -> Material:
 	if _mats.has(kind): return _mats[kind]
 	var m: StandardMaterial3D
 	if kind == "scrap" and hd_on():
-		_mats[kind] = scrap_shader_mat(); return _mats[kind]
+		_mats[kind] = G1140.scrap(scrap_shader_mat()); return _mats[kind]
 	if kind == "bale" and hd_on():
 		var B604 := preload("res://scripts/level/bale604/bale604.gd")
 		if B604.ON: _mats[kind] = B604.material(); return _mats[kind]      # creased sheet metal (PC)
