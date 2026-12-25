@@ -101,6 +101,9 @@ func last(w) -> void:
 	if i496 != null:       # what the batcher merges out of object-mapped paint
 		for d: String in ["TRI", "TRI FADE"]:
 			var c := ShaderMaterial.new(); c.shader = i496._shader(d); w._want(c, null, w.PRIM)
+	const G1086 := preload("res://scripts/level/g1086/g1086.gd")
+	if G1086.ON:           # g1114: Vesk's wrench is out of sight until his first swing, the arc between its teeth until his first finisher
+		for part: Array in G1086.looks(): w._want(part[2], null, w.layout(part[1], 0))
 	const KEEL := preload("res://scripts/level/keel544/keel544.gd")
 	if KEEL.F821 and w.L.get_node_or_null("Keel544") != null:      # f821: the rock under the islands, swapped 2.5 s after the build: in play, when a press came at once
 		var rock := KEEL.shader(load("res://shaders/sky171_rock.gdshader"))
