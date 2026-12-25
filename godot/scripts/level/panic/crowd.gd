@@ -470,7 +470,7 @@ func _go(p: Dictionary, run := true) -> void:
 	p.dest = to; p.want_path = true
 	p.state = "walk"
 	var carrying: bool = p.role == "evac" and p.slot >= 0 and p.flee_from == Vector3.ZERO
-	if p.luggage: p.luggage.visible = carrying
+	if p.luggage: p.luggage.visible = carrying; G1150.in_hand(p)
 	if carrying: p.speed = rng.randf_range(2.3, 2.8); _play(p, "carry", 0.25, 1.3)
 	elif p.get("creep", false): p.creep = false; p.speed = 1.3; _play(p, "sneak")   # back out of hiding (liberation.gd)
 	elif run and not (calm or (p.get("lib", false) and not D364.flees(p))):   # danger364: freed people run from a threat too
@@ -488,6 +488,7 @@ func _free_slot() -> int:
 var _tick_t := 0
 const O772 := preload("res://scripts/level/o772/o772.gd")
 const O869 := preload("res://scripts/level/o869/o869.gd")
+const G1150 := preload("res://scripts/level/g1150/g1150.gd")
 var _share := 0
 var _share_f := -1
 var _made := -1            # press561: people made so far (-1: the walk grid isn't done)
@@ -670,6 +671,7 @@ func _step(p: Dictionary, dt: float, pp: Vector3) -> void:
 			if _r31: p.pos += _steer(p, v.normalized()) * minf(v.length(), 2.4 * dt) * _slow(p, v)
 			else: p.pos += v.normalized() * minf(v.length(), 2.4 * dt)
 			_face(p, v, dt, 8.0)
+	if p.state == "queue" or p.state == "board": G1150.case(p, dt)
 	if C498.same(p.node, p.pos, p.yaw): return
 	p.node.position = p.pos
 	p.node.rotation.y = p.yaw
@@ -681,7 +683,7 @@ func _follow(p: Dictionary, dt: float) -> void:
 		if p.role == "evac" and p.slot >= 0 and not L1065.at_slot(self, p): _leave_queue(p)      # l1065: the way there ended early
 		if p.role == "evac" and p.slot >= 0 and p.flee_from == Vector3.ZERO:
 			p.state = "queue"; p.t = rng.randf_range(0.5, 2.0)
-			if p.luggage: p.luggage.visible = false
+			G1150.queued(p)      # g1150: the case stays with them
 			_play(p, "idle")
 			return
 		if L763.elbow(self, p): return       # l795: not on top of someone who already stands there
@@ -767,7 +769,7 @@ func _separate(pp: Vector3) -> void:
 		var push := Vector3.ZERO
 		var dp: Vector3 = a.pos - pp; dp.y = 0
 		var pd := dp.length()
-		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0:
+		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0 and not G1150.seated(self, a):      # g1150
 			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
 			if a.state == "react" or a.state == "queue":
 				if a.anim != "cower" and a.anim != "hop" and L763.may_hop(self, a): _play(a, "hop")
@@ -810,7 +812,7 @@ func _separate_grid(pp: Vector3) -> void:
 		var push := Vector3.ZERO
 		var dp: Vector3 = a.pos - pp; dp.y = 0
 		var pd := dp.length()
-		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0:
+		if pd < 1.1 and absf(a.pos.y - pp.y) < 2.0 and not G1150.seated(self, a):      # g1150
 			push += (dp / maxf(pd, 0.05)) * (1.1 - pd) * 0.6
 			if a.state == "react" or a.state == "queue":
 				if a.anim != "cower" and a.anim != "hop" and L763.may_hop(self, a): _play(a, "hop")
