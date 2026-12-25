@@ -259,7 +259,7 @@ static func _pepper_sack(body: Node) -> void:
 			var sh := _g(1.0 - 0.18 * sin(float(i) / k * 7.0))
 			B._quad(Transform3D.IDENTITY, [q[3], q[2], q[1], q[0]], [n, n, n, n], [sh, sh, sh, sh])
 			B._quad(Transform3D.IDENTITY, [q[0], q[1], q[2], q[3]], [-n, -n, -n, -n], [sh, sh, sh, sh])
-	_put(mi, _end())
+	_put(mi, preload("res://scripts/level/g1117/g1117.gd").turn(_end(), "small"))
 
 # ---------------------------------------------------------------- the clipped hedge
 ## leaves over an ellipsoid of half-size `r`, close-clipped; one mesh in the garden's own leaf shader (vertex colour = the leaf tint)
@@ -285,7 +285,7 @@ static func _leaves(r: Vector3, col: Color, size: float, seed_i: int, skip := Ve
 		var i2 := Vector2(0.55 if deep else rng.randf_range(0.8, 1.0), rng.randf())
 		for k in [0, 1, 2, 0, 2, 3]:
 			B._v.append(cs[k]); B._n.append((nrm * 0.8 + lean * 0.2).normalized()); B._c.append(col); uv.append(us[k]); uv2.append(i2)
-	return _end(uv2, uv)
+	return preload("res://scripts/level/g1117/g1117.gd").turn(_end(uv2, uv), "leaves")
 
 static func _hedge(mi: MeshInstance3D, col: Color, size: float, i: int, leaf: Material, core: Material, skip := Vector2.ZERO) -> void:
 	var r := mi.scale * 0.5

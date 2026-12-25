@@ -151,7 +151,7 @@ static func clump_mesh(tier: int) -> ArrayMesh:
 			for k in tri:
 				var v: Array = vs[k]
 				st.set_uv(Vector2(v[1].x, 1.0 - v[1].y)); st.set_uv2(Vector2(v[3], rnd)); st.set_normal(v[2]); st.add_vertex(v[0])
-	var m := st.commit()
+	var m: ArrayMesh = preload("res://scripts/level/g1117/g1117.gd").turn(st.commit(), "leaves")
 	_clumps[tier] = m
 	return m
 

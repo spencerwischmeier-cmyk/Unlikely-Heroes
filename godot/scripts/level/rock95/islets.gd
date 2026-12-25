@@ -257,5 +257,5 @@ static func build(parent: Node3D, islets: Array) -> void:
 	_mm(parent, windmill_mesh(), mat, mills, "IsletMills")
 	_mm(parent, tree_mesh(), mat, trees, "IsletTrees")
 	_mm(parent, balloon_mesh(), mat, balloons, "IsletBalloons")
-	_mm(parent, tapered_mesh(4, Color.WHITE), mat, falls, "IsletFalls")
+	_mm(parent, preload("res://scripts/level/g1117/g1117.gd").turn(tapered_mesh(4, Color.WHITE), "falls", true), mat, falls, "IsletFalls")
 	_mm(parent, tapered_mesh(4, Color(0.4, 0.62, 0.34)), mat, vines, "IsletVines")
