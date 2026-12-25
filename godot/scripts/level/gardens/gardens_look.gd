@@ -412,6 +412,7 @@ static func _surfaces(K, root: Node3D) -> int:
 	table[K.stone_mat] = [_surf(1, Color(0.7, 0.64, 0.55), 0.6, false), _surf(1, Color(0.7, 0.64, 0.55), 0.6, true)]
 	table[K.bark_mat] = [_surf(2, Color(0.4, 0.28, 0.19), 0.65, false, { bump = 1.4 }), _surf(2, Color(0.4, 0.28, 0.19), 0.65, true, { bump = 1.4 })]
 	table[K.frame_mat] = [_steel(false), _steel(true)]
+	var limb: Material = preload("res://scripts/level/g1123/g1123.gd").bark(table[K.bark_mat][0])      # g1123: bark on boughs and thin trunks
 	var n := 0
 	for g in root.find_children("*", "GeometryInstance3D", true, false):
 		var gi := g as GeometryInstance3D
@@ -427,6 +428,7 @@ static func _surfaces(K, root: Node3D) -> int:
 			var mesh: Mesh = (gi as MeshInstance3D).mesh
 			if mesh is BoxMesh: preload("res://scripts/level/compat_slots.gd").set_box_half(gi, (mesh as BoxMesh).size * 0.5)
 		else: continue
+		if limb and m == K.bark_mat and (gi is MultiMeshInstance3D or gi.name == &"G874Boughs") and gi.material_override == pair[0]: gi.material_override = limb
 		n += 1
 	# a richer lawn
 	(K.lawn_mat as ShaderMaterial).shader = load("res://shaders/lawn_hd.gdshader")

@@ -22,6 +22,7 @@ const PropSnd := preload("res://scripts/level/react/prop_sounds.gd")   # snd50: 
 const Device := preload("res://scripts/device.gd")
 
 const P499 := preload("res://scripts/level/perf499/perf499.gd")
+const G1123 := preload("res://scripts/level/g1123/g1123.gd")
 const G811 := preload("res://scripts/level/g811/g811.gd")
 const G := 18.0
 const R274 := preload("res://scripts/level/rest274/rest274.gd")
@@ -36,6 +37,7 @@ const F1036 := preload("res://scripts/level/f1036/f1036.gd")   # f1036: a prop t
 var _left1036 := 0             # frames until the lists are looked through (0: nothing left)
 func left1036() -> void: _left1036 = 1
 var items: Array = []          # every prop (Dictionary, see react44_props.gd)
+var _beds: Array = []         # g1123: where the earth under bushes and tufts goes
 var near: Array = []           # items within NEAR_R of Vesk (rebuilt a few times a second)
 var active: Array = []         # items that are moving right now
 var resting: Array = []        # knocked props waiting to go home
@@ -75,6 +77,7 @@ func _physics_process(_dt: float) -> void:
 	_place(plan.pop_front())
 	if plan.is_empty():
 		stats.ready = true
+		G1123.beds(self, _beds)
 		if _log: print("[react44] placed %d, skipped %d" % [stats.placed, stats.skipped])
 		Game.mem_mark("react44")
 
@@ -127,6 +130,7 @@ func _register(item: Dictionary, floor_y: float) -> void:
 		item.up = item.sub in ["tuft", "shrub", "drum", "sheet", "vend"]
 		item.base_basis = (item.node as Node3D).basis
 	items.append(item)
+	G1123.bed(self, _beds, item)      # g1123: earth under bushes and tufts
 	F1036.watch(self, item)
 	if item.has("can"): item.can.floor_y = floor_y
 
