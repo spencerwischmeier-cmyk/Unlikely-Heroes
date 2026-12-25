@@ -104,6 +104,8 @@ func last(w) -> void:
 	const G1086 := preload("res://scripts/level/g1086/g1086.gd")
 	if G1086.ON:           # g1114: Vesk's wrench is out of sight until his first swing, the arc between its teeth until his first finisher
 		for part: Array in G1086.looks(): w._want(part[2], null, w.layout(part[1], 0))
+	const G1146 := preload("res://scripts/level/g1146/g1146.gd")
+	if G1146.sign_mesh() != null: w._want(G1146.paint(), null, w.layout(G1146.sign_mesh(), 0))       # g1146: the name on the Crew Chief's helmet
 	const KEEL := preload("res://scripts/level/keel544/keel544.gd")
 	if KEEL.F821 and w.L.get_node_or_null("Keel544") != null:      # f821: the rock under the islands, swapped 2.5 s after the build: in play, when a press came at once
 		var rock := KEEL.shader(load("res://shaders/sky171_rock.gdshader"))
