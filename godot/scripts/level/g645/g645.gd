@@ -7,6 +7,7 @@ extends RefCounted
 ## Needs seam501 (the mended roller and work crew bodies the pictures were made for).
 const PIC := "res://models/citizens/looks/g645_%s_%s.webp"
 const KINDS := ["roller", "crew_roller", "hornet"]
+const G1146 := preload("res://scripts/level/g1146/g1146.gd")
 const S501 := preload("res://scripts/level/seam501/seam501.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g645") and preload("res://scripts/device.gd").tier() == "pc"
 static var _keep: Array = []      # the materials stay loaded, or a second level load would bring the old finish back
@@ -28,11 +29,17 @@ static func warm() -> void:
 	if OS.get_cmdline_user_args().has("--g645-log"): print("[g645] %d materials finished in %.1f ms" % [_keep.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 
 static func finish(k: String, m: BaseMaterial3D) -> void:
-	var orm: Texture2D = load(PIC % [k, "orm"])
-	m.normal_enabled = true; m.normal_texture = load(PIC % [k, "normal"]); m.normal_scale = 1.0
+	var orm: Texture2D = load(_pic(k, "orm"))
+	m.normal_enabled = true; m.normal_texture = load(_pic(k, "normal")); m.normal_scale = 1.0
+	if G1146.picture(k, "color") != "": m.albedo_texture = load(G1146.picture(k, "color"))
 	m.roughness_texture = orm; m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN; m.roughness = 1.0
 	m.metallic_texture = orm; m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE; m.metallic = 1.0
 	m.ao_enabled = true; m.ao_texture = orm; m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED; m.ao_light_affect = 0.3
+
+## g1146: the crew's pictures with their wheel hubs painted anew
+static func _pic(k: String, which: String) -> String:
+	var p := G1146.picture(k, which)
+	return p if p != "" else PIC % [k, which]
 
 ## the Plated Roller's bolted-on steel (enemy_roller.gd _build_plates): beaten steel instead of one flat pale color, the round plates
 ## pressed with a groove inside a rolled rim, rivet heads instead of gold marbles, and set 3 cm further out so the shell's red trim

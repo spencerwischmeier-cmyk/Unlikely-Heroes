@@ -73,10 +73,11 @@ func _ready() -> void:
 	var k511 := preload("res://scripts/level/kit511/kit511.gd")     # kit511: a hollow bell with a rolled rim
 	add_prop(horn, k511.horn(0.17, 0.05, 0.32) if k511.ON else cyl(0.17, 0.32, 0.05), Color(0.95, 0.95, 0.92), Vector3(0, 0.02, 0.24), Vector3(PI / 2, 0, 0), 0.3)
 	add_prop(horn, k511.rim(0.17, 0.016) if k511.ON else cyl(0.175, 0.035), Color(0.85, 0.2, 0.12), Vector3(0, 0.02, 0.4), Vector3(PI / 2, 0, 0), 0.3)
-	var lbl := Label3D.new(); lbl.text = "CHIEF"; lbl.font_size = 40; lbl.outline_size = 8
-	lbl.modulate = Color(0.1, 0.1, 0.1); lbl.outline_modulate = Color(1, 0.85, 0.3)
-	lbl.position = Vector3(0, 0.95, 0.43); lbl.rotation.x = -0.45; lbl.pixel_size = 0.004
-	head.add_child(lbl)
+	if cap == null or not preload("res://scripts/level/g1146/g1146.gd").paint_name(head):     # g1146: painted on the helmet on PC
+		var lbl := Label3D.new(); lbl.text = "CHIEF"; lbl.font_size = 40; lbl.outline_size = 8
+		lbl.modulate = Color(0.1, 0.1, 0.1); lbl.outline_modulate = Color(1, 0.85, 0.3)
+		lbl.position = Vector3(0, 0.95, 0.43); lbl.rotation.x = -0.45; lbl.pixel_size = 0.004
+		head.add_child(lbl)
 	lane_mat = StandardMaterial3D.new(); lane_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lane_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lane_mat.albedo_color = Color(1, 0.2, 0.12, 0.0)
 	lane_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
