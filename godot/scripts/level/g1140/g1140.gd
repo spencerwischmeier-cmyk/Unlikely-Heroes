@@ -14,11 +14,8 @@ const Device := preload("res://scripts/device.gd")
 
 static func on(part: String) -> bool:
 	var a := OS.get_cmdline_user_args()
-	if part in HELD and not a.has("--g1140-junk"): return false      # manager: the Junkyard's new colours wait for Spencer's OK
 	return Device.tier() == "pc" and not Device.lite() and not a.has("--no-g1140") and not a.has("--no-g1140-" + part)
 
-## scrap and kit change the Junkyard's whole colour look, so they stay off until Spencer says yes (`--g1140-junk` shows them)
-const HELD := ["scrap", "kit"]
 
 static func scrap(m: ShaderMaterial) -> ShaderMaterial:
 	if on("scrap") and preload("res://scripts/level/g647/g647.gd").on(): m.set_shader_parameter("g1140", 1.0)
