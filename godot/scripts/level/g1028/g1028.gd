@@ -37,7 +37,7 @@ static func centre() -> ArrayMesh:
 		var a := TAU * k / 5.0; var b := TAU * (k + 1) / 5.0
 		for e in [[Vector3(cos(a), 0.05, sin(a)), 0.6], [Vector3(0, 0.95, 0), 0.9], [Vector3(cos(b), 0.05, sin(b)), 0.6]]:
 			var g := float(e[1]); st.set_color(Color(g, g * 0.92, g * 0.8)); st.set_normal(Vector3(cos((a + b) * 0.5) * 0.6, 0.8, sin((a + b) * 0.5) * 0.6)); st.add_vertex(e[0])
-	return _keep("centre", st)
+	_keep("centre", st); _made.centre = preload("res://scripts/level/g1117/g1117.gd").turn(_made.centre, "small"); return _made.centre
 
 static func leaves() -> ArrayMesh:
 	if _made.has("leaves"): return _made.leaves
