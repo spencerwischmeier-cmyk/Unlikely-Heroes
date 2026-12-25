@@ -46,9 +46,11 @@ static func check(what: String, same: bool, detail := "") -> void:
 ## walk grid and paths till the end, then the blocked cells and edges are written into it and the new grid put in, in
 ## one frame, as before ("a layer is never half new"). The PC path only (crowd's mem89 patches on phones as before).
 class Rebuild extends RefCounted:
+	const T1128 := preload("res://scripts/level/t1128/t1128.gd")
 	var ly: Dictionary
 	var block: PackedInt32Array
 	var walk: PackedByteArray
+	var was: PackedByteArray      # t1128: the walk grid as it was when this began
 	var edges := PackedInt32Array()
 	var a: AStarGrid2D = null
 	var w := 0
@@ -57,7 +59,7 @@ class Rebuild extends RefCounted:
 	var stage := 0
 	func _init(layer: Dictionary, blocked: PackedInt32Array) -> void:
 		ly = layer; block = blocked; w = ly.w; h = ly.h
-		walk = (ly.walk as PackedByteArray).duplicate()
+		walk = (ly.walk as PackedByteArray).duplicate(); was = walk.duplicate()
 		for ci in block: walk[ci] = 0
 	## true once the new grid is made (then apply())
 	func step(until: int) -> bool:
@@ -90,9 +92,13 @@ class Rebuild extends RefCounted:
 			if i % 512 == 0 and Time.get_ticks_usec() >= until: return false
 		return true
 	func apply() -> void:
+		var late := T1128.closed_since(ly, was) if T1128.ON else PackedInt32Array()      # t1128: closed by somebody else meanwhile
 		for ci in block: ly.walk[ci] = 0
 		for e in edges: ly.walk[e] = 2
 		ly.astar = a
+		for ci in late:
+			ly.walk[ci] = 0
+			if a != null: a.set_point_solid(Vector2i(ci % w, ci / w), true)
 
 ## --spike447-check: a layer rebuilt the old way (crowd._finish_layer on a copy of it, blocked the same way) against
 ## the sliced one: the same walk grid and the same solid cells and weights
