@@ -19,6 +19,7 @@ extends Node
 ##            counts as blocked. The map itself is not used there (see cover()).
 ## Thin long things (cables, bunting, strings, wires, ropes, flags) and see-through things are left out of the map.
 ## Speed, damage, counts and the shot timing are unchanged. PC only (Device.lite() leaves it out). `--no-fly339` off.
+const F1132 := preload("res://scripts/level/f1132/f1132.gd")
 const P496 := preload("res://scripts/level/perf496/perf496.gd")
 const VOX := 0.75
 const FLOOR_UP := 1.2        # m over a piece's lowest point before its cells count (floors, kerbs, low clutter out)
@@ -119,6 +120,7 @@ func _read(n) -> void:
 	if not is_instance_valid(n): return
 	if n.name == "SkyWorld" or n == Game.player or preload("res://scripts/level/fix354/fix354.gd").is_dodger(n): return   # (fix354: Dodger himself is no scenery)
 	if n.is_in_group("bots") or n.is_in_group("citizens"): return
+	if F1132.passing(n): return      # f1132: gone after the fight
 	if n is CollisionObject3D and not (n is StaticBody3D): return    # things that move (react props, crates, bodies)
 	if n is Node3D and String(n.scene_file_path).get_file().begins_with("cit_"): return
 	for c in n.get_children(): queue.append(c)
