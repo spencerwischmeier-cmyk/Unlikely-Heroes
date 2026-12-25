@@ -6,8 +6,8 @@ extends RefCounted
 ##   leaves   the Roof Gardens' bushes, hedges and tree crowns, and the clipped hedges on the terrace (gardens_look, find526)
 ##   falls    the waterfalls off the small islands below: their placing mirrors them (rock95/islets)
 ##   small    the far flowers' yellow middles (g1028) and the ribbon on the pepper sack (find526)
-## Found and left alone: Container Row's puddles (look52_kit, never seen from above: turned round they are jagged stars), Vesk's
-## eyebrows (hero_face, the turned ones look thicker and their open outer ends show), and the blossom on the market's trees
+## Found and left alone: Container Row's puddles (look52_kit; not a fault on PC: wet502 draws proper ones
+## there on the RenderingServer, which a count of the nodes' own meshes can't see), Vesk's eyebrows (hero_face, the turned ones look thicker and their open outer ends show), and the blossom on the market's trees
 ## (blossom592, which turns from pink to a dull violet in the shade).
 ## To look for more: manager/g1117/tools/scan.sh counts them in the running level.
 static func on(key: String) -> bool:
