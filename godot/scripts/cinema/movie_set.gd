@@ -44,10 +44,8 @@ func dress(center: Vector3, radius: float, far_cull := 0.0) -> void:
 ## Strike everything that is not on the set and switch the world to the set's environment.
 func show_set() -> void:
 	var t0 := Time.get_ticks_usec()
-	for c in Game.main.get_children():
-		if c == self or not (c is Node3D) or c is Camera3D or c is DirectionalLight3D: continue
-		if c == Game.player: continue   # (the cutscene player hides Vesk himself)
-		_walk(c)
+	if not _sliced:
+		for c in Game.main.get_children(): if _looked_at(c): _walk(c)
 	for c in Game.main.get_children():
 		if c is WorldEnvironment: _we = c; break
 	if _we:
@@ -60,22 +58,44 @@ func show_set() -> void:
 	if _log: print("[cine] set up (%d areas): %d pieces kept; struck %d (%d gameplay, %d far clutter) in %.1f ms" % [
 		_areas.size(), stats.kept, stats.struck, stats.gameplay, stats.far, (Time.get_ticks_usec() - t0) / 1000.0])
 
+func _looked_at(c: Node) -> bool:
+	if c == self or not (c is Node3D) or c is Camera3D or c is DirectionalLight3D: return false
+	return c != Game.player   # (the cutscene player hides Vesk himself)
+
+## o1121: the same walk in slices, before show_set(): true once every piece has been looked at. Only while the screen is dark.
+var _sliced := false
+var _todo: Array = []
+func step(us: int) -> bool:
+	if not _sliced:
+		_sliced = true
+		for c in Game.main.get_children(): if _looked_at(c): _todo.append(c)
+	var t0 := Time.get_ticks_usec()
+	while not _todo.is_empty():
+		var n = _todo.pop_back()
+		if is_instance_valid(n) and (n as Node).is_inside_tree() and _look(n): _todo.append_array((n as Node).get_children())
+		if Time.get_ticks_usec() - t0 > us: return _todo.is_empty()
+	return true
+
 func _strike(n: Node3D) -> void:
 	n.visible = false
 	_struck.append(n)
 	stats.struck += 1
 
 func _walk(n: Node) -> void:
-	if n is Node3D and not (n as Node3D).visible: return
+	if _look(n): for c in n.get_children(): _walk(c)
+
+## strikes or keeps one piece; true = its children are to be looked at as well
+func _look(n: Node) -> bool:
+	if n is Node3D and not (n as Node3D).visible: return false
 	if _gameplay(n):
 		stats.gameplay += 1
 		_strike(n as Node3D)
-		return
+		return false
 	if n is VisualInstance3D or n is FogVolume:
-		if not _on_set(n as Node3D): _strike(n as Node3D); return
+		if not _on_set(n as Node3D): _strike(n as Node3D); return false
 		stats.kept += 1
 		_kept.append(n)
-	for c in n.get_children(): _walk(c)
+	return true
 
 func _gameplay(n: Node) -> bool:
 	if not (n is Node3D): return false
