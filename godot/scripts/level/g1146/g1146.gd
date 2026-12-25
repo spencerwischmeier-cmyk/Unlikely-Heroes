@@ -13,7 +13,7 @@ const DIR := "res://models/citizens/looks/g1146_%s"
 const WINGS := ["wing_L", "wing_R"]
 static var PC: bool = preload("res://scripts/device.gd").tier() == "pc"
 static var WINGS_ON: bool = PC and not OS.get_cmdline_user_args().has("--no-g1146-wings")
-static var SIGN_ON: bool = PC and not OS.get_cmdline_user_args().has("--no-g1146-sign")
+static var SIGN_ON: bool = PC and OS.get_cmdline_user_args().has("--g1146-sign")      # manager: held off (it replaces a Label3D; Spencer decides). --g1146-sign shows it
 static var HUB_ON: bool = PC and not OS.get_cmdline_user_args().has("--no-g1146-hub")
 static var _keep: Array = []      # the meshes stay loaded, or a second level load would bring the old ones back
 
