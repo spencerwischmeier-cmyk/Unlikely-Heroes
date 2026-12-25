@@ -14,7 +14,7 @@ extends Node3D
 const M := preload("res://scripts/mats.gd")
 const Acting := preload("res://scripts/cutscene/acting.gd")   # act43
 const HeroPick := preload("res://scripts/hero_pick.gd")
-var CS_ANIMS: String = HeroPick.cs_anims()
+static var CS_ANIMS: String = HeroPick.cs_anims()
 static var cs_lib: AnimationLibrary
 const CS_EXTRA := "res://models/vesk_cs_extra.res"   # act43: more acting clips (art/act/README in the commit), same cs_ naming
 const LOOPS := ["cs_talk3", "cs_talk_hip", "cs_talk_raised", "cs_chat", "idle", "run", "fall", "dash", "glide", "grind", "swing", "cs_sit", "cs_sit_drink", "cs_sit_arms", "cs_listen", "cs_talk", "cs_talk2"]
@@ -83,17 +83,34 @@ func _ready() -> void:
 
 ## The acting clips live in their own animation-only GLB (same armature and bone names as vesk.glb).
 func _add_cs_clips() -> void:
-	if cs_lib == null and ResourceLoader.exists(CS_ANIMS):
+	clips()
+	if cs_lib and not ap.has_animation_library("cs"): ap.add_animation_library("cs", cs_lib)
+
+## o1121: static, so that they can be made before the first Vesk of a scene is; true once all are there. `us`: go on in a
+## later call once that long has passed (0 = all at once)
+static var _made: AnimationLibrary
+static var _to_copy: Array = []      # [name, clip]
+static func clips(us := 0) -> bool:
+	if cs_lib != null or not ResourceLoader.exists(CS_ANIMS): return true
+	var t0 := Time.get_ticks_usec()
+	if _made == null:
+		_made = AnimationLibrary.new(); _to_copy.clear()
 		var s: Node = load(CS_ANIMS).instantiate()
 		var src := s.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if src:
-			cs_lib = AnimationLibrary.new()
-			for n in src.get_animation_list(): cs_lib.add_animation(n, src.get_animation(n).duplicate())
-		s.free()
-		if cs_lib and ResourceLoader.exists(CS_EXTRA):   # act43
+			for n in src.get_animation_list(): _to_copy.append([n, src.get_animation(n)])
+		if src and ResourceLoader.exists(CS_EXTRA):   # act43
 			var ex := load(CS_EXTRA) as AnimationLibrary
-			for n in ex.get_animation_list(): cs_lib.add_animation(n, ex.get_animation(n).duplicate())
-	if cs_lib and not ap.has_animation_library("cs"): ap.add_animation_library("cs", cs_lib)
+			for n in ex.get_animation_list(): _to_copy.append([n, ex.get_animation(n)])
+		var none := src == null
+		s.free()     # (a freed src would equal null from here on)
+		if none: _made = null; return true
+	while not _to_copy.is_empty():
+		if us > 0 and Time.get_ticks_usec() - t0 > us: return false
+		var c: Array = _to_copy.pop_front()
+		_made.add_animation(c[0], (c[1] as Animation).duplicate())
+	cs_lib = _made; _made = null
+	return true
 
 func _res(n: String) -> String:
 	if ap.has_animation(n): return n

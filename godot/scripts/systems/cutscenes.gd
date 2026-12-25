@@ -57,6 +57,7 @@ const SKIP_HOLD := 0.7
 const S322 := preload("res://scripts/level/subs322/subs322.gd")
 const P39 := preload("res://scripts/systems/progress39.gd")
 const MovieSet := preload("res://scripts/cinema/movie_set.gd")
+const O1121 := preload("res://scripts/level/o1121/o1121.gd")   # o1121: a scene sets itself up over several frames
 
 ## cine42 (`--no-cine42` films inside the live level as before): a scene that has `func dress(set)` is filmed on its own
 ## MOVIE SET (scripts/cinema/movie_set.gd): only the level art for the areas it visits stays up (gameplay pieces, crowds
@@ -273,6 +274,7 @@ var still_at: Array = []   # --cut-stills: clock times still to save
 const LoadingScreen := preload("res://scripts/cinema/loading_screen.gd")
 var preroll_on := not OS.get_cmdline_user_args().has("--no-preroll")
 var rehearsing := false
+var o1121: O1121
 var rehearse_len := 120.0
 var loading: CanvasLayer
 
@@ -307,7 +309,9 @@ func _preroll(id: String) -> void:
 	scene.C = self
 	if cine42 and scene.has_method("dress"):
 		stage = MovieSet.new(); Game.main.add_child(stage)
-		scene.dress(stage); stage.show_set(); _rig_make()
+		scene.dress(stage)
+		while O1121.ON and not stage.step(O1121.SLICE_US): await _nf()
+		stage.show_set(); _rig_make()
 	await scene.run()
 	if plog: print("[preroll] rehearsal of %s done at t=%.1f after %d ms (bar %.2f shown %.2f)" % [id, ct, Time.get_ticks_msec() - t0, loading.progress, loading.get("_shown")])
 	# strike the rehearsal
@@ -511,8 +515,13 @@ func _run(id: String) -> void:
 		fade = 0.0; bars = 0.0
 		var ft := create_tween().set_parallel()
 		ft.tween_property(self, "fade", 1.0, 0.7); ft.tween_property(self, "bars", 1.0, 0.7)
+		if O1121.ON:
+			o1121 = O1121.new()
+			o1121.ahead(scene_path(id), "cut_" + id, VeskActor.clips, [VeskActor.CS_ANIMS, VeskActor.CS_EXTRA] if VeskActor.cs_lib == null else [])
 		while ft.is_running():
+			if o1121: o1121.step()
 			_overlays_only(); await _nf()
+		if o1121: o1121.finish()
 	if Game.hud: hud_was = preload("res://scripts/level/fix495/fix495.gd").hud_was(Game.hud); Game.hud.visible = false   # fix495: title416's own hide doesn't count
 	if Game.player:
 		Game.player.process_mode = Node.PROCESS_MODE_DISABLED
@@ -535,9 +544,13 @@ func _run(id: String) -> void:
 	if Snd.voice_player and Snd.voice_player.playing: S340.cut_voice()   # seams340: a short fade, not cut dead
 	scene = load(scene_path(id)).new()
 	scene.C = self
+	o1121 = null
 	if cine42 and scene.has_method("dress"):
 		stage = MovieSet.new(); Game.main.add_child(stage)
 		scene.dress(stage)
+		var t0 := ct
+		while O1121.ON and not stage.step(O1121.SLICE_US): await _nf()
+		ct = t0     # (the scene's own clock starts with the scene)
 		stage.show_set()
 		_rig_make()
 	await scene.run()
@@ -592,7 +605,7 @@ func _hero_frame(pos: Vector3, look: Vector3) -> Array:
 ## Camera attributes for the cutscene camera: keep the world's exposure settings, add depth of field.
 func _make_attrs() -> CameraAttributesPractical:
 	var a := CameraAttributesPractical.new()
-	var we := Game.main.find_child("WorldEnvironment", true, false) as WorldEnvironment
+	var we := O1121.environment() if O1121.ON else Game.main.find_child("WorldEnvironment", true, false) as WorldEnvironment
 	if we == null:
 		for c in Game.main.get_children(): if c is WorldEnvironment: we = c
 	if we and we.camera_attributes is CameraAttributesPractical:
