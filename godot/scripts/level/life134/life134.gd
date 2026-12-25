@@ -15,6 +15,7 @@ extends Node3D
 
 const F887 := preload("res://scripts/level/f887/f887.gd")   # f887: people keep the right time on a slow PC
 const Device := preload("res://scripts/device.gd")
+const L1147 := preload("res://scripts/level/l1147/l1147.gd")
 const Life77 := preload("res://scripts/level/life77/life77.gd")
 const LibS := preload("res://scripts/systems/liberation.gd")
 
@@ -310,8 +311,11 @@ func _drive(dt: float, pp: Vector3) -> void:
 		if a.cur != tgt:
 			var nxt: Vector3 = (a.cur as Vector3).move_toward(tgt, (3.6 if t < a.until else 1.3) * dt)
 			(a.n as Node3D).global_position += nxt - a.cur
+			if L1147.ON: L1147.scene(a, nxt - a.cur, dt)
 			a.cur = nxt
+		elif L1147.ON: L1147.scene(a, Vector3.ZERO, dt)
 		if a.cur != Vector3.ZERO or t < a.until: ak.append(a)
+		elif L1147.ON: L1147.scene(a, Vector3.ZERO, dt)
 	amb = ak
 	# watchers follow him with body and eyes
 	var wk: Array = []
