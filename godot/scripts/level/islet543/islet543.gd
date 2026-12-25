@@ -9,6 +9,7 @@ extends RefCounted
 
 const Device := preload("res://scripts/device.gd")
 
+const G1123 := preload("res://scripts/level/g1123/g1123.gd")
 const O629 := preload("res://scripts/level/o629/o629.gd")
 
 const CODE := """
@@ -110,7 +111,7 @@ static func on() -> bool:
 ## model: a placed models/docks/island.glb
 static func dress(model: Node) -> void:
 	if model == null or not on(): return
-	if _sh == null: _sh = Shader.new(); _sh.code = O629.rock(CODE)
+	if _sh == null: _sh = Shader.new(); _sh.code = G1123.turf(O629.rock(CODE))
 	var list := model.find_children("*", "MeshInstance3D", true, false)
 	if model is MeshInstance3D: list.append(model)
 	for mi: MeshInstance3D in list:
@@ -128,3 +129,4 @@ static func dress(model: Node) -> void:
 				m.set_meta("src", src)      # keeps the source alive, so its id stays its own
 				_mats[id] = m
 			mi.set_surface_override_material(s, _mats[id])
+		G1123.leaves(mi)      # g1123: leaves on the ball crowns
