@@ -5,8 +5,12 @@ extends RefCounted
 ## g1114 (2026-12-24, Spencer's pick "Pipe Wrench Rig"): a heavy pipe wrench with toothed jaws and a worn steel handle, a small power cell
 ## strapped to it and cables from the cell to the jaws. On the last blow of a combo a short cyan arc jumps between the teeth. His hand has
 ## no finger bones, so it stayed open round the handle: while the wrench is out he wears a copy of his skin with the fist closed (fist.gd).
+## f1143 (`--no-f1143`): one shot fired in a swing hid the wrench in every later swing, slam and vault as well (`shot` was only cleared while
+## the wrench was still sliding in, and a shot puts it away at once). Now it is cleared when the swing ends, and the recoil of the last shot
+## BEFORE a swing (about 0.1 s) no longer counts as a shot fired in it.
 ## Only what is drawn: reach, damage, timing, the muzzle and the swings are the same (the gun's holder stays where it was, unseen).
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-g1086") and preload("res://scripts/device.gd").tier() == "pc"
+static var F1143: bool = not OS.get_cmdline_user_args().has("--no-f1143")
 const G784 := preload("res://scripts/level/g784/g784.gd")
 const Gun506 := preload("res://scripts/level/gun506/gun506.gd")
 const A11Y := preload("res://scripts/level/a11y495/a11y495.gd")
@@ -31,7 +35,7 @@ static func build(p: Node3D) -> void:
 		var mi := MeshInstance3D.new(); mi.name = part[0]; mi.mesh = part[1]; mi.material_override = part[2]; w.add_child(mi)
 	var arc := MeshInstance3D.new(); arc.name = "arc"; arc.mesh = _arcs[0]; arc.material_override = _arc_mat; arc.visible = false
 	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w.add_child(arc)
-	p.body.add_child(w); p.set_meta("g1086", w); w.set_meta("k", 0.0); w.set_meta("shot", false); w.set_meta("arc", -1.0)
+	p.body.add_child(w); p.set_meta("g1086", w); w.set_meta("k", 0.0); w.set_meta("shot", false); w.set_meta("arc", -1.0); w.set_meta("kick", INF)
 	Fist.build(p)
 
 ## every part with its material, for the drawing behind the title (o727)
@@ -45,9 +49,13 @@ static func step(p: Node3D, dt: float) -> void:
 	var w: Node3D = p.get_meta("g1086")
 	var busy: bool = p.melee_t > OUT or p.slam != 0 or p.vault_dur > 0.0
 	var k: float = w.get_meta("k")
+	var was: float = w.get_meta("kick") if F1143 else 0.0      # the recoil a step ago: only a new shot makes it grow
+	if busy: w.set_meta("kick", p.weapon_kick)
+	else: w.set_meta("kick", INF)
+	if not busy and F1143: w.set_meta("shot", false)
 	if not busy and k <= 0.0: return
 	if not busy: w.set_meta("shot", false)
-	elif p.weapon_kick > 0.3: w.set_meta("shot", true)
+	elif p.weapon_kick > 0.3 and p.weapon_kick > was: w.set_meta("shot", true)
 	var shot: bool = w.get_meta("shot")
 	k = move_toward(k, 1.0 if busy and not shot else 0.0, dt / OUT) if not shot else 0.0
 	w.set_meta("k", k)
