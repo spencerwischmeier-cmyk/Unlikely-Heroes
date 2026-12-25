@@ -6,6 +6,7 @@ extends RefCounted
 ## them, and the gulls have bodies, tails and bent wings. Same places, sizes, colours, motion and colliders.
 const WING := [[-0.55, -0.15, 0.17, 0.0, 0.03], [-0.25, -0.2, 0.15, 0.05, 0.028], [0.0, -0.19, 0.12, 0.08, 0.022], [0.3, -0.1, 0.13, 0.05, 0.014], [0.55, 0.1, 0.16, -0.01, 0.004]]      # x, leading edge, trailing edge, height, half thickness
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-jib535") and preload("res://scripts/device.gd").tier() == "pc"
+const G1123 := preload("res://scripts/level/g1123/g1123.gd")
 const D505 := preload("res://scripts/level/debris505/debris505.gd")
 const K511 := preload("res://scripts/level/kit511/kit511.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -90,6 +91,7 @@ static func islet(rock: MeshInstance3D, top: MeshInstance3D, glow: MeshInstance3
 	if not _kept.has("stone"):
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.95; _kept["stone"] = m
 	rock.material_override = _kept["stone"]
+	if G1123.on("rocks"): rock.mesh = G1123.rock(r, n); rock.material_override = G1123.stone()      # g1123: layered rock
 	top.mesh = K511._lathe([Vector2(0, 0.2), Vector2(r * 0.95 - 0.08, 0.2), Vector2(r * 0.95, 0.14), Vector2(r * 0.97, 0.02), Vector2(r * 1.03, -0.02), Vector2(r * 1.03, -0.14), Vector2(r * 0.99, -0.2), Vector2(0, -0.2)])
 	if not _kept.has("bell"):
 		var st := _tool()

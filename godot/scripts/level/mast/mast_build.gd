@@ -30,6 +30,7 @@ const HOOK1 := Vector3(37.8, 29.4, -47.0)
 const HOOK2 := Vector3(29.2, 29.4, -41.9)
 const RING_Y := 16.2                           # maintenance ring round the tower
 const G872 := preload("res://scripts/level/g872/g872.gd")      # two loot crates clear of the generator and the sign (PC)
+const G1123 := preload("res://scripts/level/g1123/g1123.gd")
 const G1058 := preload("res://scripts/level/g1058/g1058.gd")         # windsocks, lamp seats, pole feet, lift ropes (PC)
 const G809 := preload("res://scripts/level/g809/g809.gd")            # feet under the bare lattices (PC)
 const T586 := preload("res://scripts/level/truss586/truss586.gd")   # rolled steel sections, joints and feet (PC)
@@ -352,6 +353,7 @@ static func _tower(L: Node3D, fx: Node3D) -> void:
 			var p: Vector3 = Vector3(C.x, 11.4, C.z) + f * 2.15 + side * k
 			var pn := boxm(root, p, Vector3(0.36, 1.5, 0.14), mats.white)
 			pn.rotation.y = atan2(f.x, f.z)
+			G1123.antenna(pn, mats.steel, mats.red)      # g1123: a real panel antenna (PC)
 			strut(root, p - f * 0.07 + Vector3(0, 0.5, 0), p - f * 0.4 + Vector3(0, 0.5, 0), 0.06, mats.steel)
 			strut(root, p - f * 0.07 - Vector3(0, 0.5, 0), p - f * 0.4 - Vector3(0, 0.5, 0), 0.06, mats.steel)
 		if f.z != 0:

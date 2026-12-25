@@ -16,6 +16,7 @@ uniform float moss = 0.6;
 uniform float weather = 0.7;
 uniform float bump = 0.6;
 uniform float bevel = 0.03;
+uniform float limb = 0.0;      // g1123: bark on boughs and thin trunks, narrower furrows broken into plates (0 = as on the great trunks)
 uniform float unit_half = 0.0;
 instance uniform vec3 box_half = vec3(0.0);
 // mat82: finer relief and grain close up (fades out by ~11 m); y_mat82.gd makes this a constant 0.0 on phones
@@ -93,6 +94,16 @@ void fragment() {
 		ridge = 1.0 - abs(fur * 2.0 - 1.0);
 		c = base_col.rgb * (0.55 + 0.6 * ridge) * (0.9 + 0.2 * fur2);
 		h = ridge * 0.8 + fur2 * 0.2;
+		if (limb > 0.0) {
+			vec3 q = wpos + (vec3(noise(wpos * 3.0), 0.0, noise(wpos * 3.0 + 9.0)) - 0.5) * 0.09;
+			float rib = noise(vec3(q.x * 25.0, q.y * 1.5, q.z * 25.0)) * 0.7 + noise(vec3(q.x * 53.0, q.y * 3.4, q.z * 53.0)) * 0.3;
+			float w = 0.5 * clamp(fwidth(rib), 0.0, 1.0);
+			float cut = smoothstep(0.36 - w, 0.62 + w, rib);      // 0 in a furrow, 1 on a rib
+			cut *= 0.82 + 0.18 * smoothstep(0.3, 0.42, noise(vec3(q.x * 5.0, q.y * 11.0, q.z * 5.0) + 5.0));      // cracks across
+			ridge = mix(ridge, cut, limb);
+			c = mix(c, base_col.rgb * (0.56 + 0.68 * cut) * (0.8 + 0.3 * fur2 + 0.2 * n1), limb);
+			h = mix(h, cut * 1.5 + fur2 * 0.25, limb);
+		}
 		rough = 0.9;
 	}
 	// ---- damp and moss: up from the bottom of the piece, in low spots, on the shaded north side of bark
