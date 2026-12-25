@@ -99,10 +99,20 @@ static func _build() -> void:
 		var u := i / 32.0
 		rows.append([0.1 + 0.19 * u, 0.0295 - 0.0032 * cos(u * TAU * 4.0)])
 	rows.append_array([[0.293, 0.033], [0.297, 0.036], [0.308, 0.037], [0.315, 0.034], [0.319, 0.026]])
-	_handle = _sweep(rows, 2.0, 1.0, 20)
-	_mount = _sweep([[-0.06, 0.03], [-0.054, 0.04], [-0.045, 0.045], [0.09, 0.045], [0.099, 0.042], [0.105, 0.034]], 5.0, 1.15, 32)
-	_ring = _sweep([[-0.016, 0.056], [-0.013, 0.064], [-0.008, 0.067], [0.008, 0.067], [0.013, 0.064], [0.016, 0.056]], 2.0, 1.0, 24)
-	_arm = _sweep([[0.05, 0.013], [0.094, 0.013], [0.1, 0.01]], 5.0, 1.0, 16)
+	_handle = _solid(rows, 2.0, 1.0, 20)
+	_mount = _solid([[-0.06, 0.03], [-0.054, 0.04], [-0.045, 0.045], [0.09, 0.045], [0.099, 0.042], [0.105, 0.034]], 5.0, 1.15, 32)
+	_ring = _solid([[-0.016, 0.056], [-0.013, 0.064], [-0.008, 0.067], [0.008, 0.067], [0.013, 0.064], [0.016, 0.056]], 2.0, 1.0, 24)
+	_arm = _solid([[0.05, 0.013], [0.094, 0.013], [0.1, 0.01]], 5.0, 1.0, 16)
+
+## g1116 (`--no-g1116` = as before): _sweep winds every triangle the wrong way round for its normals, so the near side was left out and
+## one looked into the handle, the mount, the brass ring and the arm at the inside of their far walls. Turned here, not in _sweep.
+static func _solid(rows: Array, power: float, deep: float, sides: int) -> ArrayMesh:
+	var m := _sweep(rows, power, deep, sides)
+	if OS.get_cmdline_user_args().has("--no-g1116"): return m
+	var a := m.surface_get_arrays(0); var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i in range(0, ix.size(), 3): var q := ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = q
+	a[Mesh.ARRAY_INDEX] = ix
+	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return out
 
 ## A closed solid along x: rows of [x, radius]; the cross-section is a circle at power 2 and a rounded square above it, `deep` times
 ## as long in z as in y. Positions and normals only, the same layout as the gun models.
