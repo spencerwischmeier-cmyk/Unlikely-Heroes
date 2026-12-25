@@ -140,7 +140,7 @@ static func bed(R: Node3D, list: Array, item: Dictionary) -> void:
 	var s: float = item.base_scale.x * (1.24 if item.sub == "shrub" else 0.66)
 	for k in 6:      # a step or an edge close by: a smaller heap
 		if absf(R._floor(p + Vector3(cos(k * PI / 3), 0, sin(k * PI / 3)) * 0.62 * s, item.floor_y) - item.floor_y) > 0.02: s *= 0.75; break
-	list.append(Transform3D(Basis(Vector3.UP, fposmod(p.x * 3.7 + p.z * 5.3, TAU)).scaled(Vector3(s, 1.0, s)), Vector3(p.x, item.floor_y, p.z)))
+	list.append([Transform3D(Basis(Vector3.UP, fposmod(p.x * 3.7 + p.z * 5.3, TAU)).scaled(Vector3(s, 1.0, s)), Vector3(p.x, item.floor_y, p.z)), item.node])
 
 ## one node and one draw for all of a system's beds
 static func beds(R: Node3D, list: Array) -> void:
@@ -149,11 +149,18 @@ static func beds(R: Node3D, list: Array) -> void:
 		_kept["bed"] = _bed_mesh()
 		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.97; m.metallic_specular = 0.2; _kept["earth"] = m
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _kept["bed"]; mm.instance_count = list.size()
-	for i in list.size(): mm.set_instance_transform(i, list[i])
+	for i in list.size():
+		mm.set_instance_transform(i, list[i][0]); _follow(mm, i, list[i][1], list[i][0])
+		if T1125: (list[i][1] as Node3D).visibility_changed.connect(_follow.bind(mm, i, list[i][1], list[i][0]))
 	var mi := MultiMeshInstance3D.new(); mi.name = "Beds1123"; mi.multimesh = mm; mi.material_override = _kept["earth"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 70.0; mi.visibility_range_end_margin = 5.0
 	R.add_child(mi); mi.global_transform = Transform3D()
 	list.clear()
+
+## t1125: another pass can hide a bush (vault574 clears the climb crates of what grew inside them): its earth goes with it
+static var T1125: bool = not OS.get_cmdline_user_args().has("--no-t1125")
+static func _follow(mm: MultiMesh, i: int, bush: Node3D, at: Transform3D) -> void:
+	if T1125: mm.set_instance_transform(i, at if bush.visible else Transform3D(Basis.from_scale(Vector3.ZERO), at.origin))
 
 static func _h(i: int, k: float) -> float: return fposmod(sin(i * 12.9898 + k * 78.233) * 43758.5453, 1.0)
 
