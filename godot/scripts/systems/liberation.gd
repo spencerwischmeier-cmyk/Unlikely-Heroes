@@ -529,7 +529,7 @@ func _cheers(dt: float) -> void:
 	cands.sort_custom(func(x, y): return (x.pos as Vector3).distance_to(pp) < (y.pos as Vector3).distance_to(pp))
 	var p: Dictionary = cands[rng.randi() % mini(3, cands.size())]
 	_greet(p, true)
-	cheer_gap = rng.randf_range(1.6, 4.2)
+	cheer_gap = preload("res://scripts/level/l1142/l1142.gd").gap(lib_t.get(area_at(pp), 0.0), t, rng.randf_range(1.6, 4.2))      # l1142: rarer once the joy has worn off
 	# sometimes a neighbour joins in a moment later
 	if cands.size() > 1 and rng.randf() < 0.3:
 		var q: Dictionary = cands[0] if cands[0] != p else cands[1]
