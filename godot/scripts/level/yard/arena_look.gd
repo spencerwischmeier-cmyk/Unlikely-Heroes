@@ -14,6 +14,7 @@ extends RefCounted
 
 const G1030 := preload("res://scripts/level/g1030/g1030.gd")
 const G1026 := preload("res://scripts/level/g1026/g1026.gd")
+const G1170 := preload("res://scripts/level/g1170/g1170.gd")
 const G1077 := preload("res://scripts/level/g1077/g1077.gd")
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const K := preload("res://scripts/level/yard/yard_kit.gd")
@@ -223,7 +224,9 @@ static func _dress(L: Node3D, c: Vector3) -> void:
 	# litter on the foundry floor, and debris blown against the stage's rails (the middle stays clear)
 	JK.litter(B, rng, Rect2(c.x - 24, c.z - 48, 48, 22), y0, 90)
 	for r in [Rect2(c.x - 20.5, c.z - 16.6, 41, 1.6), Rect2(c.x - 20.5, c.z + 15.0, 41, 1.6), Rect2(c.x + 19.8, c.z - 15, 1.6, 30)]:
+		var had := G1170.count(B)
 		JK.litter(B, rng, r, 0.0, 26)
+		G1170.tuck(B, had, Rect2(r.position.x, c.z - 16.25, r.size.x, 1.6) if r.position.y < c.z - 16.0 else r, JK.mesh)
 	var host := Node3D.new(); host.name = "ArenaDress"; L.add_child(host)
 	B.flush(host, JK)
 	for mi in host.get_children():

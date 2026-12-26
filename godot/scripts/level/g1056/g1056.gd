@@ -79,8 +79,8 @@ static func heap(L: Node3D, B, rng: RandomNumberGenerator, c: Vector3, radius: f
 	if not on(): JK.pile(B, rng, c, radius, height, n); return
 	var mine := RandomNumberGenerator.new(); mine.seed = 41095
 	var P := JK.Batch.new()
-	JK.pile(P, rng, c, radius, height, n)
-	JK.pile(P, mine, c, FOOT * 0.95, height, 130)
+	JK.pile(P, rng, c, radius, height, n, false)
+	JK.pile(P, mine, c, FOOT * 0.95, height, 130, false)
 	_settle(P, c, height)
 	for k: String in P.buckets:
 		var parts := k.split("|"); var q: Dictionary = P.buckets[k]

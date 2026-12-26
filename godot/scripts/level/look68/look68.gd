@@ -17,6 +17,7 @@ extends RefCounted
 ## meshes and scrap shader); the phone tier gets fewer pieces, no shadows and no lights. No instance uniforms.
 ##   --no-look68   leave it out        --look68-stats   print counts and timing
 
+const G1170 := preload("res://scripts/level/g1170/g1170.gd")      # rust flecks look like rust (PC)
 const I919 := preload("res://scripts/level/i919/i919.gd")
 const TK := preload("res://scripts/level/terrace/tkit.gd")
 const JK := preload("res://scripts/level/junkyard/junk_kit.gd")
@@ -140,6 +141,7 @@ static func _decal(kind: String, additive := false) -> Material:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 1.0
 	m.render_priority = 2
+	if kind == "speck": G1170.fleck(m)
 	if additive:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -704,7 +706,8 @@ static func _gear_heap(T: Transform3D, wp: Vector3, n: Vector3) -> bool:
 	_scrap("gear", T, Vector3(-0.2, 0.72, 0.5), Vector3(PI / 2 - 0.2, 0.2, 0.0), Vector3.ONE * 2.2, Color(0.7, 0.55, 0.16), true)
 	_scrap("block", T, Vector3(0.5, 0.38, 0.95), Vector3(0, 0.2, 0.0), Vector3(0.95, 0.7, 0.8), Color(0.3, 0.3, 0.33), true)
 	for k in 3: _scrap("pipe", T, Vector3(0.28 + k * 0.22, 0.85, 0.95), Vector3(0, 0, _rng.randf_range(-0.15, 0.15)), Vector3(0.1, 0.35, 0.1), Color(0.5, 0.35, 0.2), false)
-	for k in 7:
+	if G1170.CHAIN: G1170.drape(func(t: Transform3D) -> void: _add(JK.mesh("link"), JK.mat("chain"), T * t))
+	for k in 0 if G1170.CHAIN else 7:
 		var a := float(k) / 7.0
 		_add(JK.mesh("link"), JK.mat("scrap"), T * _tf(Vector3(-0.9 + a * 1.9, 0.18 + sin(a * PI) * 0.2, 1.25 + 0.15 * a), Vector3(1.3, 1.3, 1.3), Vector3(PI / 2 * (k % 2), 0.4, 0)), Color(0.3, 0.3, 0.32))
 	for k in 5: _scrap("nut", T, Vector3(_rng.randf_range(-1, 1), 0.07, _rng.randf_range(0.9, 1.4)), Vector3(0, _rng.randf() * TAU, 0), Vector3(0.2, 0.18, 0.2), Color(0.5, 0.5, 0.52), false)
