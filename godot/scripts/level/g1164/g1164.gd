@@ -51,6 +51,7 @@ static func fork(f: Node3D) -> void:
 		if c is StaticBody3D:
 			var g := StaticBody3D.new(); g.name = "G1164Was"; g.collision_layer = c.collision_layer; g.collision_mask = c.collision_mask
 			var s := CollisionShape3D.new(); s.shape = (c.get_child(0) as CollisionShape3D).shape; s.position = (c.get_child(0) as Node3D).position
+			ghosts.clear()
 			g.add_child(s); g.transform = was; f.get_parent().add_child(g); ghosts.append(g.get_rid()); (c.get_child(0) as CollisionShape3D).disabled = true; _drop(g, c.get_child(0)); break
 
 static var _fork: Node3D
