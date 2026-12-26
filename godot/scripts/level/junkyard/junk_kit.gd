@@ -8,6 +8,7 @@ const DIR := "res://models/junkyard/"
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const G647 := preload("res://scripts/level/g647/g647.gd")         # the scrap's finish up close (PC)
 const G1140 := preload("res://scripts/level/g1140/g1140.gd")      # the scrap's paint shows (PC)
+const G1170 := preload("res://scripts/level/g1170/g1170.gd")      # no scrap hangs over its pile (PC)
 const R583 := preload("res://scripts/level/rope583/rope583.gd")   # boards, ropes, links, bulbs and tarps up close (PC)
 
 # scrap paint colours (vertex-tinted, so one material per piece shape)
@@ -102,6 +103,7 @@ static func paint(c: Color) -> Material:
 static func mesh(kind: String) -> Mesh:
 	if _meshes.has(kind): return _meshes[kind]
 	var own := R583.mesh(kind)
+	if own == null: own = G1170.mesh(kind)
 	if own: _meshes[kind] = own; return own
 	_load_hd()
 	if _hd.has(kind):
@@ -160,8 +162,9 @@ static func xform(pos: Vector3, rot: Vector3, scale: Vector3) -> Transform3D:
 	return Transform3D(Basis.from_euler(rot).scaled_local(scale), pos)
 
 ## A heap of scrap: plates, beams, drums, tyres, gears and pipes piled into a rough cone.
-## Visual only; give it a collider with pile_collider() if Vesk can walk into it.
-static func pile(B: Batch, rng: RandomNumberGenerator, c: Vector3, radius: float, height: float, n: int) -> void:
+## Visual only; give it a collider with pile_collider() if Vesk can walk into it. `lay` false: the caller lays the pieces itself.
+static func pile(B: Batch, rng: RandomNumberGenerator, c: Vector3, radius: float, height: float, n: int, lay := true) -> void:
+	var had := G1170.count(B)
 	for i in n:
 		var u := sqrt(rng.randf())
 		var a := rng.randf() * TAU
@@ -179,6 +182,7 @@ static func pile(B: Batch, rng: RandomNumberGenerator, c: Vector3, radius: float
 		elif pick < 0.8: B.add("gear", "scrap", xform(p, rot, Vector3(1, 1, 1) * rng.randf_range(0.5, 1.3)), col.lerp(YELLOW, 0.4))
 		elif pick < 0.9: B.add("pipe", "scrap", xform(p, rot, Vector3(rng.randf_range(0.12, 0.26), rng.randf_range(0.7, 1.7), rng.randf_range(0.12, 0.26))), col)
 		else: B.add("block", "scrap", xform(p, rot, Vector3(rng.randf_range(0.4, 1.0), rng.randf_range(0.3, 0.8), rng.randf_range(0.4, 1.0))), col)
+	if lay: G1170.settle(B, had, c.y, mesh)
 
 ## Scrap pieces scattered flat on the ground around a rect (small stuff underfoot, no colliders).
 static func litter(B: Batch, rng: RandomNumberGenerator, r: Rect2, y: float, n: int, avoid: Array = []) -> void:

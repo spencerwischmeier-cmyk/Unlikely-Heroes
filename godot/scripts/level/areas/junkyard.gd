@@ -108,7 +108,7 @@ static func _yard(L, B, rng: RandomNumberGenerator, life) -> void:
 			var z: float = z0 + (i + 0.5) * w[2] / n
 			var col: Color = JK.PALETTE[rng.randi() % JK.PALETTE.size()]
 			var s: float = signf(w[0])
-			B.add("plate", "scrap", JK.xform(Vector3(w[0] - s * 0.05, rng.randf_range(1.0, 1.5), z), Vector3(rng.randf_range(-0.08, 0.08), 0, PI / 2 + rng.randf_range(-0.06, 0.06)), Vector3(rng.randf_range(1.8, 2.6), 1, rng.randf_range(1.6, 2.2))), col)
+			B.add(JK.G1170.panel(), "scrap", JK.xform(Vector3(w[0] - s * JK.G1170.off(), rng.randf_range(1.0, 1.5), z), Vector3(rng.randf_range(-0.08, 0.08), 0, PI / 2 + rng.randf_range(-0.06, 0.06)), Vector3(rng.randf_range(1.8, 2.6), 1, rng.randf_range(1.6, 2.2))), col)
 			if i % 2 == 0: B.add("beam", "scrap", JK.xform(Vector3(w[0] - s * 0.12, 1.5, z0 + i * w[2] / n), Vector3(PI / 2, 0, 0), Vector3(1.1, 1.1, 3.2)), JK.GUN)
 	# the gate arch: scrap pillars and a big rusty name board (kept above the intro's view of the mast)
 	for x in [-5.0, 5.0]:
@@ -141,8 +141,9 @@ static func _yard(L, B, rng: RandomNumberGenerator, life) -> void:
 static func _grime(L, B, rng: RandomNumberGenerator, spots: Array, y := 0.0) -> void:
 	var stain := M.std(Color(0.08, 0.07, 0.06, 0.55), 0.3, 0.2); stain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var cm := CylinderMesh.new(); cm.top_radius = 0.5; cm.bottom_radius = 0.5; cm.height = 0.01; cm.radial_segments = 14
+	var spot := JK.G1170.stain(stain, cm)
 	for p: Vector2 in spots:
-		var sm := MeshInstance3D.new(); sm.mesh = cm; sm.material_override = stain; sm.position = Vector3(p.x, y + 0.012, p.y)
+		var sm := MeshInstance3D.new(); sm.mesh = spot; sm.material_override = stain; sm.position = Vector3(p.x, y + 0.012, p.y)
 		sm.scale = Vector3(rng.randf_range(1.0, 2.4), 1, rng.randf_range(0.8, 1.8)); sm.rotation.y = rng.randf() * TAU
 		sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; L.add_child(sm)
 		var q := p + Vector2(rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5))
