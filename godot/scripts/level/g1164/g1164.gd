@@ -63,17 +63,55 @@ static func taken(p: Vector3, w: float) -> bool:
 
 static var ghosts: Array[RID] = []      # a vending machine may stand there
 
+## f1171 (`--no-f1171`): for 20 s Vesk could walk through the forklift, and whoever stood in it when its solid box came was thrown up to 1.3 m
+## in one tick or left in the slot behind it. For Vesk it is solid from the start now, on the layer only his body meets (nothing that looks for
+## free ground sees it). The real box waits for as long as a bot stands there.
+static var F1171: bool = ON and not OS.get_cmdline_user_args().has("--no-f1171")
+# the slots behind it and beside the vending machine are narrower than Vesk: closed as stuck497 closes such slots, which it did before
+const SLOTS := [[Vector3(34.0, 1.15, 36.5), Vector3(2.6, 2.3, 0.6)], [Vector3(32.38, 0.94, 36.45), Vector3(0.75, 1.88, 0.7)]]
+
 static func _drop(g: StaticBody3D, s: CollisionShape3D) -> void:
 	if not g.is_inside_tree(): await g.tree_entered
-	await g.get_tree().create_timer(20.0, false).timeout
+	var early: StaticBody3D = null
+	if F1171:
+		await g.get_tree().create_timer(2.0, false).timeout
+		if not is_instance_valid(g) or not is_instance_valid(s) or not is_instance_valid(_fork): return
+		_fill()
+		early = _solid("F1171Early"); _box(early, s.position, (s.shape as BoxShape3D).size)
+		_fork.add_child(early)
+	await g.get_tree().create_timer(18.0 if F1171 else 20.0, false).timeout
 	if is_instance_valid(g): ghosts.erase(g.get_rid()); g.queue_free()
 	if not is_instance_valid(s): return
+	while F1171 and _held(s):
+		await s.get_tree().create_timer(0.25, false).timeout
+		if not is_instance_valid(s) or not s.is_inside_tree(): return
 	s.disabled = false
-	# the slots behind it and beside the vending machine are narrower than Vesk: closed as stuck497 closes such slots, which it did before
-	var b := StaticBody3D.new(); b.name = "G1164Fill"; b.collision_layer = SNAG.SLOT_LAYER; b.collision_mask = 0
-	for x: Array in [[Vector3(34.0, 1.15, 36.5), Vector3(2.6, 2.3, 0.6)], [Vector3(32.38, 0.94, 36.45), Vector3(0.75, 1.88, 0.7)]]:
-		var c := CollisionShape3D.new(); var o := BoxShape3D.new(); o.size = x[1]; c.shape = o; c.position = x[0]; b.add_child(c)
+	if is_instance_valid(early): early.queue_free()
+	if not F1171: _fill()
+
+static func _solid(name_: String) -> StaticBody3D:
+	var b := StaticBody3D.new(); b.name = name_; b.collision_layer = SNAG.SLOT_LAYER; b.collision_mask = 0
+	return b
+
+static func _box(b: StaticBody3D, at: Vector3, size: Vector3) -> void:
+	var c := CollisionShape3D.new(); var o := BoxShape3D.new(); o.size = size; c.shape = o; c.position = at; b.add_child(c)
+
+static func _fill() -> void:
+	var b := _solid("G1164Fill")
+	for x: Array in SLOTS: _box(b, x[0], x[1])
 	_fork.get_parent().add_child(b)
+
+## does a bot stand where the box s will be, or in the slots behind it?
+static func _held(s: CollisionShape3D) -> bool:
+	var home := (_fork.get_parent() as Node3D).global_transform
+	var q := PhysicsShapeQueryParameters3D.new(); q.collision_mask = 4      # the bots' layer
+	var parts := [[s.global_transform, s.shape]]
+	for x: Array in SLOTS:
+		var o := BoxShape3D.new(); o.size = x[1]; parts.append([home * Transform3D(Basis(), x[0]), o])
+	for x: Array in parts:
+		q.transform = x[0]; q.shape = x[1]
+		if not s.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty(): return true
+	return false
 
 ## react44 _wall_spot(): is this wall a parked machine?
 static func parked(wall: Object) -> bool:
