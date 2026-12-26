@@ -11,6 +11,7 @@ extends RefCounted
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-move495")
 
+const F1157 := preload("res://scripts/level/f1157/f1157.gd")
 const O637 := preload("res://scripts/level/o637/o637.gd")   # o637: one read per leg, the rest worked out
 const LOCO := { "run": 0.033, "m/walk": 0.267 }      # clip phase where the left foot lands (vesk_anim.gd PHASE)
 const STAND := ["idle", "land", "m/look", "m/breath", "m/hit"]
@@ -140,12 +141,16 @@ func preland(vy: float) -> bool:
 	if hs < 1.5: return false
 	# already reaching for the floor: until he is there (move499: a fast fall starts this 1.3-2 m up, over the 1.2 m limit,
 	# and swapped the run and the fall every tick until he landed; `--no-move499` = that again)
-	if LOCO.has(p.cur_anim) and mode == "stride": return p._air_height() < (1.2 if _no499 else maxf(1.2, -vy * 0.1 + 0.4))
+	var on495: bool = LOCO.has(p.cur_anim) and mode == "stride"
+	if on495:
+		var near: bool = p._air_height() < (1.2 if _no499 else maxf(1.2, -vy * 0.1 + 0.4))
+		if near or not F1157.ON: return near
 	var ray := PhysicsRayQueryParameters3D.create(p.global_position + Vector3(0, 0.1, 0), p.global_position + Vector3(p.velocity.x * 0.1, vy * 0.1 - 0.05, p.velocity.z * 0.1))
 	ray.collision_mask = p.collision_mask
 	ray.exclude = [p.get_rid()]
 	var hit := p.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.6: return false
+	if on495: return true      # f1157: the floor is ahead of him, not under him: still reaching for it
 	landing = clampf((p.global_position.y - (hit.position as Vector3).y) / -vy, 0.0, 0.12) * cadence(hs)
 	return true
 
@@ -300,6 +305,7 @@ func _stride(dt: float, speed: float, hv: Vector3, changed: bool, k_err: float) 
 			f.err *= k_err
 			if pos.y + f.err.y > _ground(pos) + f.rest_y * sc + 0.07: f.lifted = true
 		f.err_q = Quaternion.IDENTITY.slerp(f.err_q, k_err)
+		if F1157.ON and not stance: f.err = F1157.reach(f.shown, pos + f.err, speed, dt) - pos      # f1157: a foot swings, it doesn't skip
 		f.shown = pos + f.err; f.shown_q = (f.err_q * q).normalized()
 		_solve(f, xf, rot, org, turn * knee)
 
