@@ -27,7 +27,8 @@ var last_input := 0       # ms
 var active := true        # the window has the focus
 var M: Node
 
-static func start(parent: Node) -> void:
+static func start(parent) -> void:      # (not typed: f1159)
+	if preload("res://scripts/level/f1159/f1159.gd").gone(parent): return
 	if not ON or OS.has_feature("web") or Device.tier() != "pc": return
 	var test := OS.get_cmdline_user_args().has("--o729-test")
 	if DisplayServer.get_name() == "headless" and not test: return
