@@ -148,6 +148,7 @@ func _dress(mi: MeshInstance3D) -> void:
 	for n in [shell, core, tail]:
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.add_child(n)
+	preload("res://scripts/level/g1155/g1155.gd").shot(mi, tail.material_override)     # g1155: no shadow, the tail swells out of the bolt
 	shots_dressed += 1
 
 # ---------------------------------------------------------------- bomb tail

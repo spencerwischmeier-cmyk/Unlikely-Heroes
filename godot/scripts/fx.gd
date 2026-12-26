@@ -5,6 +5,7 @@ extends Node3D
 
 const G1061 := preload("res://scripts/level/g1061/g1061.gd")
 const X59 := preload("res://scripts/systems/fx59.gd")
+const G1155 := preload("res://scripts/level/g1155/g1155.gd")   # g1155: flames on burning bots, plates, first flash (PC, `--no-g1155`)
 const X129 := preload("res://scripts/level/fix129/fix129.gd")
 const X482 := preload("res://scripts/level/fx482/fx482.gd")   # fx482: dead/unborn burst particles drawn at the burst point
 const F399 := preload("res://scripts/level/fix399/fix399.gd")   # fix399: chunks / flashes at the lens (`--no-fix399`)
@@ -268,6 +269,7 @@ func smoke_trail(pos: Vector3, scale := 1.0) -> void:
 	var m := _bill(Color(0.3, 0.3, 0.34), 1.0, false, true, 0.6)
 	X495.real()   # fx495: puffs at their own size
 	_emit(pos, _smoke_mesh, m, 2, 0.9, Vector2(0.2, 0.8), Vector3(0, 1.0, 0), Vector2(0.5, 1.1) * scale, 60)
+	if X495.ON and G1155.on("flame"): G1155.flame(pos, scale); return   # g1155: small tongues, not a round card
 	X495.real()
 	_emit(pos, _fire_mesh, _bill(Color(1, 0.5, 0.15), 2.5), 1, 0.2, Vector2.ZERO, Vector3.ZERO, Vector2(0.5, 0.8) * scale)
 
