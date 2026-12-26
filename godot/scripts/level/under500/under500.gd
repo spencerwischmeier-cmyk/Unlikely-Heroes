@@ -8,6 +8,7 @@ extends Node3D
 ##   feet     piers, truss towers and trunks ended in a flat cut in mid-air. A few soft cloud puffs sit round each foot, so
 ##            they go down into the cloud (one multimesh for all of them)
 
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 const NOZZLE := preload("res://shaders/under500_nozzle.gdshader")
 const PUFF := preload("res://shaders/under500_puff.gdshader")
 const PER_FOOT := 8
@@ -34,7 +35,7 @@ func build(L: Node3D) -> void:
 	_deep.clear()
 
 func _collect(L: Node3D, sliced := false) -> Array:
-	var discs: Array = []      # MeshInstance3D
+	var discs: Array = []      # [MeshInstance3D, place, radius]
 	var rocks: Array = []      # world AABB of everything that could carry an engine
 	var feet: Array = []       # [foot centre, half width, height]
 	var st: Array = L.get_children()
@@ -53,7 +54,7 @@ func _collect(L: Node3D, sliced := false) -> Array:
 			var mi := n as MeshInstance3D
 			var ab: AABB = mi.global_transform * mi.mesh.get_aabb()
 			if ab.position.y > (-6.0 if _a.has("--no-tip553") else 0.0): continue
-			if _is_disc(mi, L): discs.append(mi); continue
+			if _is_disc(mi, L): discs.append([mi, mi.global_position, (mi.mesh as CylinderMesh).bottom_radius]); continue
 			if ab.position.y > -6.0 and (mi.mesh is QuadMesh or ab.size.y < 4.0 or minf(ab.size.x, ab.size.z) < 3.0): continue
 			_sort_in(ab, mi.mesh, rocks, feet, mi.global_transform, mi)
 		elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh and (n as MultiMeshInstance3D).multimesh.mesh:
@@ -86,14 +87,15 @@ func _nozzles(discs: Array, rocks: Array) -> void:
 	var throat := PlaneMesh.new(); throat.size = Vector2.ONE * 1.88
 	var xs: Array = []
 	var lone := 0
-	for d: MeshInstance3D in discs:
-		var p := d.global_position
-		var r := (d.mesh as CylinderMesh).bottom_radius
+	for e: Array in discs:
+		var d: MeshInstance3D = F1167.here(e[0])
+		var p: Vector3 = d.global_position if d else e[1]
+		var r: float = (d.mesh as CylinderMesh).bottom_radius if d else e[2]
 		var held := false
 		for ab: AABB in rocks:
 			if absf(ab.position.y - p.y) < 1.6 and ab.grow(0.5).has_point(Vector3(p.x, ab.position.y + 0.3, p.z)): held = true; break
 		if _log: print("[under500] disc at %s r %.1f %s" % [p.snapped(Vector3.ONE * 0.1), r, "" if held else "alone: hidden"])
-		d.visible = false
+		if d: d.visible = false
 		if held: p = _tip(p, r)
 		if held: xs.append(Transform3D(Basis.from_scale(Vector3(r, r * 0.8, r)), p + Vector3(0, r * 0.3, 0)))      # pushed up onto the rock's tip
 		else: lone += 1
@@ -135,7 +137,7 @@ func _tip(p: Vector3, r: float) -> Vector3:
 
 const S171 := preload("res://scripts/level/sky171/sky171.gd")
 func _is_sky(n) -> bool:
-	return n is MeshInstance3D and n.material_override is ShaderMaterial and str(n.material_override.shader.resource_path).ends_with("sky171_rock.gdshader")
+	return F1167.here(n) is MeshInstance3D and n.material_override is ShaderMaterial and str(n.material_override.shader.resource_path).ends_with("sky171_rock.gdshader")
 
 var _wide := 0.0      # and half its width there
 ## the middle of the rock where a level plane at height y cuts it
@@ -202,8 +204,9 @@ func _far() -> Array:
 ## isle515: a piece whose end is wrapped inside a longer one (a trunk's roots, a pier's upper section) is no foot: cloud there
 ## hid the middle of the trunk and left its lower end hanging on its own
 func _engine_at(f: Array, discs: Array) -> bool:      # a narrow rock with an engine on its tip is no pier either
-	for d: MeshInstance3D in discs:
-		if d.global_position.distance_to(f[0]) < 5.0: return true
+	for e: Array in discs:
+		var d: MeshInstance3D = F1167.here(e[0])
+		if (d.global_position if d else e[1] as Vector3).distance_to(f[0]) < 5.0: return true
 	return false
 
 func _goes_on(f: Array, feet: Array) -> bool:

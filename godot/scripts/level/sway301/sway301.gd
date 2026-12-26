@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## sway301 (H108, 2026-12-12): script-driven movers that passed through still scenery (found by sway300_probe's tour,
 ## `--sway300-fine=20` for a full cycle per spot). Each fix uses the mover's own motion or start position:
 ##   - Crane Yard ladle: Look52's steel gear halo (r 14.6, the backdrop behind the boss) was built in the ladle's own
@@ -92,7 +93,7 @@ func _sprockets() -> void:
 		var A: Node = preload("res://scripts/level/o1051/o1051.gd").named(L, host_name)      # o1051
 		if A == null or not ("sprockets" in A): continue
 		for sp in A.sprockets:
-			var nd: Node3D = sp.get("node")
+			var nd: Node3D = F1167.here(sp.get("node"))
 			if not is_instance_valid(nd) or not nd.is_inside_tree(): continue
 			for e in SPROCKETS:
 				if nd.global_position.distance_to(e[0]) < 0.6:

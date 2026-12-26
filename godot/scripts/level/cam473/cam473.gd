@@ -1,4 +1,5 @@
 extends RefCounted
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## cam473 (H273, `--no-cam473` = off; PC / web like cam467, not the phone): in the Crane Bot fight the boom no longer
 ## folds to under 1 m when Vesk backs against the Crane Bot's base or a magnet crate. Both were kept in the boom's cast
 ## by cam467 on purpose; measured with cam467's logger (`--cam467-log=<tsv>`) on paired boss fights.
@@ -74,7 +75,7 @@ static func boom_ex(rig: Node3D, ex: Array[RID]) -> Array[RID]:
 				for ab in preload("res://scripts/level/cam444/cam444.gd")._shape_boxes(sb as StaticBody3D):
 					if (ab as AABB).size.y <= 1.6 and maxf((ab as AABB).size.x, (ab as AABB).size.z) <= 2.0: _low.append([sb, ab])
 		for e in _low:
-			var sb2 := e[0] as StaticBody3D
+			var sb2 := F1167.here(e[0]) as StaticBody3D
 			if not is_instance_valid(sb2) or not sb2.is_inside_tree(): continue
 			var a2: AABB = preload("res://scripts/level/cam475/cam475.gd").low_box(sb2, e[1])      # cam475: its live box
 			if a2.get_center().distance_to(p) > 9.0: continue

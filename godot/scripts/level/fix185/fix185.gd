@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## fix185: visual pass 2 regressions (`--no-fix185` = off; the wayfinding.gd beacon fade is switched by the same flag).
 ##  A) Pier A "dark wall" (still 55): not geometry. The enlarged Gullwing/Nimbus fronts stand at z 42.9..49.2 (kit z -3.3..1.54
 ##     x scale 1.3), the walkway is z 26..34, so nothing covers it; nothing solid crosses the walkway at head height either
@@ -87,7 +88,8 @@ func _run() -> void:
 const B299 := preload("res://scripts/level/boot299/boot299.gd")   # boot299: kept node lists instead of a whole-level search every 0.5 s (--no-boot299)
 func _sweep_posts() -> void:
 	for node in (B299.kept(Game.level, "mount") if B299.ON else Game.level.find_children("Mount", "Node3D", true, false)):
-		var h := node as Node3D
+		var h := F1167.here(node) as Node3D
+		if h == null: continue
 		if h.has_meta("poles184") or h.has_meta("fix185") or not h.visible: continue
 		var hit := false
 		for r in preload("res://scripts/level/g967/g967.gd").bridges(BRIDGES): if (r as AABB).has_point(h.get_parent().global_position): hit = true
@@ -99,7 +101,8 @@ func _sweep_posts() -> void:
 
 func _gantry_boards() -> void:
 	for l in (B299.kept(Game.level, "label") if B299.ON else Game.level.find_children("*", "Label3D", true, false)):
-		var lb := l as Label3D
+		var lb := F1167.here(l) as Label3D
+		if lb == null: continue
 		if lb.has_meta("fix185") or lb.get_parent() is Label3D: continue
 		var p := lb.global_position
 		if absf(p.x + 6.0) > 5.0 or p.y < 5.0 or p.y > 6.5: continue
@@ -112,7 +115,8 @@ func _gantry_boards() -> void:
 
 func _gate_closed() -> void:
 	for l in (B299.kept(Game.level, "label") if B299.ON and preload("res://scripts/level/load501/load501.gd").ON else Game.level.find_children("*", "Label3D", true, false)):
-		var lb := l as Label3D
+		var lb := F1167.here(l) as Label3D
+		if lb == null: continue
 		if lb.text != "GATE CLOSED" or lb.get_parent() is Label3D: continue
 		var n := lb.get_parent() as Node3D
 		if n == null or n.has_meta("fix185") or n.get_parent() == null: continue

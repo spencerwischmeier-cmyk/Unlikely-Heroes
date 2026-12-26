@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## snag320 runtime (added by the late file unless --no-snag320): once the fight hazards are placed (their 4th physics
 ## frame), fills the narrow slots between small boxes (snag320.gd fill) in one pass and adds the filler layer to Vesk's
 ## mask. A filler beside a fight cover then follows the cover: up while the cover is solid, gone when it is down or
@@ -22,11 +23,11 @@ func _physics_process(_dt: float) -> void:
 		return
 	var i := _follow.size() - 1
 	while i >= 0:
-		var fb: StaticBody3D = _follow[i][0]; var cv = _follow[i][1]
+		var fb: StaticBody3D = F1167.here(_follow[i][0]); var cv = _follow[i][1]
 		if not is_instance_valid(cv) or not cv.is_inside_tree():
 			if is_instance_valid(fb): fb.queue_free()
 			_follow.remove_at(i)
-		else:
+		elif fb != null:
 			fb.collision_layer = S.SLOT_LAYER if ((cv as CollisionObject3D).collision_layer & 1) != 0 else 0
 		i -= 1
 
@@ -51,10 +52,10 @@ func _near_look() -> void:
 			var cv = _follow[i][1]
 			if is_instance_valid(cv) and cv.is_inside_tree(): _nears.add(i, (cv as Node3D).global_position)
 	for i in _nears.ids:
-		var fb: StaticBody3D = _follow[i][0]; var cv = _follow[i][1]
+		var fb: StaticBody3D = F1167.here(_follow[i][0]); var cv = _follow[i][1]
 		var up: bool = is_instance_valid(cv) and cv.is_inside_tree() and ((cv as CollisionObject3D).collision_layer & 1) != 0
 		var want: int = S.SLOT_LAYER if up else 0
-		if fb.collision_layer != want: fb.collision_layer = want
+		if fb != null and fb.collision_layer != want: fb.collision_layer = want
 	if not O610.CHECK: return
 	for e in _follow:
 		if not is_instance_valid(e[1]) or not e[1].is_inside_tree() or e[1].global_position.distance_to(Game.player.global_position) > O610.NEAR: continue
