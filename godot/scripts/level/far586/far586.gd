@@ -10,6 +10,7 @@ extends RefCounted
 ## ones would dim the lamp.
 
 const Device := preload("res://scripts/device.gd")
+const G1153 := preload("res://scripts/level/g1153/g1153.gd")      # the rock under each lighthouse
 
 const CODE := """
 shader_type spatial;
@@ -89,7 +90,7 @@ static func on() -> bool:
 
 static func _mat(tower: bool) -> ShaderMaterial:
 	if not _mats.has(tower):
-		var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(CODE)   # o618: one object a text
+		var sh: Shader = preload("res://scripts/level/o618/once618.gd").of(G1153.tower(CODE))   # o618: one object a text
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("tower", tower)
 		m.set_shader_parameter("g631", 0.0 if OS.get_cmdline_user_args().has("--no-g631") else 1.0)
 		_mats[tower] = m
@@ -145,6 +146,7 @@ static func lighthouse(root: Node3D, base: Vector3) -> void:
 	# roof: eave, the same red cone, a vent ball
 	_lathe(st, [[0.0, 102.2, STEEL], [5.2, 102.2, STEEL], [5.3, 102.7, RED], [4.3, 103.2, RED], [2.6, 104.7, RED], [1.1, 106.5, STEEL], [0.7, 107.0, STEEL], [0.95, 107.5, STEEL],
 		[0.7, 108.1, STEEL], [0.14, 108.5, STEEL], [0.1, 111.0, STEEL], [0.0, 111.0, STEEL]], 48)
+	G1153.foot(st, _lathe, _box, 1 if base.x > 0.0 else 2)
 	_show(root, st, base, true)
 
 ## A district's deck: r at the top, 3 m thick, its top at c.

@@ -114,7 +114,7 @@ static func build(L: Node3D, A: Node3D) -> void:
 	_shafts(root)
 	_lanes(root, A)
 	_birds(root, A)
-	_lighthouse(root, A, Vector3(300, -20, 60))
+	_lighthouse(root, A, F586.G1153.place(Vector3(300, -20, 60)))      # g1153: out of the city tower it stood in
 	_lighthouse(root, A, Vector3(-260, -10, -220))
 
 ## Tiered city towers far around the islands, all in a handful of multimeshes.
@@ -330,6 +330,7 @@ static func _lighthouse(root: Node3D, A: Node3D, base: Vector3) -> void:
 		for m in ["l764_round", "l764_solid"]: (root.get_meta(m) as Array).append(Transform3D(Basis().scaled(Vector3(8.0, 54.0, 8.0)), base + Vector3(0, 54.0, 0)))
 	if F586.on():
 		F586.lighthouse(root, base); h = 96.0
+		if L764.ON and F586.G1153.FOOT: for m in ["l764_round", "l764_solid"]: (root.get_meta(m) as Array).append(Transform3D(Basis().scaled(Vector3(19.0, 20.0, 19.0)), base - Vector3(0, 19.0, 0)))      # g1153: its rock
 	for k in (0 if F586.on() else 6):
 		var c := CylinderMesh.new(); c.top_radius = 7.0 - k * 0.6; c.bottom_radius = 7.6 - k * 0.6; c.height = 16.0; c.radial_segments = 16
 		var mi := MeshInstance3D.new(); mi.mesh = c; mi.material_override = white if k % 2 == 0 else red
