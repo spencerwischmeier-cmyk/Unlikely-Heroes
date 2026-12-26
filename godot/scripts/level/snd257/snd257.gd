@@ -19,6 +19,7 @@ extends Node
 ##    it stands flush to (12 m -> 9 m).
 ## Everything here only lowers reach or level, so the phone build is untouched in cost; it runs on PC and phone alike.
 
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 const MIN_AFTER := 3.0
 var L: Node
 var log_on := OS.get_cmdline_user_args().has("--snd257-log")
@@ -183,7 +184,7 @@ func _follow() -> void:
 	# a lift that is not powered yet does not move: no motor
 	if "movers" in L:
 		for m in L.movers:
-			var b: Node = m.body
+			var b: Node = F1167.here(m.body)
 			if b == null or not is_instance_valid(b): continue
 			var p: AudioStreamPlayer3D = b.get_node_or_null("SndLoop")
 			if p == null: continue

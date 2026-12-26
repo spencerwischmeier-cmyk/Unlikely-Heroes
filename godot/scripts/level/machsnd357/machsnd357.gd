@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## machsnd357 (H157, 2026-12-13): moving machines are heard. `--no-machsnd357` = off; `--machsnd357-log` prints each
 ## machine as it is bound and every start/stop. See /mnt/project-files/manager/machsnd357/report.md.
 ##
@@ -78,7 +79,7 @@ func _process(dt: float) -> void:
 		_tick(M[_i], cp)
 
 func _tick(e: Dictionary, cp: Vector3) -> void:
-	var n: Node3D = e.n
+	var n: Node3D = F1167.here(e.n)
 	if not is_instance_valid(n) or not n.is_inside_tree():
 		if e.p != null and is_instance_valid(e.p): (e.p as Node).queue_free()
 		e.p = null; return
@@ -185,7 +186,7 @@ func _bind() -> void:
 	_phone = phone
 	# lifts: the director's always-on SndLoop is stopped, ours plays while the lift moves
 	for m in L.get("movers") if L.get("movers") != null else []:
-		var b: Node3D = m.body
+		var b: Node3D = F1167.here(m.body)
 		if b == null or not is_instance_valid(b): continue
 		_mute_old(b)
 		_add(b, "lift", seen, Vector3(0, -0.6, 0))

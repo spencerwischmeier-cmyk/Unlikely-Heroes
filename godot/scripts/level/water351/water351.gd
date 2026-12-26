@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## water351 (H152, 2026-12-13): water, puddles and wet spots in level 1 look and behave right. `--no-water351` = off.
 ## The level's water pieces (all existing; nothing new is added):
 ##   fountain   the Dock Plaza fountain pool (fountain.glb + splash218's wading pool)
@@ -43,6 +44,7 @@ static func collect(L: Node3D, found := {}) -> Array:
 	var plaza_water = _plaza_water_mat()
 	if plaza_water != null:
 		for mi in found.disc if not found.is_empty() else L.find_children("*", "MeshInstance3D", true, false):
+			if F1167.ON and not is_instance_valid(mi): continue
 			var mo := (mi as MeshInstance3D).material_override as StandardMaterial3D
 			if mo != null and (mo == plaza_water or (mo.albedo_color.is_equal_approx(plaza_water.albedo_color) and mo.emission_enabled)) and (mi as MeshInstance3D).mesh is CylinderMesh:
 				var cm: CylinderMesh = (mi as MeshInstance3D).mesh
@@ -50,7 +52,7 @@ static func collect(L: Node3D, found := {}) -> Array:
 				out.append(_spot("birdbath", "pool", g.origin + Vector3(0, cm.height * 0.5, 0), 0.0, cm.top_radius, cm.top_radius, { mi = mi }))
 	# Roof Gardens water (inter91's registry)
 	for e in I91.water_reg:
-		var mi: MeshInstance3D = e.node
+		var mi: MeshInstance3D = F1167.here(e.node)
 		if not is_instance_valid(mi) or not mi.is_inside_tree(): continue
 		var g := mi.global_transform
 		out.append(_spot("gardens", "pool", g.origin, _yaw_of(g.basis), float(e.w) * 0.5 * g.basis.x.length(), float(e.d) * 0.5 * g.basis.z.length(),
@@ -62,7 +64,7 @@ static func collect(L: Node3D, found := {}) -> Array:
 		if r == null: continue
 		for it in r.items:
 			if it.kind != "puddle": continue
-			var n: Node3D = it.node
+			var n: Node3D = F1167.here(it.node)
 			if not is_instance_valid(n): continue
 			var m: Node3D = n.get_child(0) if n.get_child_count() > 0 else n
 			var g := m.global_transform
@@ -415,7 +417,7 @@ func _wind_water() -> void:
 	W225.ensure()
 	var done := {}
 	for e in I91.water_reg:
-		var mi: MeshInstance3D = e.node
+		var mi: MeshInstance3D = F1167.here(e.node)
 		if not is_instance_valid(mi): continue
 		var m := mi.material_override as ShaderMaterial
 		if m == null or m.shader == null or done.has(m.shader): continue

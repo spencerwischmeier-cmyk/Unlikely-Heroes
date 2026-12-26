@@ -10,6 +10,7 @@ extends Node
 ## `--hint-swap=pad|touch` builds the signs with keyboard wording and switches on the first tick (tests the
 ## runtime re-wording and board rebuild, e.g. with --sign-tour).
 
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 const Device := preload("res://scripts/device.gd")
 const Signs := preload("res://scripts/level/areas/zz_signs.gd")
 
@@ -56,7 +57,7 @@ func _process(dt: float) -> void:
 	if d == cur: return
 	cur = d
 	for e in labels:
-		var l: Label3D = e[0]
+		var l: Label3D = F1167.here(e[0])
 		if not is_instance_valid(l): continue
 		var txt := pick(e[1], d)
 		if l.text != txt: _retext(l, txt)

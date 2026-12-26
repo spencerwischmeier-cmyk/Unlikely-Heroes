@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## late197 (2026-12-10): open edges on the late-zone decks (Cargo Docks piers on the way to the Wind Turbines and the
 ## cargo lift, the Signal Mast's cableway station / terminal, gallery, landing, Relay Pylon, pylon top and dish deck).
 ## A plain run (no jump) off these decks went into the clouds in the geo probe (`--geo-probe --gp-islands
@@ -139,7 +140,7 @@ func _open(ss: PhysicsDirectSpaceState3D, L, p: Vector3, nrm: Vector3, y: float)
 			var w: Vector3 = xf * q
 			if absf(w.y - y) < 4.0 and Vector2(w.x, w.z).distance_to(p2) < RAIL_R: return "rail@%s" % w.snapped(Vector3.ONE)
 	for m in L.movers:
-		var bd: Node3D = m.get("body")
+		var bd: Node3D = F1167.here(m.get("body"))
 		if bd == null or not is_instance_valid(bd): continue
 		var par := bd.get_parent() as Node3D
 		var half := _half(bd)
@@ -217,7 +218,7 @@ func _hand_to_rails31() -> void:
 	if not is_inside_tree() or not is_instance_valid(r31): return
 	var edges: Dictionary = r31.get("edges")
 	for e in guards:
-		var g: StaticBody3D = e[0]
+		var g: StaticBody3D = F1167.here(e[0])
 		if is_instance_valid(g): edges[g.get_instance_id()] = g.global_basis.inverse() * (e[1] as Vector3)
 	Game.player.collision_mask |= ZONE_LAYER
 
@@ -250,7 +251,7 @@ func _physics_process(dt: float) -> void:
 	var ss := get_viewport().world_3d.direct_space_state if get_viewport() and get_viewport().world_3d else null
 	if ss == null: return
 	for e in lift_walls:
-		var w: AnimatableBody3D = e[0]
+		var w: AnimatableBody3D = F1167.here(e[0])
 		if not is_instance_valid(w): continue
 		var side: Vector3 = w.global_basis * (e[2] as Vector3)
 		var half: Vector3 = e[3]
