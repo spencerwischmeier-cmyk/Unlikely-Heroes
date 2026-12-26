@@ -24,7 +24,7 @@ static func run(L: Node3D, on: Node) -> void:
 	var jobs: Array = found.filter(func(id): return is_instance_id_valid(id)).map(func(id):
 		var b: MeshInstance3D = instance_from_id(id)
 		return {id = id, size = (b.mesh as BoxMesh).size, turn = int(absf(b.global_position.x) * 7.0 + absf(b.global_position.z) * 3.0), out = null})
-	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: jobs[i].out = body(jobs[i].size, jobs[i].turn), jobs.size(), 1, true)
+	var task := WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"step560", func(i: int) -> void: jobs[i].out = body(jobs[i].size, jobs[i].turn)), jobs.size(), 1, true)
 	var got: Callable = preload("res://scripts/level/f756/f756.gd").hold(on, func() -> void: WorkerThreadPool.wait_for_group_task_completion(task))   # f756: also when the level goes
 	while not WorkerThreadPool.is_group_task_completed(task):
 		if not await F265.frame(on): break

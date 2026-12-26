@@ -33,7 +33,7 @@ func run(n: Node) -> bool:
 	const F := preload("res://scripts/level/o838/o838.gd")      # o838: said at once when `n` leaves, so finish() still runs when the game closes
 	_faces.resize(_surf.size()); out.resize(jobs.size())
 	for step: Array in [[_read, _surf.size()], [_find, jobs.size()]]:
-		_task = WorkerThreadPool.add_group_task(step[0], step[1], -1, false, "load497")
+		_task = WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(StringName("load497" + str((step[0] as Callable).get_method())), step[0]), step[1], -1, false, "load497")
 		while not WorkerThreadPool.is_group_task_completed(_task):
 			if not await F.frame(n): finish(); return false
 		finish()

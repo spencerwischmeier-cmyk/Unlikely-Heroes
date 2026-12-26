@@ -242,7 +242,7 @@ func _make_arrays() -> void:
 		raws.append(_read(DIR + "macro.png", 512))
 		var done: Array = []; done.resize(raws.size())
 		var last := raws.size() - 1
-		var g := WorkerThreadPool.add_group_task(func(i: int) -> void: done[i] = _unpack(raws[i], 512 if i == last else size), raws.size(), -1, true)
+		var g := WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"ground", func(i: int) -> void: done[i] = _unpack(raws[i], 512 if i == last else size)), raws.size(), -1, true)
 		WorkerThreadPool.wait_for_group_task_completion(g)
 		for i in LAYERS.size(): a.append(done[i * 2]); n.append(done[i * 2 + 1])
 		mi = done[last]

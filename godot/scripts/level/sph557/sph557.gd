@@ -72,7 +72,7 @@ func _start() -> void:
 		var k := Work.key(m)
 		if not kinds.has(k): kinds[k] = _keys.size(); _keys.append(k)
 	_made.resize(_keys.size())
-	if not _keys.is_empty(): _task = WorkerThreadPool.add_group_task(func(i: int) -> void: _made[i] = Work.make(_keys[i]), _keys.size(), -1, false, "sph557")
+	if not _keys.is_empty(): _task = WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"sph557", func(i: int) -> void: _made[i] = Work.make(_keys[i])), _keys.size(), -1, false, "sph557")
 
 func _wait() -> void:
 	if _task >= 0: WorkerThreadPool.wait_for_group_task_completion(_task)
