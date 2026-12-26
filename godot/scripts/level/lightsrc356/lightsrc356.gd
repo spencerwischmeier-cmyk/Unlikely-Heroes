@@ -20,6 +20,7 @@ const FILL_OWNERS := ["Light75Lamps", "Look64", "Look68", "Look52"]
 const RECOLOUR := []
 
 static var ON := not OS.get_cmdline_user_args().has("--no-lightsrc356")
+static var F1158 := not OS.get_cmdline_user_args().has("--no-f1158")      # f1158: nothing is written down about lights that left with the game
 var log_on := OS.get_cmdline_user_args().has("--lightsrc356-log")
 var gtime := 0.0
 var report: Array = []      # what was done, for the probe
@@ -126,6 +127,7 @@ func _unbury(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 				if _box_at(space, c2) != null or not _free(space, c2): c2 = c
 				if r < bd: bd = r; best = c2
 			if best != Vector3.INF or not is_instance_valid(l): break
+		if _gone and F1158: return
 		if not is_instance_valid(l): continue
 		if best == Vector3.INF:
 			report.append("left %s (%s): no open spot within 5 m" % [l.get_path(), why]); continue
@@ -153,6 +155,7 @@ func _shadows(space: PhysicsDirectSpaceState3D, lights: Array) -> void:
 		if rng < 3.0: continue
 		var lk := await _leak(space, l, l.global_position, rng)
 		if lk[0] >= 4: ranked.append([lk[1], l, lk[0]])
+	if _gone and F1158: return      # closed during the last light: the lights are out of the tree already
 	ranked = ranked.filter(func(r): return is_instance_valid(r[1]))
 	ranked.sort_custom(func(a, b): return a[0] > b[0])
 	for i in mini(ranked.size(), MAX_SHADOWS):
