@@ -15,6 +15,7 @@ extends RefCounted
 ##          looked see-through. Sides are darker than tops, darker still towards the floor, and the patches are softer.
 ## Nothing runs per frame, no lights, no new textures.
 const Device := preload("res://scripts/device.gd")
+const SNAG := preload("res://scripts/level/snag320/snag320.gd")
 static var ON: bool = Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-g1164")
 static var HUNG: bool = _on("hung")
 static var VEND: bool = _on("vend")
@@ -65,7 +66,13 @@ static func _drop(g: StaticBody3D, s: CollisionShape3D) -> void:
 	if not g.is_inside_tree(): await g.tree_entered
 	await g.get_tree().create_timer(20.0, false).timeout
 	if is_instance_valid(g): ghosts.erase(g.get_rid()); g.queue_free()
-	if is_instance_valid(s): s.disabled = false
+	if not is_instance_valid(s): return
+	s.disabled = false
+	# the slots behind it and beside the vending machine are narrower than Vesk: closed as stuck497 closes such slots, which it did before
+	var b := StaticBody3D.new(); b.name = "G1164Fill"; b.collision_layer = SNAG.SLOT_LAYER; b.collision_mask = 0
+	for x: Array in [[Vector3(34.0, 1.15, 36.5), Vector3(2.6, 2.3, 0.6)], [Vector3(32.38, 0.94, 36.45), Vector3(0.75, 1.88, 0.7)]]:
+		var c := CollisionShape3D.new(); var o := BoxShape3D.new(); o.size = x[1]; c.shape = o; c.position = x[0]; b.add_child(c)
+	_fork.get_parent().add_child(b)
 
 ## react44 _wall_spot(): is this wall a parked machine?
 static func parked(wall: Object) -> bool:
