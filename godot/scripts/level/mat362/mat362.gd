@@ -51,7 +51,7 @@ func _ready() -> void:
 			_early = F789.ON
 			await _pass(Game.level.find_children("*", "GeometryInstance3D", true, false))
 			if F789.ON: await _again()
-		if at > 1.0 and preload("res://scripts/level/o801/o801.gd").baking: preload("res://scripts/level/o801/o801.gd").write(self); get_tree().quit()
+		if at > 1.0 and (preload("res://scripts/level/o801/o801.gd").baking or preload("res://scripts/level/o801/o801.gd").checking): get_tree().quit(preload("res://scripts/level/o801/o801.gd").write(self))
 	if log_on: print("[mat362] done: %s (%d materials looked at)" % [counts, done.size()])
 	while is_inside_tree():
 		await get_tree().create_timer(1.0, false).timeout
@@ -212,6 +212,6 @@ func _avg(t: Texture2D) -> Color:
 			for x in 16:
 				var p := img.get_pixel(x, y); acc += Vector3(p.r, p.g, p.b)
 		acc /= 256.0; c = Color(acc.x, acc.y, acc.z)
-		if O801.baking: O801.note(whole, c, t.resource_path)
+		if O801.baking or O801.checking: O801.note(whole, c, t.resource_path)
 	tavg[t] = c
 	return c
