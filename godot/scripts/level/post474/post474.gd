@@ -1,4 +1,5 @@
 extends RefCounted
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## post474 (H274, `--no-post474` = off; PC / web like cam473, not the phone): in the Crane Bot fight the yard magnet posts
 ## (crane_finale.gd MagnetPost: 0.55 x 8.2 m solid poles) no longer fold the boom. With cam473 they were the main cause left
 ## of a boom under 1 m (cam467's logger, `--cam467-log=<tsv>`, fold column).
@@ -47,7 +48,7 @@ static func boom_ex(rig: Node3D, ex: Array[RID]) -> Array[RID]:
 	var out: Array[RID] = ex
 	var copied := false
 	for e in _posts:
-		var sb := e[0] as StaticBody3D
+		var sb := F1167.here(e[0]) as StaticBody3D
 		if not is_instance_valid(sb) or not sb.is_inside_tree(): continue
 		if Vector2(sb.global_position.x - p.x, sb.global_position.z - p.z).length() > NEAR: continue
 		if not copied: out = ex.duplicate(); copied = true

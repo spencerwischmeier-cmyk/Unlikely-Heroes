@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## ping273 (`--no-ping273` = off): the Dodger Ping's trail follows a real route instead of a straight line.
 ## Before: dodger_ping.gd laid its dots on a straight line toward the find / objective, so over a gap, a lagoon or a drop the
 ## dots hung in the air (pass 42: the trails to w_gd2 and yard_w2 had 8 and 7 dots over a drop; 8 of 17 finds had some).
@@ -237,7 +238,7 @@ func _strip_movers() -> void:
 	movers_baked.clear()
 	var L = Game.level
 	for m in L.get("movers"):
-		var body: Node3D = m.body
+		var body: Node3D = F1167.here(m.body)
 		if not is_instance_valid(body) or not body.is_inside_tree(): continue
 		var cs := body.get_child(0) as CollisionShape3D
 		if cs == null or not (cs.shape is BoxShape3D): continue

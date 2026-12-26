@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## Adaptive audio for Skyharbor (installed by main.gd like every system; registers itself as Snd.director).
 ## - Works out which area the hero is in from Game.level.islands (island name -> area, unknown islands
 ##   take the area of the nearest known one), with a short hysteresis so borders don't flap.
@@ -590,7 +591,7 @@ func _update_emitters() -> void:
 
 func _emitters_pass() -> void:
 	for m in Game.level.get("movers") if Game.level.get("movers") != null else []:
-		if m is Dictionary and m.has("body"): _attach(m.body, "lift_move", -20.0, 2.5, 18.0)
+		if m is Dictionary and m.has("body") and (is_instance_valid(m.body) or not F1167.ON): _attach(m.body, "lift_move", -20.0, 2.5, 18.0)
 	if not turbines_done and S498.ON:      # spike498: the search by name a slice a frame (_turbines_more)
 		turbines_done = true
 		_turb = S498.Walk.new(Game.level, "", "*wind_turbine*")

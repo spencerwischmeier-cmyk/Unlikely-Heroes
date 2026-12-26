@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## life163 (2026-12-09, priority 2 "the world comes to life", PC tier): the still spots on the main route. Only EXISTING things move,
 ## all of it small, slow and visual (no collider is ever moved, nothing is added, no lights, no instance uniforms):
 ##   gantry trolleys        the cargo gantries (Halt, routes, Crane Yard) have a trolley with a hook hanging under the top beam: it now
@@ -197,7 +198,7 @@ func _refresh() -> void:
 	if game == null or game.get("player") == null: return
 	var pp: Vector3 = game.player.global_position
 	for it in items:
-		var n: Node3D = it.n
+		var n: Node3D = F1167.here(it.n)
 		if not is_instance_valid(n): continue
 		if n.global_position.distance_squared_to(pp) < WAKE * WAKE: awake.append(it)
 

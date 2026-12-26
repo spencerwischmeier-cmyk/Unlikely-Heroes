@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## plat173: new top surfaces for the floating and moving platforms (Spencer, 9 Dec: "bland floors"). Each platform
 ## keeps its mesh box, collider, size, path and timing; the visible box is replaced by a slab
 ## whose top is exactly the collider top: a textured interior plus a flat edge frame (stripes or a solid trim) so
@@ -136,6 +137,7 @@ static var _tdone := false
 static func find_targets(L: Node3D) -> Array:
 	var out := []
 	for m in L.movers:
+		if F1167.ON and not is_instance_valid(m.body): continue
 		var bi: MeshInstance3D = null
 		for c in m.body.get_children():
 			if c is MeshInstance3D and c.mesh is BoxMesh and (c.mesh as BoxMesh).size.y > 0.3: bi = c; break

@@ -4,6 +4,7 @@ extends Node
 ## posts down to the floor. Boards with nothing near stay as they were. Runs once, then frees itself.
 ## (Part of the sign dressing; `--no-sign-mounts` skips it.)
 
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 const Dress := preload("res://scripts/level/sign_dress.gd")
 
 var frames := 0
@@ -15,7 +16,7 @@ func _physics_process(_dt: float) -> void:
 	set_physics_process(false)
 	var space := get_viewport().world_3d.direct_space_state
 	for m in Dress.mounts:
-		var l: Label3D = m[0]
+		var l: Label3D = F1167.here(m[0])
 		if not is_instance_valid(l): continue
 		_mount(space, l, m[1], m[2], m[3])
 	if OS.get_cmdline_user_args().has("--sign-log"): print("[signs] mounts ", made)

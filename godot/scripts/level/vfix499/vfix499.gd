@@ -11,6 +11,7 @@ extends RefCounted
 ##            hazard strips, the arena's floor lines). It steps up 3 mm where it meets one.
 ## No new geometry, once per load, nothing per frame. `--no-vfix499` = zfight240 as it was.
 
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 const MAX_LEVEL := 4         # clearing every neighbour goes this far (16 mm) ...
 const LAST_LEVEL := 6        # ... and just being different from them this far (24 mm)
 const DECAL_STEP := 0.003
@@ -78,7 +79,7 @@ static func _mat(g: GeometryInstance3D) -> Material:
 static func tops(ps: Array) -> Array:
 	var out: Array = []
 	for p in ps:
-		var g: GeometryInstance3D = p[0]
+		var g: GeometryInstance3D = F1167.here(p[0])
 		if not is_instance_valid(g): continue
 		var ab: AABB = p[2]
 		if p.size() > 3: ab = ab.grow(p[3]) if ab.size.y >= 0.02 else AABB(ab.position + Vector3(0, p[3], 0), ab.size)

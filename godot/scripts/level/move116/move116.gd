@@ -1,4 +1,5 @@
 extends Node
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## move116 (2026-12-07, priority 2 "the world comes to life"): gentle motion for existing machines and cloth that stood frozen.
 ## One cheap updater over a short list (no new nodes, no materials, no instance uniforms, no colliders moved):
 ##   flags on the flag poles   flutter: a slow yaw wag about the pole, a small droop and a ripple in length
@@ -96,7 +97,7 @@ func _refresh() -> void:
 	var p := pl.global_position
 	var cap := 12 if Device.phone() else 64
 	for it in items:
-		var n: Node3D = it.n
+		var n: Node3D = F1167.here(it.n)
 		if not is_instance_valid(n): continue
 		if n.global_position.distance_squared_to(p) < WAKE * WAKE:
 			awake.append(it)

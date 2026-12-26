@@ -1,4 +1,5 @@
 extends RefCounted
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 ## g1057 (`--no-g1057` = off; PC only): the Dock Plaza and the bazaar at ground level, up close (manager/g1057/report.md).
 ##   doorway  the stone foot round the plaza's houses ran straight across their doors, so every door ended knee-high behind a
 ##            wall. The foot now stops either side of the door, with a worn sill in the gap. Colliders as before.
@@ -149,7 +150,7 @@ static func _repaint(ground: Node, mi: MeshInstance3D, c: Color) -> void:
 	var floor_: MeshInstance3D = null; var size := INF
 	for f: Dictionary in ground.floors:
 		var r: Rect2 = f.rect
-		if f.style != ground.COBBLE or not f.node is MeshInstance3D or absf(float(f.top) - at.y) > 0.15: continue
+		if f.style != ground.COBBLE or not F1167.here(f.node) is MeshInstance3D or absf(float(f.top) - at.y) > 0.15: continue
 		if not r.has_point(Vector2(at.x, at.z)) or r.get_area() >= size: continue
 		floor_ = f.node; size = r.get_area()
 	if LOG: print("[g1057] lane at %s, %s on %s" % [at.snapped(Vector3.ONE * 0.1), b.size.snapped(Vector3.ONE * 0.1), floor_])

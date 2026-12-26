@@ -15,6 +15,7 @@ extends Node3D
 ## four times a second). Existing sounds only. `--no-inter91` turns it all off, `--inter91-test` runs the headless check
 ## (inter91_test.gd), `--inter91-log` prints counts.
 
+const F1167 := preload("res://scripts/level/f1167/f1167.gd")      # f1167: a piece that is gone counts as null
 const C94 := preload("res://scripts/level/card94/card94.gd")
 const AE := preload("res://scripts/systems/ambient_emitters.gd")
 const Device := preload("res://scripts/device.gd")
@@ -88,11 +89,11 @@ func _collect() -> void:
 	for _i in 6:
 		if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
 	for e in water_reg:
-		var mi: MeshInstance3D = e.node
+		var mi: MeshInstance3D = F1167.here(e.node)
 		if not is_instance_valid(mi) or not mi.is_inside_tree(): continue
 		_waters.append({ inv = mi.global_transform.affine_inverse(), c = mi.global_position, w = e.w, d = e.d, round = e.round, y = mi.global_position.y })
 	for e in tree_reg:
-		var r: Node3D = e.root
+		var r: Node3D = F1167.here(e.root)
 		if not is_instance_valid(r) or not r.is_inside_tree(): continue
 		_trees.append({ base = r.to_global(e.base), crown = r.to_global(e.crown), r = e.r, cd = 0.0 })
 	for n in L.find_children("*", "Node3D", true, false):
