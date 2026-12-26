@@ -106,6 +106,7 @@ static func kit(path: String) -> Dictionary:
 		am = preload("res://scripts/level/tower593/tower593.gd").dress(full, am)      # tower593: rolled steel (PC); before anything that makes far versions of `am`
 		am = preload("res://scripts/level/g635/g635.gd").dress(full, am)      # g635: the goliath gantry's legs (PC)
 		am = preload("res://scripts/level/g1075/g1075.gd").dress(full, am)      # g1075: arms that hold the cable car towers' rope rollers (PC)
+		am = preload("res://scripts/level/g1151/g1151.gd").dress(full, am)      # g1151: braces that hold on to the towers' legs (PC)
 		out.mesh = preload("res://scripts/level/lod511/lod511.gd").far(am)   # lod511: far versions
 		scn.free()
 	else:

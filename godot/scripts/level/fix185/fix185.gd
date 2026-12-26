@@ -125,6 +125,7 @@ func _gate_closed() -> void:
 			var m := MeshInstance3D.new(); m.mesh = _post_mesh; m.material_override = _post_mat
 			m.scale = Vector3(1, 1.45, 1)
 			m.position = Vector3(sx, -1.95 + 0.725, 0)   # n-local: from the deck up to the board's underside (1.45 m)
+			preload("res://scripts/level/g1151/g1151.gd").post(m)   # g1151: a steel post (PC)
 			n.add_child(m)
 	# brighter lettering: the flicker restores s.col, so lift that
 	for c in Game.level.get_children():
