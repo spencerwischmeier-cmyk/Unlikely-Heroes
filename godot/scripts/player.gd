@@ -1,6 +1,7 @@
 extends CharacterBody3D
 const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
 const F1157 := preload("res://scripts/level/f1157/f1157.gd")
+const F1160 := preload("res://scripts/level/f1160/f1160.gd")
 const S497 := preload("res://scripts/level/sound497/sound497.gd")   # sound497 (`--no-sound497`)
 const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
@@ -809,6 +810,7 @@ func _slam_pick() -> Node3D:
 
 ## Something to swing at up here (a hornet at this height): then an air press stays a swing.
 func _air_target_near() -> bool:
+	if F1160.ON and combat: return F1160.near(self, 3.4)      # f1160: a still thing the swing cannot reach is nothing to swing at
 	var nt: Node3D = combat.nearest_target(global_position, 3.4) if combat else null
 	return nt != null
 
