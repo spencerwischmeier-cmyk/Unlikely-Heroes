@@ -7,6 +7,8 @@ uniform vec3 base : source_color = vec3(0.6);
 uniform vec3 stone_a : source_color = vec3(0.42, 0.39, 0.37);
 uniform vec3 stone_b : source_color = vec3(0.68, 0.6, 0.5);
 
+uniform float form = 0.0;      // g1164: 1 = the lumps stand out from each other and the floor in the shade
+
 varying vec3 lp;
 varying vec3 up_;
 
@@ -35,7 +37,7 @@ void vertex() {
 void fragment() {
 	float px = length(fwidth(lp));
 	float broad = noise(lp * 5.0 + 7.0) * 0.65 + noise(lp * 13.0) * 0.35;
-	float broke = smoothstep(0.42, 0.52, broad + (noise(lp * 48.0) - 0.5) * 0.12);
+	float broke = smoothstep(0.42 - 0.1 * form, 0.52 + 0.1 * form, broad + (noise(lp * 48.0) - 0.5) * 0.12);
 	vec3 s = stones(lp * 34.0 + (vec3(noise(lp * 60.0), noise(lp * 60.0 + 9.0), noise(lp * 60.0 + 18.0)) - 0.5) * 0.7);
 	float near = 1.0 - smoothstep(0.006, 0.02, px);      // stones are 1 to 3 cm
 	float stone = smoothstep(0.0, 0.05, s.x) * broke;
@@ -44,12 +46,14 @@ void fragment() {
 	float pits = smoothstep(0.24, 0.32, stones(lp * 24.0 + 3.0).x) * (1.0 - broke) * near;
 	float vein = abs(noise(lp * 4.0 + 20.0) + (noise(lp * 22.0) - 0.5) * 0.16 - 0.5);
 	float crack = (1.0 - smoothstep(0.0, 0.006 + px, vein)) * near * smoothstep(0.45, 0.6, noise(lp * 3.0 + 40.0));
-	vec3 col = base * mix(1.04, 0.8, broke) * (0.86 + 0.28 * sand) * (0.9 + 0.2 * broad);
+	vec3 col = base * mix(1.04, mix(0.8, 0.92, form), broke) * (0.86 + 0.28 * sand) * (0.9 + 0.2 * broad);
 	col = mix(col, mix(stone_a, stone_b, fract(s.z * 7.3)) * (0.9 + 0.2 * sand), stone * mix(0.35, 0.85, near));
 	col *= 1.0 - 0.22 * broke * near * (1.0 - stone) - 0.45 * pits - 0.5 * crack;
 	float top = smoothstep(0.55, 0.95, normalize(up_).y);
 	col = mix(col, base * 1.08, top * 0.35 * noise(lp * 9.0 + 4.0));
 	col *= mix(0.72, 1.0, smoothstep(-0.12, 0.22, lp.y + (broad - 0.5) * 0.2));
+	float up1164 = normalize(up_).y;      // sky light alone hardly tells a top from a side
+	col *= mix(1.0, mix(0.5, 1.18, smoothstep(-0.35, 0.85, up1164)) * mix(0.62, 1.0, smoothstep(0.0, 0.4, lp.y)), form);
 	ALBEDO = col;
 	ROUGHNESS = 0.93 - 0.2 * stone; SPECULAR = 0.3;
 	// relief in metres, turned into a bend of the normal

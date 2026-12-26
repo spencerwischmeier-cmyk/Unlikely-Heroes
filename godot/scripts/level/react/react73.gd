@@ -167,7 +167,7 @@ func _wall_spot(p: Vector3, fy: float, front: float) -> Dictionary:
 		if absf(_floor(w + n * front, fy) - fy) > 0.25: continue     # a floor in front
 		var ctr := w + n * (front * 0.5 + 0.1) + Vector3(0, 2.4, 0)  # and open air where the cloth hangs
 		if not _free_box(ctr, Vector3(2.6, 0.9, front - 0.1), Basis(Vector3.UP, atan2(n.x, n.z))): continue
-		return { pos = w, n = n, gate = V495.on_gate(get_parent(), h.collider) }
+		return { pos = w, n = n, gate = V495.on_gate(get_parent(), h.collider) or preload("res://scripts/level/g1164/g1164.gd").mast(get_parent(), h.collider) }      # g1164: nor on a round mast
 	return {}
 
 func _place(cl: Dictionary) -> void:

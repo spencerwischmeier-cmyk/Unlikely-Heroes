@@ -89,6 +89,7 @@ static func _collect(n: Node, xf: Transform3D, by_mat: Dictionary, order: Array)
 func prop(name_: String, pos: Vector3, yaw := 0.0, scale_ := 1.0, tilt := Vector2.ZERO, collide := false) -> void:
 	var am := mesh_of(name_)
 	if am == null: return
+	tilt = preload("res://scripts/level/g1164/g1164.gd").lie(name_, tilt)
 	var b := Basis.from_euler(Vector3(tilt.x, yaw, tilt.y)).scaled(Vector3.ONE * scale_)
 	var xf := Transform3D(b, pos)
 	if not _past_end:
