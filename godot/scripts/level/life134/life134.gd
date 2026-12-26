@@ -292,6 +292,7 @@ func _drive(dt: float, pp: Vector3) -> void:
 	for s in steps:
 		var p: Dictionary = s.p
 		if not is_instance_valid(p.node) or p.state == "gone" or s.left <= 0.0: continue
+		if preload("res://scripts/level/g1150/g1150.gd").seated(crowd, p): continue      # g1150: not off a bench
 		var mv := minf(s.left, 4.2 * dt)
 		var np: Vector3 = p.pos + (s.d as Vector3) * mv
 		var ly: Dictionary = crowd.layers[p.layer]
