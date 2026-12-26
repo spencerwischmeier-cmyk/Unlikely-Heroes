@@ -6,6 +6,7 @@ extends RefCounted
 ## houses, domes and spires stand on it. Only the text of the PC rings' shader changes. `--no-far542` = as before.
 
 const Device := preload("res://scripts/device.gd")
+const G1153 := preload("res://scripts/level/g1153/g1153.gd")      # light and shade on the islands
 const FROM := "		float cx = 0.25 + 0.5 * h1(ii + 5.0);"
 const UNTIL := "	// ---- drifting airships"
 const ISLANDS := """		// far542: X and Y in ring radii, so that nothing is stretched
@@ -57,5 +58,5 @@ static func shader(base: Shader) -> Shader:
 		if i < 0 or j < i or not code.contains(VN):
 			print("[far542] the far skyline's shader has changed, islands left as they were")
 			return base
-		_sh = Shader.new(); _sh.code = (code.left(i) + ISLANDS + code.substr(j)).replace(VN, VN_TO)
+		_sh = Shader.new(); _sh.code = G1153.island((code.left(i) + ISLANDS + code.substr(j)).replace(VN, VN_TO))
 	return _sh

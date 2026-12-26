@@ -26,6 +26,7 @@ extends Node
 var L: Node3D
 const W225 := preload("res://scripts/level/wind225/wind225.gd")
 const Device := preload("res://scripts/device.gd")
+const G1153 := preload("res://scripts/level/g1153/g1153.gd")
 const O629 := preload("res://scripts/level/o629/o629.gd")
 const PARAM := &"sky429_t"
 var log_on := OS.get_cmdline_user_args().has("--sky429-log")
@@ -131,6 +132,7 @@ func _sky_gd() -> void:
 			if bad != "":
 				patched["puff"] = "changed: " + bad; continue
 			for e in PUFF_EDITS: code = code.replace(e[0], e[1])
+			code = G1153.puff(code)
 			_reshade(sm, code)
 			sm.set_shader_parameter("sky429_w", _wind())
 			patched["puff"] = "ok"
