@@ -1,5 +1,6 @@
 extends CharacterBody3D
 const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
+const F1157 := preload("res://scripts/level/f1157/f1157.gd")
 const S497 := preload("res://scripts/level/sound497/sound497.gd")   # sound497 (`--no-sound497`)
 const VH448 := preload("res://scripts/level/vhit448/vhit448.gd")
 const WrenchKit := preload("res://scripts/player/wrench_kit.gd")
@@ -252,6 +253,7 @@ func _ready() -> void:
 	skel = hero.find_child("Skeleton3D", true, false)
 	anim = hero.find_child("AnimationPlayer", true, false)
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	F1157.loops(anim)   # f1157: repeating clips end where they begin
 	for n in ["idle", "run", "fall", "dash", "glide", "grind", "swing"]:
 		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	anim.play("idle")
@@ -1420,7 +1422,7 @@ func _animate(dt: float) -> void:
 			FX.dust(global_position + Vector3(fwd2.x, 0, fwd2.y) * 0.25, 2, 0.55, Vector3.UP, 60.0)
 	slide_vis = lerpf(slide_vis, 1.0 if low else 0.0, 1.0 - exp(-14.0 * dt))
 	# the slide clip already lies back; the old dash-clip slide needs the whole body tipped
-	var slide_tip := 0.2 if apol and apol.ok and sliding else 0.75
+	var slide_tip := F1157.slide_tip(self, 0.2 if apol and apol.ok and sliding else 0.75, dt)   # f1157: the same on the way out of the slide
 	# vault: tip forward over the wrench and swing the legs out to one side
 	var vk := sin(PI * clampf(vault_t / vault_dur, 0.0, 1.0)) if vault_dur > 0.0 else 0.0
 	body.rotation = Vector3(-fl + flip + acc_lean - slide_vis * slide_tip + vk * 0.35, 0, lean + vk * 0.5 + (VH448.roll(self) if VH448.ON else 0.0))

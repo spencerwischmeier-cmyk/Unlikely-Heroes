@@ -43,6 +43,10 @@ const W723 := preload("res://scripts/level/w723/w723.gd")
 var _lift723 := 0.0
 const F1040 := preload("res://scripts/level/f1040/f1040.gd")
 var _aside1040 := Vector3.ZERO
+const F1157 := preload("res://scripts/level/f1157/f1157.gd")
+var _late1157 := Vector3.ZERO      # f1157: what is left of a step the pivot took
+var _shown1157 := Vector3.ZERO     # ... and how much of that the lens has room for
+var _cut1157 := 0.0
 const O237 := preload("res://scripts/level/open237/open237.gd")   # open237: the pivot rises over the scrap pile's face behind Vesk
 var _c188 := not OS.get_cmdline_user_args().has("--no-cam188")      # cam188: the boom stops short of the plaza fountain's bowl (level/cam188/lens_guard.gd)
 ## cam136 (`--no-cam136`, scripts/level/cam136/cam136.gd): in a boss fight the view keeps the boss in frame (soft look target, leaning pivot, wider boom and lens)
@@ -395,7 +399,7 @@ func _scan_threats(pos: Vector3) -> void:
 	if _thr_w > 0.0: _thr_c = c / _thr_w
 
 func snap(p: Node3D) -> void:
-	cam_y = p.global_position.y; _lift723 = 0.0; _aside1040 = Vector3.ZERO
+	cam_y = p.global_position.y; _lift723 = 0.0; _aside1040 = Vector3.ZERO; _late1157 = Vector3.ZERO; _shown1157 = Vector3.ZERO; _cut1157 = 0.0
 	var right := Vector3(-cos(yaw), 0, sin(yaw))
 	global_position = p.global_position + Vector3(0, 1.55, 0) + right * -shoulder
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
@@ -566,10 +570,11 @@ func update(dt: float, p) -> void:
 	var v498: Vector2 = preload("res://scripts/level/rail498/rail498.gd").frame(self, p, dt); tgt += right * v498.x   # rail498: past a railing at the rail's side, lean to its open end
 	if polish: tgt += C495.slide(self, pos, tgt, dt)   # cam495: off a wall the boom would graze
 	if polish: tgt += C496.side(self, pos, tgt, dt)   # cam496: a wall right behind him: over the shoulder that has room
-	var g := global_position + Vector3(0, d276 - _lift723, 0) - _aside1040   # ride276; w723, f1040: without last tick's lift and slide
+	var g := global_position + Vector3(0, d276 - _lift723, 0) - _aside1040 - _shown1157   # ride276; w723, f1040: without last tick's lift and slide
 	g.x = lerpf(g.x, tgt.x, 1.0 - exp(-13.0 * dt))
 	g.z = lerpf(g.z, tgt.z, 1.0 - exp(-13.0 * dt))
 	g.y = lerpf(g.y, tgt.y, 1.0 - exp(-16.0 * dt))
+	var raw1157 := g
 	if polish and feel18: g = _safe_pivot(pos, g)
 	g = preload("res://scripts/level/bosscam402/bosscam402.gd").pivot(self, pos, g)   # bosscam402: the lens never on Vesk's back (boss/fight leans)
 	if O637.CHECK and _calm: O637.note("swing pivot", preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt).distance_to(g) + preload("res://scripts/level/swing471/swing471.gd").follow(self, p, pos, foot, rate).distance_to(Vector2(foot, rate)))
@@ -579,6 +584,7 @@ func update(dt: float, p) -> void:
 	else: g = preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt)   # swing471: mid-swing the pivot slides, never cut sideways in one frame
 	g = C495.clear(self, pos, g)   # cam495: never right against a wall
 	global_position = g
+	if F1157.ON: _late1157 = F1157.late(_late1157, g - raw1157, _cut1157, not _calm and C495._swinging(self), dt); _cut1157 = (g - raw1157).length()
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
 		# long drops: tilt a touch down to show where he'll land (not while aiming; off with shake off)
@@ -611,6 +617,8 @@ func update(dt: float, p) -> void:
 		global_position.y += _lift723
 		_aside1040 = F1040.aside(self, p, p.velocity.y, arm.spring_length, _aside1040, dt, _ex)   # f1040: no room above, past his shoulder
 		global_position += _aside1040
+	_shown1157 = F1157.late_free(self, arm.spring_length, _late1157, _ex) if _late1157 != Vector3.ZERO else Vector3.ZERO      # f1157: past a corner the pivot steps in at once, the view follows
+	global_position += _shown1157
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
 	fov_kick = lerpf(fov_kick, speed_fov, 1.0 - exp(-4.0 * dt))
 	camera.fov = base_fov + fov_kick + extra_fov + _c136.fov

@@ -13,6 +13,7 @@ extends RefCounted
 ##   facing the aim, so the gun arm still points at the crosshair)
 
 const O637 := preload("res://scripts/level/o637/o637.gd")
+const F1157 := preload("res://scripts/level/f1157/f1157.gd")
 const A108 := preload("res://scripts/player/anim108.gd")
 const V278 := preload("res://scripts/level/vesk278/vesk278.gd")
 const VI441 := preload("res://scripts/level/vidle441/vidle441.gd")
@@ -77,7 +78,7 @@ func melee_start(combo: int) -> void:
 	var from := 0.0
 	if ok and combo == 1: melee_clip = "m/slash_r"; from = 0.15
 	elif ok and combo == 2: melee_clip = "m/slash_l"; from = 0.3
-	anim.play(melee_clip, A108.fb(p.cur_anim, melee_clip, 0.04)); anim.seek(from, true); p.cur_anim = melee_clip
+	anim.play(melee_clip, A108.fb(p.cur_anim, melee_clip, 0.04 * (melee_rate() if F1157.ON else 1.0))); anim.seek(from, true); p.cur_anim = melee_clip
 	shot = ""
 
 func melee_rate() -> float:
