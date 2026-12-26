@@ -121,7 +121,7 @@ func _process(dt: float) -> void:
 			twins.append_array(casters); casters.clear()
 			_state = 1
 			_weld_jobs = kept.values()
-			if not _weld_jobs.is_empty(): _weld_id = WorkerThreadPool.add_group_task(_weld, _weld_jobs.size(), -1, false, "draw498")
+			if not _weld_jobs.is_empty(): _weld_id = WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"draw498", _weld), _weld_jobs.size(), -1, false, "draw498")
 		1:
 			if _weld_id >= 0:
 				if not WorkerThreadPool.is_group_task_completed(_weld_id): return
@@ -153,7 +153,7 @@ func _fetch() -> void:
 		if not e.is_empty(): kept[m] = e; _own[m] = true; _weld_jobs.append(e)
 	_worst_read = maxi(_worst_read, Time.get_ticks_usec() - t0)
 	if not _reads.is_empty(): return
-	if not _weld_jobs.is_empty(): _weld_id = WorkerThreadPool.add_group_task(_weld, _weld_jobs.size(), -1, false, "draw498")
+	if not _weld_jobs.is_empty(): _weld_id = WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"draw498", _weld), _weld_jobs.size(), -1, false, "draw498")
 	twins = _later; _later = []; _i = 0
 	_state = 1
 var _worst_read := 0

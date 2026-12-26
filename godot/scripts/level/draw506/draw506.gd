@@ -203,7 +203,7 @@ func _plan() -> void:
 	_kept.clear(); O612.forget(); O1023.codes_done()
 	_todo = todo
 	_jobs.append_array(todo)
-	if not todo.is_empty(): _tid = WorkerThreadPool.add_group_task(_join, todo.size(), -1, false, "draw506")
+	if not todo.is_empty(): _tid = WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"draw506", _join), todo.size(), -1, false, "draw506")
 
 ## a material whose shadow is just the mesh's shape: its cull mode, else -1
 static func _cull(m: Material) -> int:
