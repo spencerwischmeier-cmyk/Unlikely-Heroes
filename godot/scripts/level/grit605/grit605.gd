@@ -10,4 +10,4 @@ static func dress(name_: String, m: ArrayMesh) -> void:
 		var old := m.surface_get_material(i) as BaseMaterial3D
 		if old == null or old.metallic > 0.3: continue      # the steel bars
 		var s := ShaderMaterial.new(); s.shader = load("res://scripts/level/grit605/grit605.gdshader"); s.resource_name = old.resource_name
-		s.set_shader_parameter("base", old.albedo_color); m.surface_set_material(i, s)
+		s.set_shader_parameter("base", old.albedo_color); s.set_shader_parameter("form", 1.0 if preload("res://scripts/level/g1164/g1164.gd").RUBBLE else 0.0); m.surface_set_material(i, s)

@@ -172,7 +172,8 @@ static func dress(L: Node3D) -> void:
 	place(L, "pipes", Vector3(49, 0, 17.2), 0.0, 3.2, true, 0.6)
 	steam(L, Vector3(49, 3.3, 17.2))
 	# dock180: the parked loader stood half inside the sky-fish stall (69.6, 41.6 final): moved west along the railing
-	place(L, "forklift", Vector3(40.5, 0, 41.2) if OS.get_cmdline_user_args().has("--no-dock180") else Vector3(32.2, 0, 37.4), PI * 0.5, 2.3, true)
+	var fk := place(L, "forklift", Vector3(40.5, 0, 41.2) if OS.get_cmdline_user_args().has("--no-dock180") else Vector3(32.2, 0, 37.4), PI * 0.5, 2.3, true)
+	preload("res://scripts/level/g1164/g1164.gd").fork(fk)      # g1164: beside the container, not inside it
 	place(L, "dock_bot", Vector3(37, 0, 40.2), PI, 1.3, true)
 	place(L, "cable_spool", Vector3(29.8, 0, 18.4), 0.0, 1.4, true)
 	place(L, "hazard_barrier", Vector3(46.8, 0, 17.0), 0.3, 1.1, false)

@@ -92,7 +92,8 @@ func _place(cl: Dictionary) -> void:
 		for i in n:
 			_dice.deal(name, rng, cl.c, kind, sub, i)      # g995: each prop its own dice
 			var ok := false
-			for attempt in 10:
+			for attempt in 60:
+				if not preload("res://scripts/level/g1164/g1164.gd").again(attempt): break
 				var a := rng.randf() * TAU; var d := sqrt(rng.randf()) * float(cl.r)
 				var p: Vector3 = cl.c + Vector3(cos(a) * d, 0, sin(a) * d)
 				var f: float = FOOT.get(kind, 0.8)
@@ -145,6 +146,7 @@ func _floor(p: Vector3, want_y: float) -> float:
 ## floor all round the footprint and nothing standing in it (tall things also need headroom)
 func _clear(p: Vector3, f: float, kind: String) -> bool:
 	if kind == "vend": return true       # flush to a wall: _wall_spot already checked the front
+	if preload("res://scripts/level/g1164/g1164.gd").taken(p, f): return false
 	var half := f * 0.5 + 0.1
 	for o in [Vector3(half, 0, half), Vector3(-half, 0, half), Vector3(half, 0, -half), Vector3(-half, 0, -half)]:
 		if absf(_floor(p + o, p.y) - p.y) > 0.2: return false
@@ -161,9 +163,9 @@ func _wall_spot(p: Vector3) -> Dictionary:
 	var ss := get_world_3d().direct_space_state
 	for k in 4:
 		var d := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5))
-		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), p + Vector3(0, 1.0, 0) + d * 2.2)
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), p + Vector3(0, 1.0, 0) + d * 2.2); q.exclude = preload("res://scripts/level/g1164/g1164.gd").ghosts
 		var h := ss.intersect_ray(q)
-		if h.is_empty() or absf(h.normal.y) > 0.2: continue
+		if h.is_empty() or absf(h.normal.y) > 0.2 or preload("res://scripts/level/g1164/g1164.gd").parked(h.collider): continue      # g1164: not against a forklift
 		var pos: Vector3 = h.position + h.normal * 0.36; pos.y = p.y
 		var front: Vector3 = h.normal
 		var q2 := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 1.0, 0), pos + Vector3(0, 1.0, 0) + front * 1.6)
