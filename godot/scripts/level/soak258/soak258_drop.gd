@@ -14,6 +14,7 @@ extends Node
 
 static var LEAK617_ON: bool = not OS.get_cmdline_user_args().has("--no-leak617")      # (above CACHES, which reads it)
 static var O839_ON: bool = not OS.get_cmdline_user_args().has("--no-o839") and preload("res://scripts/device.gd").tier() == "pc"
+static var O1163_ON: bool = not OS.get_cmdline_user_args().has("--no-o1163") and preload("res://scripts/device.gd").tier() == "pc"
 static var CACHES: Array = [
 	["res://scripts/level/wind225/wind225.gd", ["_seen", "patched"]],
 	["res://scripts/level/areas/y_junk_retrofit.gd", ["_mats", "_smooth"]],
@@ -23,7 +24,7 @@ static var CACHES: Array = [
 	["res://scripts/level/docks/depot.gd", ["_mats"]],
 	["res://scripts/level/keep494/keep494.gd", ["_meshes"]],   # soak495: keyed by the source mesh's id: the old level's resized copies can't be asked for again
 	["res://scripts/level/look183/look183.gd", ["_lan_cache"]],   # keyed by life147's material ids (new each load once life147's cache is dropped)
-] + (LEAK617 if LEAK617_ON else []) + (O839 if O839_ON else [])
+] + (LEAK617 if LEAK617_ON else []) + (O839 if O839_ON else []) + (O1163 if O1163_ON else [])
 ## leak617: caches of the night of 12-22 keyed by the level's own meshes and materials (new each load): 7.5 MB more after every
 ## Continue. `--no-leak617` keeps them. Made in code, they have no path, so the "resources" count never showed them.
 const LEAK617 := [
@@ -41,6 +42,21 @@ const O839 := [
 	["res://scripts/level/citlook495/citlook495.gd", ["_spots"]],
 ]
 
+## o1163 (2026-12-26, PC only, `--no-o1163` keeps them): 30 rounds of New Game, Continue and Quit to Title. draw507 lets its lists go
+## at the end of its walk over the level, about 25 s in: a quit before that kept the old level's meshes, 1,500 to 2,000 more with each
+## early quit. The others gained one level's set with every load.
+const O1163 := [
+	["res://scripts/level/draw507/draw507.gd", ["_by", "_known"]],
+	["res://scripts/level/draw506/draw506.gd", ["_adds"]],      # ids of the old level's batches: the next plan went through them all
+	["res://scripts/level/vfx498/vfx498.gd", ["_made"]],        # keyed by fx59's materials, new each load
+	["res://scripts/level/lod511/lod511.gd", ["made"]],
+	["res://scripts/level/fix354/fix354.gd", ["_floats"]],
+	["res://scripts/level/sil286/sil286.gd", ["_mats"]],
+	["res://scripts/level/look272/look272.gd", ["_extra"]],
+	["res://scripts/level/o702/o702.gd", ["_lamps"]],
+	["res://scripts/level/o696/o696.gd", ["_dt"]],
+]
+
 ## soak495: caches keyed by instance id alone (ids are never reused): when a level starts, the ids of what has been freed
 ## since go; live ones stay known (shared materials that are already done are not done twice). `--no-soak495` keeps them.
 const PRUNE := [
@@ -52,7 +68,7 @@ const PRUNE := [
 
 func _ready() -> void:
 	if not preload("res://scripts/level/soak495/soak495.gd").ON: return
-	for c in PRUNE:
+	for c in PRUNE + ([["res://scripts/level/img499/img499.gd", "patched"]] if O1163_ON else []):
 		var sc: Script = ResourceLoader.get_cached_ref(c[0]) if ResourceLoader.has_cached(c[0]) else null
 		var v = sc.get(c[1]) if sc else null
 		if not (v is Dictionary): continue
