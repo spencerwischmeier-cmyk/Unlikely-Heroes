@@ -120,6 +120,7 @@ static func _save_path() -> String:
 var _mem_last := 0
 
 func _ready() -> void:
+	preload("res://scripts/level/f1148/f1148.gd").at_close()   # f1148: no crash when the game closes while a search through the level is waiting
 	preload("res://scripts/level/load246/load246.gd").start(); get_tree().process_frame.connect(preload("res://scripts/level/load246/load246.gd").at_title, CONNECT_ONE_SHOT)   # load246: threaded preload
 	preload("res://scripts/level/load312/load312.gd").start(); get_tree().process_frame.connect(preload("res://scripts/level/load312/load312.gd").at_title, CONNECT_ONE_SHOT)   # load312: threaded script compiles
 	preload("res://scripts/level/load312/load312_prof.gd").start(get_tree())   # load312 probe (--load312-prof)

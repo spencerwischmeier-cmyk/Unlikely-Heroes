@@ -69,7 +69,7 @@ static func finish(crowd: Node) -> bool:
 			if ly.astar == null: _jobs.append({ w = ly.w, h = ly.h, walk = (ly.walk as PackedByteArray).duplicate(), astar = null, of = ly })
 		if _jobs.is_empty(): return true
 		var jobs := _jobs
-		_task = WorkerThreadPool.add_group_task(func(k: int): crowd._finish_layer(jobs[k]), jobs.size(), -1, true, "o869 walk grid")
+		_task = WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"o869", func(k: int): crowd._finish_layer(jobs[k])), jobs.size(), -1, true, "o869 walk grid")
 		return false
 	if not WorkerThreadPool.is_group_task_completed(_task): return false
 	WorkerThreadPool.wait_for_group_task_completion(_task); _task = -1

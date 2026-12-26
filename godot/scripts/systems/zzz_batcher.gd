@@ -667,7 +667,7 @@ func _merge() -> void:
 		# o924: one core stays free for the game while these run (0.7 s with every core taken gave a row of frames twice as long); `--no-o924` = all of them
 		var cores := OS.get_processor_count()
 		var share := cores - 1 if cores > 2 and Device.tier() == "pc" and not OS.get_cmdline_user_args().has("--no-o924") else -1
-		_tid = WorkerThreadPool.add_group_task(_build_job, jobs.size(), share, true, "batcher")
+		_tid = WorkerThreadPool.add_group_task(preload("res://scripts/level/f1148/f1148.gd").first(&"batcher", _build_job), jobs.size(), share, true, "batcher")
 		while not WorkerThreadPool.is_group_task_completed(_tid):
 			if not is_inside_tree(): break     # fix165: a reload took the scene out while the job ran
 			if not await preload("res://scripts/level/flake265/flake265.gd").frame(self): return
