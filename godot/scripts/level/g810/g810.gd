@@ -77,7 +77,9 @@ static func feet(L: Node3D, islands: Array, space: PhysicsDirectSpaceState3D) ->
 		if not is_equal_approx(snappedf(hit.position.y, 0.05), roundf(hit.position.y)): continue      # on a rack, a ramp or another container
 		rings.append([f, Transform3D(x.basis.orthonormalized(), Vector3(p.x, hit.position.y + 0.03, p.z)), d[1].x * x.basis.x.length() / 2.0, d[1].z * x.basis.z.length() / 2.0])
 	if G935.ON:
-		for i in G935.WAIT: await L.get_tree().process_frame      # g935: two crate stacks are taken away again just after the build
+		for i in G935.WAIT:      # g935: two crate stacks are taken away again just after the build
+			await L.get_tree().process_frame
+			if preload("res://scripts/level/f1159/f1159.gd").gone(L): return
 		if not is_instance_valid(L) or not L.is_inside_tree(): return
 		space = L.get_world_3d().direct_space_state
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)

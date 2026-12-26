@@ -59,7 +59,9 @@ static func kind(m: ShaderMaterial) -> int:
 ## before the title goes: the materials there are by then, so nothing is prepared in the middle of play
 static func early(L: Node) -> void:
 	if not on(): return
-	for i in 3: await L.get_tree().process_frame      # a new plain material sets its own shader a frame late
+	for i in 3:      # a new plain material sets its own shader a frame late
+		await L.get_tree().process_frame
+		if preload("res://scripts/level/f1159/f1159.gd").gone(L): return
 	for m in (load("res://scripts/level/mat500/mat500.gd")._made as Dictionary).values():
 		if m is StandardMaterial3D: take(m)
 	var p = (load("res://scripts/level/blossom592/blossom592.gd")._kept as Dictionary).get("paint")
