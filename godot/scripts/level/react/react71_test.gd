@@ -58,7 +58,10 @@ func _run() -> void:
 		var n := _area_items(areas[k], func(it): return true).size()
 		var kn := _area_items(areas[k], func(it): return it.kind == "knock").size()
 		_check("%s has props (%d, %d knockable)" % [k, n, kn], n >= 8 and kn >= 3)
-	_check("no collision under the props", R.find_children("*", "CollisionObject3D", true, false).is_empty())
+	# f1171: arena406 makes the vending machines solid on purpose; nothing else here may be
+	var solid := R.find_children("*", "CollisionObject3D", true, false).filter(func(c): return not (c.name == "Arena406Solid" and c.get_parent().has_node("Swing")))
+	for c in solid: print("[react71-test] solid: ", R.get_path_to(c), " at ", c.global_position)
+	_check("no collision under the props but the vending machines", solid.is_empty())
 	var pl = Game.player
 	pl.set_physics_process(false)
 	Game.input_locked = true
