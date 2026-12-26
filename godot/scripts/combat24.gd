@@ -20,6 +20,7 @@ extends RefCounted
 ## one MeshInstance3D per bot, made the first time that bot is rattled.
 
 const Teach := preload("res://scripts/systems/teach.gd")
+const F1162 := preload("res://scripts/level/f1162/f1162.gd")
 const M330 := preload("res://scripts/level/melee330/melee330.gd")   # melee330 (`--no-melee330`)
 const A35 := preload("res://scripts/audio35.gd")   # audio35: the sounds below (`--no-audio35`: as before)
 
@@ -195,5 +196,6 @@ static func melee_pick(p: Node3D, combat: Node, reach: float, wish: Vector3, las
 		# behind the stick: counts as 2.5 m further; to the side: up to 1.2 m further
 		var s := dist + (1.0 - dot) * 0.6 + (2.5 if dot < -0.2 else 0.0)
 		if t == last: s -= 0.8
+		s += F1162.late(p, t, c - origin, reach, dot, last)   # f1162: a still thing the swing cannot hit
 		if s < bs: bs = s; best = t
 	return best
