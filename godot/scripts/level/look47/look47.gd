@@ -264,7 +264,7 @@ func _turbines(L: Node3D) -> void:
 		# a weathered collar with hazard paint round the tower foot
 		var col := MeshInstance3D.new(); var cm := CylinderMesh.new()
 		cm.top_radius = 0.95; cm.bottom_radius = 1.05; cm.height = 0.7; cm.radial_segments = 12; cm.rings = 1
-		col.mesh = cm; col.material_override = MT.steel("haz"); col.position = Vector3(0, 0.35, 0)
+		col.mesh = cm; col.material_override = preload("res://scripts/level/g1164/g1164.gd").foot(MT.steel("haz")); col.position = Vector3(0, 0.35, 0)
 		col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(col); T563.collar(col)
 		# red/white tips on the three blades, turning with the rotor
