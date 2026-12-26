@@ -19,6 +19,7 @@ static func on() -> bool:
 	return ON and not Device.lite()
 
 static func dress(L) -> void:
+	if preload("res://scripts/level/f1159/f1159.gd").gone(L): return
 	var t0 := Time.get_ticks_msec()
 	_mats.clear()
 	var t: Node = L.get_node_or_null("TerracePolish"); var p: Node = L.get_node_or_null("PlazaPolish")

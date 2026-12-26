@@ -44,6 +44,7 @@ func _go() -> void:
 	var todo := _todo.duplicate(); _todo.clear()
 	var curbs := 0
 	for t in todo:
+		if preload("res://scripts/level/f1159/f1159.gd").gone(t[0]): continue      # (a guard of a level that went before it was looked at)
 		var sb: StaticBody3D = t[0]
 		if not is_instance_valid(sb): continue
 		var a: Vector2 = t[1]; var b: Vector2 = t[2]; var y: float = t[3]
