@@ -184,6 +184,13 @@ func _scan_sliced() -> bool:
 	_skip_memo.clear()
 	return is_inside_tree()
 
+## f1166 (`--no-f1166` = off): the level still frees pieces in the frame breaks of the search. One freed in the break just before
+## _scan() was a script error there, and no lamp, window or sign of that level moved. Now what is gone is left out after each break,
+## and a material whose first piece is gone goes by the next one that uses it.
+static var F1166: bool = not OS.get_cmdline_user_args().has("--no-f1166")
+func _live(a: Array) -> Array:
+	return a.filter(func(g): return is_instance_valid(g) and g.is_inside_tree())
+
 func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 	var cut: bool = O862 and pre_users != null      # o862: a break wherever 2 ms are used up (the same draws of rng, in the same order)
 	var L: Node = get_parent()
@@ -198,6 +205,10 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 			if not users.has(sm): users[sm] = []
 			users[sm].append(g)
 	if pre_users != null: users = pre_users
+	if F1166 and cut:
+		for m in users.keys():
+			users[m] = _live(users[m])
+			if (users[m] as Array).is_empty(): users.erase(m)
 	# small bulbs: one-user materials on small meshes, by position
 	var bulbs: Array = []   # [pos, mat]
 	for m in users:
@@ -224,7 +235,8 @@ func _scan(pre_users = null, pre_lights = null, pre_labels = null) -> void:
 		lamps.append(e)
 	for m in users:
 		if cut and not await _yield(): return
-		if taken.has(m) or cut and not is_instance_valid(users[m][0]): continue
+		if F1166 and cut: users[m] = _live(users[m])
+		if taken.has(m) or (users[m] as Array).is_empty() or cut and not is_instance_valid(users[m][0]): continue
 		var sm: StandardMaterial3D = m
 		mats.append({ m = sm, base = sm.emission_energy_multiplier, k = 1.0, from = 1.0, to = 1.0, t0 = 0.0, dur = 1.0,
 			next = rng.randf_range(3.0, 15.0) if fast else rng.randf_range(10.0, 60.0), last = sm.emission_energy_multiplier,
