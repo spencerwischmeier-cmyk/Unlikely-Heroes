@@ -67,6 +67,7 @@ static func style(p: CPUParticles3D, mesh: Mesh, mat: Material) -> void:
 			p.sorting_offset = SHOW if st == FIRE else 0.0
 		SHARD:
 			p.mesh = _shard_mesh()
+			if preload("res://scripts/level/g1155/g1155.gd").on("blast"): p.explosiveness = 1.0     # g1155: all at once, so fx482 starts them where the blast is
 		CHIP:
 			p.explosiveness = 1.0   # (all at once, so fx482 starts them where the burst is)
 
@@ -217,7 +218,7 @@ static func explosion(pos: Vector3, scale: float, mats: Array, bot := false) -> 
 	var near := F399.core(pos, s, 0.7)   # smaller near the lens
 	var v := sqrt(s)
 	if not Game.calm():
-		_burst(NONE, pos, FX._fire_mesh, FX._bill(Color(1.0, 0.68, 0.34), 1.5), 1, 0.1, Vector2.ZERO, 0.0, Vector2.ONE * 1.9 * s * near)
+		_burst(NONE, pos, FX._fire_mesh, preload("res://scripts/level/g1155/g1155.gd").flash(FX._bill(Color(1.0, 0.68, 0.34), 1.5)), 1, 0.1, Vector2.ZERO, 0.0, Vector2.ONE * 1.9 * s * near)
 	fire(pos, 9, 0.5, Vector2(1.0, 3.6) * v, 1.6, Vector2(0.75, 1.5) * s * near)
 	smoke(pos + Vector3(0, 0.15 * s, 0), Color(0.36, 0.36, 0.4), 0.5, 7, 1.5, Vector2(0.6, 2.2) * v, 1.3, Vector2(0.8, 1.6) * s)
 	FX._emit(pos, FX._spark_mesh, FX._bill(Color(1, 0.7, 0.25), 3.0), 20, 0.55, Vector2(4, 12) * v, Vector3(0, -9, 0), Vector2(0.6, 1.6))
