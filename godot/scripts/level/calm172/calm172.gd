@@ -224,7 +224,7 @@ func _process(dt: float) -> void:
 	for i in n:
 		var a: Dictionary = near[i]
 		var hv := Vector2(a.pos.x - pp.x, a.pos.z - pp.z)    # Vesk is a body too: nobody stands inside him
-		if hv.length() < HERO_GAP and absf(a.pos.y - pp.y) < 2.0 and a.state != "queue":
+		if hv.length() < HERO_GAP and absf(a.pos.y - pp.y) < 2.0 and a.state != "queue" and not preload("res://scripts/level/g1150/g1150.gd").seated(cr, a):      # g1150: nor pushes anybody off a bench
 			_nudge(cr, a, (hv / maxf(hv.length(), 0.01) if hv.length() > 0.01 else Vector2(1, 0)) * minf(HERO_GAP - hv.length(), step * 2.0))
 			at[i] = a.pos
 		for j in range(i + 1, n):

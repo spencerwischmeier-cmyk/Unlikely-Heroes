@@ -9,7 +9,8 @@ extends RefCounted
 const Device := preload("res://scripts/device.gd")
 const CL496 := preload("res://scripts/level/citlook496/citlook496.gd")
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-l1147") and Device.tier() == "pc"
-const CLIP := "run2"
+const G1150 := preload("res://scripts/level/g1150/g1150.gd")
+const CLIP := "run2"      # (g1150: or its upright twin when they back off)
 const GEST := ["hop", "wave", "shout"]
 const STAND := ["idle", "look", "wave", "hop", "shout"]
 const V_ON := 0.45      # m/s
@@ -28,6 +29,7 @@ static func _drive(l: Dictionary, ap: AnimationPlayer, yaw: float, mv: Vector3, 
 		if not l.has("back") or (c > 0.6 if l.back else c < -0.6): l.back = c < 0.0      # (about sideways: as it was, or the legs flip in mid-step)
 		goal = clampf(angle_difference(0.0, off + (PI if l.back else 0.0)), -HIPS, HIPS)
 	l.hips = lerpf(l.hips, goal, 1.0 - exp(-14.0 * dt))
+	G1150.play(ap, l.get("back", false))
 	ap.speed_scale = clampf(v / stride, 0.1, 2.6) * (-1.0 if l.get("back", false) else 1.0)
 
 ## crowd256._step. standing: not in a walking state; mv: this frame's move. True while the legs are ours
@@ -45,14 +47,13 @@ static func crowd(c, p: Dictionary, r: Dictionary, standing: bool, mv: Vector3, 
 	var l: Dictionary = r.l1147
 	l.still = float(l.still) + dt if v < V_OFF else 0.0
 	if may and l.still < T_OFF:
-		if ap.current_animation != CLIP: ap.play(CLIP, 0.1)
 		_drive(l, ap, p.node.rotation.y, mv, v, float(strides[CLIP]) * sc, dt)
 		r.l1147_h = l.hips; _hips(r)
 		return true
 	r.erase("l1147"); r.l1147_t = 0.0
 	if not may:      # they walk off, duck or sit down: that clip is on its way
 		ap.speed_scale = absf(ap.speed_scale)
-		if not standing or ap.current_animation != CLIP: return false
+		if not standing or not G1150.is_walk(ap.current_animation): return false
 	var was: String = p.anim
 	if was in GEST: c._play(p, "look", 0.25)
 	if p.anim == was: ap.play(CL496.clip(p, was) if ap.has_animation(CL496.clip(p, was)) else "idle", 0.25); ap.speed_scale = p.rate
@@ -76,7 +77,7 @@ static func let_go(p: Dictionary, r: Dictionary) -> void:
 	var ap: AnimationPlayer = p.ap
 	if ap == null: return
 	ap.speed_scale = absf(ap.speed_scale)
-	if ap.current_animation == CLIP and p.anim in STAND: ap.play(p.anim if ap.has_animation(p.anim) else "idle", 0.2); ap.speed_scale = p.rate
+	if G1150.is_walk(ap.current_animation) and p.anim in STAND: ap.play(p.anim if ap.has_animation(p.anim) else "idle", 0.2); ap.speed_scale = p.rate
 
 ## life134._drive, somebody of a street scene stepping aside or back. a: life134's record; mv: this frame's move, zero at rest
 static func scene(a: Dictionary, mv: Vector3, dt: float) -> void:
@@ -89,7 +90,7 @@ static func scene(a: Dictionary, mv: Vector3, dt: float) -> void:
 		var back := n.create_tween(); back.tween_property(a.l1147_m, "rotation:y", a.l1147_m.get_meta("l1147_r"), 0.2)
 		a.l1147_m.set_meta("l1147_tw", back)
 		var c := String(a.e.it.get("clip", "idle"))
-		if ap.current_animation == CLIP: ap.play(c if c != "" and ap.has_animation(c) else "idle", 0.25)
+		if G1150.is_walk(ap.current_animation): ap.play(c if c != "" and ap.has_animation(c) else "idle", 0.25)
 		return
 	if not ap.has_animation(CLIP): return
 	if not a.has("l1147"):
@@ -99,6 +100,5 @@ static func scene(a: Dictionary, mv: Vector3, dt: float) -> void:
 		a.l1147 = {hips = 0.0}; a.l1147_m = m; a.l1147_s = absf(ap.speed_scale); stats.scene += 1
 		if m.has_meta("l1147_tw") and (m.get_meta("l1147_tw") as Tween).is_valid(): m.get_meta("l1147_tw").kill()
 		if not m.has_meta("l1147_r"): m.set_meta("l1147_r", m.rotation.y)
-	if ap.current_animation != CLIP: ap.play(CLIP, 0.1)
 	_drive(a.l1147, ap, n.global_rotation.y, mv, mv.length() / dt, CL496.ref(n, CLIP, 3.0) * maxf(n.scale.x, 0.5), dt)
 	(a.l1147_m as Node3D).rotation.y = float(a.l1147_m.get_meta("l1147_r")) + a.l1147.hips

@@ -43,6 +43,7 @@ static func _lib(species: String, gait: String) -> Array:
 		elif (src.get_meta("offset") as Dictionary).has(n): of[c] = src.get_meta("offset")[n]
 		lib.add_animation(c, src.get_animation(n))
 	load("res://scripts/level/g652/g652.gd").clips(species, gait, lib, of)      # g652: standing clips with planted feet
+	load("res://scripts/level/g1150/g1150.gd").clips(lib, st, of)      # g1150: backing off, upright
 	_libs[key] = [lib, st, of, (src.get_meta("hold") as Dictionary).get(gait, [])]
 	return _libs[key]
 
