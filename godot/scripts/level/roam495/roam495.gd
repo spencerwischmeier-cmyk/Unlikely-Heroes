@@ -62,6 +62,9 @@ const FIND_AT := {
 }
 
 static var ON: bool = not OS.get_cmdline_user_args().has("--no-roam495")
+## o1165 (PC only, `--no-o1165`): the finds' live nodes sit right under the level, so each is asked for there before the search through
+## all of its pieces: 18 such searches in the frame free roam starts in were its freeze
+static var O1165: bool = not OS.get_cmdline_user_args().has("--no-o1165") and Device.tier() == "pc"
 static var inst: Node = null
 var log_on := Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--roam495-"))
 
@@ -106,7 +109,8 @@ static func area_name(i: int) -> String:
 static func _find_pos(key: String) -> Variant:
 	var d: Array = FIND_AT.get(key, [])
 	if d.is_empty() or Game.level == null: return null
-	var n: Node = Game.level.find_child(d[0], true, false)
+	var n: Node = Game.level.get_node_or_null(d[0]) if O1165 else null
+	if n == null: n = Game.level.find_child(d[0], true, false)
 	if n == null: return null
 	var v = n.get(d[1])
 	if v is Rect2:
