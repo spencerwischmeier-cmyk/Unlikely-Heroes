@@ -499,7 +499,9 @@ static func _approach(L, rng: RandomNumberGenerator) -> void:
 		preload("res://scripts/level/g1026/g1026.gd").carry(YK, L, -6 + s * 5.6, -6 + s * 4.0, -79.2, -76.8, [-78.8, -77.2], 0.8)
 	YK.girder(L, Vector3(-11.6, 12, -78), Vector3(-0.4, 12, -78), 1.0, "yellow")
 	var leaf := YK.node(L, Vector3(6.0, 0, -88))
-	W557.leaf(YK.bx(leaf, Vector3(0, 4.0, 0), Vector3(0.6, 8.0, 7.0), "steel"), YK.bx(leaf, Vector3(-0.32, 4.0, 0), Vector3(0.05, 7.6, 6.6), "hazard"))
+	var leaf_slab := YK.bx(leaf, Vector3(0, 4.0, 0), Vector3(0.6, 8.0, 7.0), "steel")
+	var leaf_road := YK.bx(leaf, Vector3(-0.32, 4.0, 0), Vector3(0.05, 7.6, 6.6), "hazard")
+	W557.leaf(leaf_slab, leaf_road); preload("res://scripts/level/g1151/g1151.gd").leaf(leaf_road)   # g1151: a roadway on it (PC)
 	leaf.rotation.z = -0.35
 	C.prop("rubble", Vector3(-4.2, 0, -88), 0.6, 0.8)
 	C.prop("cone", Vector3(-8.4, 0, -83), 0.0); C.prop("sandbags", Vector3(-8.3, 0, -93), PI / 2, 1.0, Vector2.ZERO, true)

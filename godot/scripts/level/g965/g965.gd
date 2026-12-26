@@ -17,5 +17,6 @@ static func dress(root: Node3D, name_: String) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var k := String(mi.name)
 		if name_ == "sandbags": mi.position.y += FOOT if mi.position.y < 0.2 else ROW
+		elif preload("res://scripts/level/g1151/g1151.gd").barrier(mi, k): continue      # g1151: g873 has set them right already
 		elif k.begins_with("leg"): mi.basis = Basis(Vector3.UP, PI) * mi.basis
 		elif k == "rail_lo": mi.position.z += RAIL
