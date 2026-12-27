@@ -77,6 +77,9 @@ static func late(now: Vector3, cut: Vector3, before: float, swinging: bool, dt: 
 		next = (next - cut).limit_length(LATE_MOST)
 	return next if next.length_squared() > 1e-5 else Vector3.ZERO
 
+## the part of `now` that this tick's cut added to `was` (t1173)
+static func step(now: Vector3, was: Vector3, dt: float) -> Vector3: return now - was * exp(-LATE_OUT * dt)
+
 ## how much of it the lens may take now
 static func late_free(rig: Node3D, boom: float, off: Vector3, ex: Array[RID]) -> Vector3:
 	off *= clampf(boom - F1040.SHORT * 0.5, 0.0, 1.0)       # none of it with the lens right by him: w723 and f1040 look after that

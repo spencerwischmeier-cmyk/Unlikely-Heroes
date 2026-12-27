@@ -44,8 +44,10 @@ var _lift723 := 0.0
 const F1040 := preload("res://scripts/level/f1040/f1040.gd")
 var _aside1040 := Vector3.ZERO
 const F1157 := preload("res://scripts/level/f1157/f1157.gd")
+const T1173 = preload("res://scripts/level/t1173/t1173.gd")
 var _late1157 := Vector3.ZERO      # f1157: what is left of a step the pivot took
 var _shown1157 := Vector3.ZERO     # ... and how much of that the lens has room for
+var _boom1173 := 0.0                # t1173: the boom of the last tick
 var _cut1157 := 0.0
 const O237 := preload("res://scripts/level/open237/open237.gd")   # open237: the pivot rises over the scrap pile's face behind Vesk
 var _c188 := not OS.get_cmdline_user_args().has("--no-cam188")      # cam188: the boom stops short of the plaza fountain's bowl (level/cam188/lens_guard.gd)
@@ -584,6 +586,7 @@ func update(dt: float, p) -> void:
 	else: g = preload("res://scripts/level/swing471/swing471.gd").pivot(self, pos, g, dt)   # swing471: mid-swing the pivot slides, never cut sideways in one frame
 	g = C495.clear(self, pos, g)   # cam495: never right against a wall
 	global_position = g
+	var was1173 := _late1157
 	if F1157.ON: _late1157 = F1157.late(_late1157, g - raw1157, _cut1157, not _calm and C495._swinging(self), dt); _cut1157 = (g - raw1157).length()
 	rotation = Vector3(0, yaw + PI + extra_yaw, 0)
 	if polish:
@@ -617,6 +620,9 @@ func update(dt: float, p) -> void:
 		global_position.y += _lift723
 		_aside1040 = F1040.aside(self, p, p.velocity.y, arm.spring_length, _aside1040, dt, _ex)   # f1040: no room above, past his shoulder
 		global_position += _aside1040
+	if T1173.ON and F1157.ON:      # t1173: with the boom coming in as well the lens itself hardly jumps
+		if _late1157 != Vector3.ZERO: _late1157 = T1173.trim(_late1157, F1157.step(_late1157, was1173, dt), arm.spring_length - _boom1173, pitch_node.global_basis.z)
+		_boom1173 = arm.spring_length
 	_shown1157 = F1157.late_free(self, arm.spring_length, _late1157, _ex) if _late1157 != Vector3.ZERO else Vector3.ZERO      # f1157: past a corner the pivot steps in at once, the view follows
 	global_position += _shown1157
 	var speed_fov := clampf((hv.length() - 9.0) / 8.0, 0.0, 1.0) * 8.0
